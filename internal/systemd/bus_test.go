@@ -2,6 +2,7 @@ package systemd
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/godbus/dbus/v5"
@@ -33,5 +34,27 @@ func TestToChange(t *testing.T) {
 		if got != c.want || ok != c.ok {
 			t.Errorf("%s: got %+v %v, want %+v %v", c.label, got, ok, c.want, c.ok)
 		}
+	}
+}
+
+func TestActError(t *testing.T) {
+	for _, c := range []struct {
+		dbus string
+		want error
+	}{
+		{"org.freedesktop.DBus.Error.AccessDenied", ErrDenied},
+		{"org.freedesktop.DBus.Error.InteractiveAuthorizationRequired", ErrDenied},
+		{"org.freedesktop.systemd1.NoSuchUnit", ErrNoUnit},
+	} {
+		if err := actError(dbus.Error{Name: c.dbus}, "x.service", Stop); !errors.Is(err, c.want) {
+			t.Errorf("%s: got %v", c.dbus, err)
+		}
+	}
+	if err := actError(dbus.Error{Name: "org.freedesktop.systemd1.UnitMasked"}, "x.service", Start); err == nil ||
+		errors.Is(err, ErrDenied) || errors.Is(err, ErrNoUnit) {
+		t.Errorf("other: got %v", err)
+	}
+	if actError(nil, "x.service", Start) != nil {
+		t.Error("nil: not nil")
 	}
 }

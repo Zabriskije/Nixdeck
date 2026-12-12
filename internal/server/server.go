@@ -21,6 +21,7 @@ func New(ui fs.FS, units systemd.Manager, stats metrics.Source) http.Handler {
 	mux.HandleFunc("GET /api/system", system(stats))
 	mux.HandleFunc("GET /api/units", listUnits(units))
 	mux.HandleFunc("GET /api/events", events(units, stats))
+	mux.HandleFunc("POST /api/units/{name}/{action}", act(units))
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not found"})
 	})

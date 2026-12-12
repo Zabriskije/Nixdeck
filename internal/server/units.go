@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -37,6 +38,30 @@ func listUnits(units systemd.Manager) http.HandlerFunc {
 			return
 		}
 		writeJSON(w, http.StatusOK, list)
+	}
+}
+
+// act starts, stops or restarts a service. It answers once systemd has the job: the new state
+// follows on the event stream.
+func act(units systemd.Manager) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		name, action := r.PathValue("name"), systemd.Action(r.PathValue("action"))
+		if !action.Valid() {
+			writeJSON(w, http.StatusNotFound, map[string]string{"error": "not found"})
+			return
+		}
+		err := units.Act(r.Context(), name, action)
+		switch {
+		case err == nil:
+			writeJSON(w, http.StatusAccepted, map[string]string{"status": "queued"})
+		case errors.Is(err, systemd.ErrDenied):
+			writeJSON(w, http.StatusForbidden, map[string]string{"error": "not allowed on this machine"})
+		case errors.Is(err, systemd.ErrNoUnit):
+			writeJSON(w, http.StatusNotFound, map[string]string{"error": "no such service"})
+		default:
+			slog.Error("act on a service", "error", err)
+			writeJSON(w, http.StatusBadGateway, map[string]string{"error": "systemd refused"})
+		}
 	}
 }
 

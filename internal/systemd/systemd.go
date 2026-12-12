@@ -4,6 +4,7 @@ package systemd
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 )
@@ -58,7 +59,31 @@ type Manager interface {
 	// Watch reports the services' changes until ctx ends or the connection fails, then closes the
 	// channel. Changes made before Watch returns are not reported: list after Watch, not before.
 	Watch(ctx context.Context) (<-chan Change, error)
+	// Act asks systemd to start, stop or restart a service and returns once the job is queued,
+	// not done: the change arrives through Watch.
+	Act(ctx context.Context, name string, a Action) error
 }
+
+// Action is what can be asked of a service.
+type Action string
+
+const (
+	Start   Action = "start"
+	Stop    Action = "stop"
+	Restart Action = "restart"
+)
+
+// Valid says whether a is one of the actions.
+func (a Action) Valid() bool {
+	return a == Start || a == Stop || a == Restart
+}
+
+var (
+	// ErrDenied: polkit did not allow the action.
+	ErrDenied = errors.New("not allowed")
+	// ErrNoUnit: there is no such service.
+	ErrNoUnit = errors.New("no such service")
+)
 
 // isService says whether name is a unit sysdeck shows.
 func isService(name string) bool {

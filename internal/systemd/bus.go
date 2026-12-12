@@ -2,6 +2,7 @@ package systemd
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/godbus/dbus/v5"
@@ -177,4 +178,36 @@ func idAndPath(body []any) (string, dbus.ObjectPath, bool) {
 	id, ok1 := body[0].(string)
 	path, ok2 := body[1].(dbus.ObjectPath)
 	return id, path, ok1 && ok2
+}
+
+// methods are the Manager's calls for each action.
+var methods = map[Action]string{Start: "StartUnit", Stop: "StopUnit", Restart: "RestartUnit"}
+
+// Act goes through polkit: systemd asks it whether this process's user may act on the unit.
+func (b *Bus) Act(ctx context.Context, name string, a Action) error {
+	if !a.Valid() || !isService(name) {
+		return ErrNoUnit
+	}
+	err := b.conn.Object(busName, managerPath).
+		CallWithContext(ctx, managerIface+"."+methods[a], 0, name, "replace").
+		Err
+	return actError(err, name, a)
+}
+
+// actError names the failures the caller tells apart.
+func actError(err error, name string, a Action) error {
+	if err == nil {
+		return nil
+	}
+	var e dbus.Error
+	if errors.As(err, &e) {
+		switch e.Name {
+		case "org.freedesktop.DBus.Error.AccessDenied",
+			"org.freedesktop.DBus.Error.InteractiveAuthorizationRequired":
+			err = ErrDenied
+		case "org.freedesktop.systemd1.NoSuchUnit", "org.freedesktop.systemd1.LoadFailed":
+			err = ErrNoUnit
+		}
+	}
+	return fmt.Errorf("%s %s: %w", a, name, err)
 }

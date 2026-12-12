@@ -2,6 +2,7 @@ package systemd
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -53,5 +54,19 @@ func TestDemoWatchEndsWithContext(t *testing.T) {
 		}
 	case <-time.After(time.Second):
 		t.Fatal("the channel stayed open")
+	}
+}
+
+func TestDemoActs(t *testing.T) {
+	d := NewDemo(t.Context(), never)
+	changes, _ := d.Watch(t.Context())
+	if err := d.Act(t.Context(), "sshd.service", Stop); err != nil {
+		t.Fatal(err)
+	}
+	if c := <-changes; c.Unit.Name != "sshd.service" || c.Unit.ActiveState != "deactivating" {
+		t.Fatalf("got %+v", c)
+	}
+	if err := d.Act(t.Context(), "nope.service", Start); !errors.Is(err, ErrNoUnit) {
+		t.Fatalf("got %v", err)
 	}
 }

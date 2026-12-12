@@ -116,3 +116,18 @@ func (d *Demo) set(u Unit, active, sub string) {
 		}
 	}
 }
+
+func (d *Demo) Act(_ context.Context, name string, a Action) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	u, ok := d.units[name]
+	if !ok || !a.Valid() {
+		return ErrNoUnit
+	}
+	if a == Stop {
+		d.set(u, "deactivating", "stop-sigterm")
+	} else {
+		d.set(u, "activating", "start")
+	}
+	return nil
+}

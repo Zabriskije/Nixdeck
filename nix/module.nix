@@ -28,6 +28,20 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    # Start, stop and restart services, nothing more. The user is the service's DynamicUser,
+    # named after it.
+    security.polkit.enable = true;
+    security.polkit.extraConfig = ''
+      polkit.addRule(function (action, subject) {
+        if (action.id == "org.freedesktop.systemd1.manage-units" &&
+            subject.user == "sysdeck" &&
+            /\.service$/.test(action.lookup("unit")) &&
+            ["start", "stop", "restart"].indexOf(action.lookup("verb")) >= 0) {
+          return polkit.Result.YES;
+        }
+      });
+    '';
+
     systemd.services.sysdeck = {
       description = "Sysdeck";
       wantedBy = [ "multi-user.target" ];

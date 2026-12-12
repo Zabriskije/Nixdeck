@@ -16,9 +16,6 @@ import (
 type units []systemd.Unit
 
 func (u units) Units(context.Context) ([]systemd.Unit, error) { return u, nil }
-func (u units) Watch(context.Context) (<-chan systemd.Change, error) {
-	return make(chan systemd.Change), nil
-}
 
 // engine is a fixed list of containers.
 type engine []containers.Container

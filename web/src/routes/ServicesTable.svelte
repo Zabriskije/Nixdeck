@@ -1,10 +1,11 @@
 <script lang="ts">
-	import type { Unit, Usage } from '#lib/api.ts';
+	import { act, type Action, type Unit, type Usage } from '#lib/api.ts';
 	import Button from '#lib/components/Button.svelte';
 	import Card from '#lib/components/Card.svelte';
 	import Menu from '#lib/components/Menu.svelte';
 	import MenuItem from '#lib/components/MenuItem.svelte';
 	import Meter from '#lib/components/Meter.svelte';
+	import Spinner from '#lib/components/Spinner.svelte';
 	import StatusDot from '#lib/components/StatusDot.svelte';
 	import Tooltip from '#lib/components/Tooltip.svelte';
 	import { bytes, percent, rate } from '#lib/format.ts';
@@ -17,7 +18,6 @@
 		DeleteIcon,
 		DiskIoIcon,
 		EditIcon,
-		LoadingIcon,
 		MemoryIcon,
 		MenuIcon,
 		NetIcon,
@@ -30,6 +30,7 @@
 	} from '#lib/icons.ts';
 	import { live } from '#lib/live.svelte.ts';
 	import { displayName, unitState } from '#lib/units.ts';
+	import { SvelteMap } from 'svelte/reactivity';
 	import { filterId } from './filter.ts';
 
 	type Key = 'name' | 'cpu' | 'memory' | 'disk' | 'net';
@@ -42,6 +43,22 @@
 	];
 
 	let filter = $state('');
+
+	// The action waiting for systemd to take it, and the last one refused, per service.
+	const pending = new SvelteMap<string, Action>();
+	const refused = new SvelteMap<string, { action: Action; error: string }>();
+
+	async function run(unit: Unit, action: Action) {
+		pending.set(unit.name, action);
+		refused.delete(unit.name);
+		const error = await act(unit.name, action);
+		pending.delete(unit.name);
+		if (!error) return;
+		refused.set(unit.name, { action, error });
+		setTimeout(() => {
+			if (refused.get(unit.name)?.error === error) refused.delete(unit.name);
+		}, 6000);
+	}
 	// Undefined: the default, by name, with no header marked.
 	let sort = $state<{ key: Key; desc: boolean }>();
 
@@ -97,9 +114,21 @@
 	}
 </script>
 
-{#snippet action(name: string, Icon: IconComponent)}
-	<Tooltip text={name}>
-		<Button variant="ghost" size="small-square" aria-label={name} disabled><Icon /></Button>
+<!-- Without what, a button still to come. -->
+{#snippet action(unit: Unit, name: string, Icon: IconComponent, what?: Action)}
+	{@const failure = refused.get(unit.name)}
+	{@const failed = what && failure?.action === what}
+	<Tooltip text={failed ? `${name} failed: ${failure?.error}` : name}>
+		<Button
+			variant="ghost"
+			size="small-square"
+			aria-label={name}
+			class={failed ? 'failed' : ''}
+			disabled={!what || pending.has(unit.name)}
+			onclick={() => what && run(unit, what)}
+		>
+			{#if what && pending.get(unit.name) === what}<Spinner />{:else}<Icon />{/if}
+		</Button>
 	</Tooltip>
 {/snippet}
 
@@ -190,13 +219,13 @@
 						</td>
 						<td>
 							<div class="actions">
-								{#if unit.active === 'active'}
-									{@render action('Stop', StopIcon)}
+								{#if unit.active === 'active' || unit.active === 'activating'}
+									{@render action(unit, 'Stop', StopIcon, 'stop')}
 								{:else}
-									{@render action('Start', StartIcon)}
+									{@render action(unit, 'Start', StartIcon, 'start')}
 								{/if}
-								{@render action('Restart', RestartIcon)}
-								{@render action('Alerts', AlertsIcon)}
+								{@render action(unit, 'Restart', RestartIcon, 'restart')}
+								{@render action(unit, 'Alerts', AlertsIcon)}
 								<Menu label="Open menu">
 									{#snippet trigger()}<MenuIcon />{/snippet}
 									<MenuItem
@@ -216,8 +245,7 @@
 				{:else}
 					<tr>
 						<td colspan={columns.length + 1} class="empty">
-							{#if live.ready}No services found.{:else}<span class="loading"><LoadingIcon /></span
-								>{/if}
+							{#if live.ready}No services found.{:else}<span class="loading"><Spinner /></span>{/if}
 						</td>
 					</tr>
 				{/each}
@@ -430,6 +458,9 @@
 		:global(.icon) {
 			font-size: 1.1em;
 		}
+		:global(.failed) {
+			color: var(--color-crit);
+		}
 	}
 
 	.empty {
@@ -442,13 +473,6 @@
 		display: inline-flex;
 		font-size: 2.5rem;
 		opacity: 0.6;
-		animation: spin 1s linear infinite;
-	}
-
-	@keyframes spin {
-		to {
-			rotate: 360deg;
-		}
 	}
 
 	.sr-only {

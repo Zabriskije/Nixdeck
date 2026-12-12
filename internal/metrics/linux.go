@@ -11,11 +11,16 @@ import (
 	"github.com/zabriskije/sysdeck/internal/systemd"
 )
 
+// unitLister is the part of systemd.Manager that measuring needs.
+type unitLister interface {
+	Units(ctx context.Context) ([]systemd.Unit, error)
+}
+
 // Linux measures the machine: the kernel's files under root ("/" outside the tests), the
 // services' cgroups, and the container engines for which cgroup is whose container.
 type Linux struct {
 	root    fs.FS
-	units   systemd.Manager
+	units   unitLister
 	engines containers.Lister
 	space   func() (used, total uint64, err error)
 	threads int
@@ -43,7 +48,7 @@ type totals struct {
 }
 
 // NewLinux takes a reading every interval until ctx ends.
-func NewLinux(ctx context.Context, root fs.FS, units systemd.Manager, engines containers.Lister, interval time.Duration) *Linux {
+func NewLinux(ctx context.Context, root fs.FS, units unitLister, engines containers.Lister, interval time.Duration) *Linux {
 	l := newLinux(root, units, engines)
 	l.step(ctx, time.Now())
 	go func() {
@@ -61,7 +66,7 @@ func NewLinux(ctx context.Context, root fs.FS, units systemd.Manager, engines co
 	return l
 }
 
-func newLinux(root fs.FS, units systemd.Manager, engines containers.Lister) *Linux {
+func newLinux(root fs.FS, units unitLister, engines containers.Lister) *Linux {
 	return &Linux{
 		root:    root,
 		units:   units,

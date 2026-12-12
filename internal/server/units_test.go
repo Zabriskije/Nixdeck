@@ -4,10 +4,12 @@ import (
 	"bufio"
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"testing/fstest"
 	"time"
 
 	"github.com/zabriskije/sysdeck/internal/metrics"
@@ -15,10 +17,18 @@ import (
 )
 
 // fakeUnits answers with units, or with err when set; changes sent on watch reach the stream.
+// Act records what it was asked and answers actErr.
 type fakeUnits struct {
-	units []systemd.Unit
-	err   error
-	watch chan systemd.Change
+	units  []systemd.Unit
+	err    error
+	watch  chan systemd.Change
+	acted  []string
+	actErr error
+}
+
+func (f *fakeUnits) Act(_ context.Context, name string, a systemd.Action) error {
+	f.acted = append(f.acted, string(a)+" "+name)
+	return f.actErr
 }
 
 func (f *fakeUnits) Units(context.Context) ([]systemd.Unit, error) {
@@ -163,5 +173,42 @@ func TestEventsSendTheNumbers(t *testing.T) {
 		if event == "stats" && !strings.Contains(data, `"sshd.service":{"cpu":1.5`) {
 			t.Fatalf("stats %s", data)
 		}
+	}
+}
+
+func TestAct(t *testing.T) {
+	for _, c := range []struct {
+		name   string
+		path   string
+		err    error
+		status int
+		acted  bool
+	}{
+		{"queued", "/api/units/sshd.service/restart", nil, http.StatusAccepted, true},
+		{"denied", "/api/units/sshd.service/stop", fmt.Errorf("stop: %w", systemd.ErrDenied), http.StatusForbidden, true},
+		{"no unit", "/api/units/nope.service/start", fmt.Errorf("start: %w", systemd.ErrNoUnit), http.StatusNotFound, true},
+		{"systemd fails", "/api/units/sshd.service/start", errors.New("boom"), http.StatusBadGateway, true},
+		{"unknown action", "/api/units/sshd.service/mask", nil, http.StatusNotFound, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			units := &fakeUnits{actErr: c.err}
+			rec := httptest.NewRecorder()
+			New(fstest.MapFS{}, units, nil).ServeHTTP(rec, httptest.NewRequest(http.MethodPost, c.path, nil))
+			if rec.Code != c.status || rec.Header().Get("Content-Type") != "application/json" {
+				t.Fatalf("got %d %q: %s", rec.Code, rec.Header().Get("Content-Type"), rec.Body)
+			}
+			if (len(units.acted) == 1) != c.acted {
+				t.Fatalf("acted: %v", units.acted)
+			}
+		})
+	}
+}
+
+func TestActOnlyByPost(t *testing.T) {
+	units := &fakeUnits{}
+	rec := httptest.NewRecorder()
+	New(fstest.MapFS{}, units, nil).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/units/sshd.service/stop", nil))
+	if len(units.acted) != 0 || rec.Code == http.StatusAccepted {
+		t.Fatalf("got %d, acted %v", rec.Code, units.acted)
 	}
 }

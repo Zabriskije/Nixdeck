@@ -45,3 +45,22 @@ export async function systemInfo(): Promise<SystemInfo | null> {
 	const res = await fetch('/api/system');
 	return res.ok ? res.json() : null;
 }
+
+export type Action = 'start' | 'stop' | 'restart';
+
+/**
+ * Asks the server to start, stop or restart a service. Resolves with null once systemd has the
+ * job (the new state arrives on the event stream), or with what went wrong.
+ */
+export async function act(name: string, action: Action): Promise<string | null> {
+	try {
+		const res = await fetch(`/api/units/${encodeURIComponent(name)}/${action}`, {
+			method: 'POST'
+		});
+		if (res.ok) return null;
+		const body: { error?: string } | null = await res.json().catch(() => null);
+		return body?.error ?? `error ${res.status}`;
+	} catch {
+		return 'the server did not answer';
+	}
+}

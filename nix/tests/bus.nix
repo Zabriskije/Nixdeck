@@ -1,4 +1,4 @@
-# The real Bus against a real systemd, read as an unprivileged user.
+# The real Bus against a real systemd, as the module runs it: unprivileged, acting through polkit.
 self:
 { pkgs, ... }:
 {
@@ -53,6 +53,32 @@ self:
         wait_event("unit", "fresh.service", "active")
         machine.succeed("systemctl stop fresh.service")
         wait_event("removed", "fresh.service")
+
+    def act(name, action):
+        return machine.succeed(
+            f"curl -s -o /dev/null -w '%{{http_code}}' -X POST http://127.0.0.1:9898/api/units/{name}/{action}"
+        )
+
+    with subtest("stops, starts and restarts through polkit"):
+        assert act("sample.service", "stop") == "202"
+        machine.wait_until_fails("systemctl is-active sample.service", timeout=30)
+        assert act("sample.service", "start") == "202"
+        machine.wait_until_succeeds("systemctl is-active sample.service", timeout=30)
+        pid = machine.succeed("systemctl show -P MainPID sample.service")
+        assert act("sample.service", "restart") == "202"
+        machine.wait_until_succeeds(f"test $(systemctl show -P MainPID sample.service) != {pid}", timeout=30)
+
+    with subtest("answers what systemd says"):
+        assert act("nope.service", "start") == "404"
+        assert act("sample.service", "mask") == "404"
+
+    with subtest("polkit allows the app nothing more"):
+        as_app = "systemd-run --wait --pipe -p DynamicUser=yes -p User=sysdeck systemctl --no-ask-password"
+        machine.succeed(f"{as_app} restart sample.service")
+        machine.fail(f"{as_app} kill sample.service")
+        machine.fail(f"{as_app} start sysinit.target")
+        machine.fail(f"{as_app} disable sample.service")
+        machine.fail("systemd-run --wait --pipe -p DynamicUser=yes -p User=other systemctl --no-ask-password stop sample.service")
 
     with subtest("sends the list again after a reload"):
         machine.succeed("systemctl daemon-reload")
