@@ -1,0 +1,74 @@
+// Package metrics reads what the machine is and how busy it is, as a whole and per service. Only
+// a made-up source exists for now (NewDemo).
+package metrics
+
+import (
+	"context"
+	"time"
+)
+
+// Info is what the machine is. Empty fields are unknown.
+type Info struct {
+	Hostname string `json:"hostname"`
+	OS       string `json:"os"`
+	Kernel   string `json:"kernel"`
+	CPU      string `json:"cpu"`
+	Cores    int    `json:"cores"`
+	Threads  int    `json:"threads"`
+	GPU      string `json:"gpu,omitempty"`
+	// Boot is when the machine started: the front end counts the uptime from it.
+	Boot time.Time `json:"boot"`
+	// Generation is the running NixOS generation, Rebuilt when it was made.
+	Generation int       `json:"generation,omitempty"`
+	Rebuilt    time.Time `json:"rebuilt,omitzero"`
+	// Nixpkgs is the date of the nixpkgs the system was built from, the last update of the lock.
+	Nixpkgs time.Time `json:"nixpkgs,omitzero"`
+}
+
+// IO is a flow in bytes per second: read and written for a disk, received and sent for a network.
+type IO struct {
+	In  float64 `json:"in"`
+	Out float64 `json:"out"`
+}
+
+// Usage is how busy something is. A nil Disk or Net is not measured.
+type Usage struct {
+	// CPU is the share of the whole machine, in percent.
+	CPU    float64 `json:"cpu"`
+	Memory uint64  `json:"memory"`
+	Disk   *IO     `json:"disk,omitempty"`
+	Net    *IO     `json:"net,omitempty"`
+}
+
+// System is the whole machine.
+type System struct {
+	Usage
+	MemoryTotal uint64 `json:"memoryTotal"`
+	// DiskUsed and DiskTotal are the root filesystem's space.
+	DiskUsed  uint64 `json:"diskUsed"`
+	DiskTotal uint64 `json:"diskTotal"`
+	// Temp is the hottest sensor in °C; nil without sensors.
+	Temp *float64 `json:"temp,omitempty"`
+}
+
+// Containers is every container together.
+type Containers struct {
+	Usage
+	Running int `json:"running"`
+	Total   int `json:"total"`
+}
+
+// Sample is one reading of everything.
+type Sample struct {
+	System     System     `json:"system"`
+	Containers Containers `json:"containers"`
+	// Units holds the running services, by name.
+	Units map[string]Usage `json:"units"`
+}
+
+// Source is what sysdeck needs to measure.
+type Source interface {
+	Info(ctx context.Context) (Info, error)
+	// Sample is the latest reading; the source takes them on its own, so a call costs nothing.
+	Sample(ctx context.Context) (Sample, error)
+}

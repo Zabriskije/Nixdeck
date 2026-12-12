@@ -32,9 +32,10 @@ build:
     cd web && pnpm build
     go build -o bin/sysdeck ./cmd/sysdeck
 
-# Tests
+# Tests, Go and front end
 test:
     go test {{go}}
+    cd web && pnpm test
 
 # NixOS VM tests, on Linux with Nix: here, or on an SSH host (argument or SYSDECK_TEST_HOST)
 test-vm host=env("SYSDECK_TEST_HOST", ""):

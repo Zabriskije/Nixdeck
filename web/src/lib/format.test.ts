@@ -1,0 +1,42 @@
+import { describe, expect, it } from 'vitest';
+import { bytes, decimal, duration, level, rate } from './format.ts';
+
+describe('decimal', () => {
+	it('keeps three digits, so numbers keep one width', () => {
+		expect(decimal(3.14159)).toBe('3.14');
+		expect(decimal(42.66)).toBe('42.7');
+		expect(decimal(394.4)).toBe('394');
+	});
+});
+
+describe('bytes', () => {
+	it('steps by 1024 and moves up before four digits', () => {
+		expect(bytes(50.4)).toBe('50 B');
+		expect(bytes(0)).toBe('0 B');
+		expect(bytes(1536)).toBe('1.50 KB');
+		expect(bytes(999 * 1024)).toBe('999 KB');
+		expect(bytes(1000 * 1024)).toBe('0.98 MB');
+		expect(bytes(32 * 1024 ** 3)).toBe('32.0 GB');
+	});
+
+	it('reads a rate per second', () => {
+		expect(rate(2 * 1024 ** 2)).toBe('2.00 MB/s');
+	});
+});
+
+describe('duration', () => {
+	it('picks minutes, hours, then days', () => {
+		expect(duration(60)).toBe('1 minute');
+		expect(duration(7200)).toBe('2 hours');
+		expect(duration(99 * 3600)).toBe('99 hours');
+		expect(duration(5 * 86400)).toBe('5 days');
+	});
+});
+
+describe('level', () => {
+	it('turns warn at 65 and critical at 90', () => {
+		expect(level(64.9)).toBe('good');
+		expect(level(65)).toBe('warn');
+		expect(level(90)).toBe('crit');
+	});
+});

@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/zabriskije/sysdeck/internal/metrics"
 	"github.com/zabriskije/sysdeck/internal/systemd"
 )
 
@@ -34,14 +35,14 @@ func (f *fakeUnits) Watch(context.Context) (<-chan systemd.Change, error) {
 var sshd = systemd.Unit{Name: "sshd.service", LoadState: "loaded", ActiveState: "active", SubState: "running"}
 
 func TestListUnits(t *testing.T) {
-	rec := get(t, New(builtUI, &fakeUnits{units: []systemd.Unit{sshd}}), "/api/units")
+	rec := get(t, New(builtUI, &fakeUnits{units: []systemd.Unit{sshd}}, nil), "/api/units")
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"name":"sshd.service"`) {
 		t.Fatalf("got %d %q", rec.Code, rec.Body.String())
 	}
 }
 
 func TestListUnitsWhenSystemdFails(t *testing.T) {
-	rec := get(t, New(builtUI, &fakeUnits{err: errors.New("no bus")}), "/api/units")
+	rec := get(t, New(builtUI, &fakeUnits{err: errors.New("no bus")}, nil), "/api/units")
 	if rec.Code != http.StatusBadGateway {
 		t.Fatalf("got %d", rec.Code)
 	}
@@ -70,7 +71,7 @@ func readEvent(t *testing.T, r *bufio.Reader) (string, string) {
 
 func TestEvents(t *testing.T) {
 	fake := &fakeUnits{units: []systemd.Unit{sshd}, watch: make(chan systemd.Change)}
-	srv := httptest.NewServer(New(builtUI, fake))
+	srv := httptest.NewServer(New(builtUI, fake, nil))
 	defer srv.Close()
 
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
@@ -107,8 +108,60 @@ func TestEvents(t *testing.T) {
 }
 
 func TestEventsWhenSystemdFails(t *testing.T) {
-	rec := get(t, New(builtUI, &fakeUnits{err: errors.New("no bus")}), "/api/events")
+	rec := get(t, New(builtUI, &fakeUnits{err: errors.New("no bus")}, nil), "/api/events")
 	if rec.Code != http.StatusBadGateway {
 		t.Fatalf("got %d", rec.Code)
+	}
+}
+
+// fakeStats answers with info and sample.
+type fakeStats struct {
+	info   metrics.Info
+	sample metrics.Sample
+}
+
+func (f *fakeStats) Info(context.Context) (metrics.Info, error)     { return f.info, nil }
+func (f *fakeStats) Sample(context.Context) (metrics.Sample, error) { return f.sample, nil }
+
+func TestSystem(t *testing.T) {
+	rec := get(t, New(builtUI, &fakeUnits{}, &fakeStats{info: metrics.Info{Hostname: "box"}}), "/api/system")
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"hostname":"box"`) {
+		t.Fatalf("got %d %s", rec.Code, rec.Body)
+	}
+}
+
+func TestSystemNotMeasured(t *testing.T) {
+	rec := get(t, New(builtUI, &fakeUnits{}, nil), "/api/system")
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("got %d", rec.Code)
+	}
+}
+
+func TestEventsSendTheNumbers(t *testing.T) {
+	defer func(every time.Duration) { statsEvery = every }(statsEvery)
+	statsEvery = 10 * time.Millisecond
+
+	stats := &fakeStats{sample: metrics.Sample{Units: map[string]metrics.Usage{"sshd.service": {CPU: 1.5}}}}
+	srv := httptest.NewServer(New(builtUI, &fakeUnits{units: []systemd.Unit{sshd}, watch: make(chan systemd.Change)}, stats))
+	defer srv.Close()
+
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL+"/api/events", nil)
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = res.Body.Close() }()
+	stream := bufio.NewReader(res.Body)
+
+	for _, want := range []string{"snapshot", "stats", "stats"} {
+		event, data := readEvent(t, stream)
+		if event != want {
+			t.Fatalf("got %s, want %s", event, want)
+		}
+		if event == "stats" && !strings.Contains(data, `"sshd.service":{"cpu":1.5`) {
+			t.Fatalf("stats %s", data)
+		}
 	}
 }

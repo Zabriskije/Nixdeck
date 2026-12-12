@@ -4,6 +4,14 @@
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="color-scheme" content="dark light" />
+		<script>
+			// The chosen theme before the first paint (see src/lib/theme.svelte.ts).
+			try {
+				const theme = localStorage.getItem('theme');
+				if (theme === 'light' || theme === 'dark')
+					document.documentElement.style.colorScheme = theme;
+			} catch {}
+		</script>
 		%sveltekit.head%
 	</head>
 	<body>

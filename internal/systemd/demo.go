@@ -18,21 +18,20 @@ type Demo struct {
 // NewDemo makes the services and, until ctx ends, changes one of them every interval.
 func NewDemo(ctx context.Context, interval time.Duration) *Demo {
 	d := &Demo{units: map[string]Unit{}, watchers: map[chan Change]struct{}{}}
-	for _, u := range []Unit{
-		{Name: "cockpit.service", Description: "Cockpit Web Service"},
-		{Name: "docker.service", Description: "Docker Application Container Engine"},
-		{Name: "docker-caddy.service", Description: "Container caddy"},
-		{Name: "docker-glance.service", Description: "Container glance"},
-		{Name: "docker-plex-server.service", Description: "Container plex-server"},
-		{Name: "docker-sillytavern.service", Description: "Container sillytavern"},
-		{Name: "docker-yapper.service", Description: "Container yapper"},
-		{Name: "minidlna.service", Description: "MiniDLNA Server"},
-		{Name: "nfs-server.service", Description: "NFS server and services"},
-		{Name: "nix-daemon.service", Description: "Nix Daemon"},
-		{Name: "sshd.service", Description: "SSH Daemon"},
+	for _, u := range []struct{ name, description string }{
+		{"cockpit.service", "Cockpit Web Service"},
+		{"docker.service", "Docker Application Container Engine"},
+		{"docker-caddy.service", "Container caddy"},
+		{"docker-glance.service", "Container glance"},
+		{"docker-plex-server.service", "Container plex-server"},
+		{"docker-sillytavern.service", "Container sillytavern"},
+		{"docker-yapper.service", "Container yapper"},
+		{"minidlna.service", "MiniDLNA Server"},
+		{"nfs-server.service", "NFS server and services"},
+		{"nix-daemon.service", "Nix Daemon"},
+		{"sshd.service", "SSH Daemon"},
 	} {
-		u.LoadState, u.ActiveState, u.SubState = "loaded", "active", "running"
-		d.units[u.Name] = u
+		d.units[u.name] = newUnit(u.name, u.description, "loaded", "active", "running")
 	}
 	go func() {
 		tick := time.NewTicker(interval)

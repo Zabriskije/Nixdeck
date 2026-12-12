@@ -7,8 +7,26 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/zabriskije/sysdeck/internal/metrics"
 	"github.com/zabriskije/sysdeck/internal/systemd"
 )
+
+// system answers what the machine is.
+func system(stats metrics.Source) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if stats == nil {
+			writeJSON(w, http.StatusNotFound, map[string]string{"error": "not measured here"})
+			return
+		}
+		info, err := stats.Info(r.Context())
+		if err != nil {
+			slog.Error("read the system", "error", err)
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "could not read the system"})
+			return
+		}
+		writeJSON(w, http.StatusOK, info)
+	}
+}
 
 func listUnits(units systemd.Manager) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -25,13 +43,17 @@ func listUnits(units systemd.Manager) http.HandlerFunc {
 // keepAlive is how often a quiet stream sends a comment, so no proxy between takes it for dead.
 const keepAlive = 25 * time.Second
 
+// statsEvery is how often the stream sends the numbers.
+var statsEvery = 5 * time.Second
+
 // events streams the services as Server-Sent Events:
 //   - snapshot: the whole list, first and again after systemd reloads;
 //   - unit: one service's new state;
-//   - removed: {"name"} of a service that left the list.
+//   - removed: {"name"} of a service that left the list;
+//   - stats: the numbers (metrics.Sample), first and then every statsEvery, when stats is not nil.
 //
 // When the stream ends the browser's EventSource reconnects and starts again from a snapshot.
-func events(units systemd.Manager) http.HandlerFunc {
+func events(units systemd.Manager, stats metrics.Source) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		// Watch before listing, so a change between the two is not lost.
@@ -54,17 +76,38 @@ func events(units systemd.Manager) http.HandlerFunc {
 			}
 			return send("snapshot", list)
 		}
-		if !snapshot() {
+		// A failed reading skips one turn: the services still stream.
+		sample := func() bool {
+			if stats == nil {
+				return true
+			}
+			s, err := stats.Sample(ctx)
+			if err != nil {
+				slog.Error("measure", "error", err)
+				return true
+			}
+			return send("stats", s)
+		}
+		if !snapshot() || !sample() {
 			return
 		}
 		tick := time.NewTicker(keepAlive)
 		defer tick.Stop()
+		measure := time.NewTicker(statsEvery)
+		defer measure.Stop()
+		if stats == nil {
+			measure.Stop()
+		}
 		for {
 			select {
 			case <-ctx.Done():
 				return
 			case <-tick.C:
 				if !send("", nil) {
+					return
+				}
+			case <-measure.C:
+				if !sample() {
 					return
 				}
 			case c, ok := <-changes:

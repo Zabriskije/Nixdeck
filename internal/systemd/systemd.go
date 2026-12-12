@@ -18,6 +18,26 @@ type Unit struct {
 	// SubState the unit type's own detail of it (running, exited, dead…).
 	ActiveState string `json:"active"`
 	SubState    string `json:"sub"`
+	// Container: the service runs one of the containers NixOS declares (virtualisation.oci-containers).
+	Container bool `json:"container"`
+}
+
+// newUnit fills in what follows from the name.
+func newUnit(name, description, load, active, sub string) Unit {
+	return Unit{
+		Name:        name,
+		Description: description,
+		LoadState:   load,
+		ActiveState: active,
+		SubState:    sub,
+		Container:   isContainer(name),
+	}
+}
+
+// isContainer says whether name is the unit oci-containers makes for a container:
+// <backend>-<container>.service.
+func isContainer(name string) bool {
+	return strings.HasPrefix(name, "docker-") || strings.HasPrefix(name, "podman-")
 }
 
 // Change is one thing that happened to the services.

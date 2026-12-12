@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/zabriskije/sysdeck/internal/meta"
+	"github.com/zabriskije/sysdeck/internal/metrics"
 	"github.com/zabriskije/sysdeck/internal/server"
 	"github.com/zabriskije/sysdeck/internal/systemd"
 	"github.com/zabriskije/sysdeck/internal/ui"
@@ -36,8 +37,10 @@ func run(listen string, demo bool) error {
 	defer stop()
 
 	var units systemd.Manager
+	var stats metrics.Source
 	if demo {
 		units = systemd.NewDemo(ctx, 3*time.Second)
+		stats = metrics.NewDemo(ctx, units, 2*time.Second)
 	} else {
 		bus, err := systemd.Connect(ctx)
 		if err != nil {
@@ -49,7 +52,7 @@ func run(listen string, demo bool) error {
 
 	srv := &http.Server{
 		Addr:              listen,
-		Handler:           server.New(ui.Files(), units),
+		Handler:           server.New(ui.Files(), units, stats),
 		ReadHeaderTimeout: 10 * time.Second,
 		// Requests end with the app, so the live streams close and Shutdown need not wait them out.
 		BaseContext: func(net.Listener) context.Context { return ctx },

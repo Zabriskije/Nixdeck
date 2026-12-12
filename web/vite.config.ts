@@ -1,9 +1,15 @@
 import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
-import { defineConfig } from 'vite';
+import Icons from 'unplugin-icons/vite';
+import { defineConfig } from 'vitest/config';
+import { readFileSync } from 'node:fs';
 
 // The Go server's address in development (cmd/sysdeck, `-listen`).
 const api = 'http://127.0.0.1:9898';
+
+// The app's name is written once, in Go (internal/meta); the front end reads it from there.
+const name = /const Name = "([^"]+)"/.exec(readFileSync('../internal/meta/meta.go', 'utf8'))?.[1];
+if (!name) throw new Error('internal/meta/meta.go: no Name constant');
 
 export default defineConfig({
 	plugins: [
@@ -20,9 +26,20 @@ export default defineConfig({
 				runes: ({ filename }) =>
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			}
-		})
+		}),
+		// defaultClass stamps every generated <svg>, so one app.css rule sizes them all.
+		Icons({ compiler: 'svelte', defaultClass: 'icon' })
 	],
+	define: { __APP_NAME__: JSON.stringify(name) },
+	// Browsers that read light-dark() natively: an older target rewrites it into variables that only
+	// follow the system's theme, never the one picked in the header.
+	build: { cssTarget: ['chrome123', 'edge123', 'firefox120', 'safari17.5'] },
 	server: {
 		proxy: { '/api': api }
+	},
+	test: {
+		expect: { requireAssertions: true },
+		environment: 'node',
+		include: ['src/**/*.test.ts']
 	}
 });

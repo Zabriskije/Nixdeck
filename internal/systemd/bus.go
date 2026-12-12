@@ -53,13 +53,7 @@ func (b *Bus) Units(ctx context.Context) ([]Unit, error) {
 	}
 	units := make([]Unit, 0, len(rows))
 	for _, r := range rows {
-		units = append(units, Unit{
-			Name:        r.Name,
-			Description: r.Description,
-			LoadState:   r.LoadState,
-			ActiveState: r.ActiveState,
-			SubState:    r.SubState,
-		})
+		units = append(units, newUnit(r.Name, r.Description, r.LoadState, r.ActiveState, r.SubState))
 	}
 	sortUnits(units)
 	return units, nil
@@ -78,13 +72,7 @@ func unit(ctx context.Context, conn *dbus.Conn, path dbus.ObjectPath) (Unit, err
 		s, _ := props[key].Value().(string)
 		return s
 	}
-	return Unit{
-		Name:        str("Id"),
-		Description: str("Description"),
-		LoadState:   str("LoadState"),
-		ActiveState: str("ActiveState"),
-		SubState:    str("SubState"),
-	}, nil
+	return newUnit(str("Id"), str("Description"), str("LoadState"), str("ActiveState"), str("SubState")), nil
 }
 
 // Watch opens a connection of its own, so its signals reach only this watcher.
