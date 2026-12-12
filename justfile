@@ -1,5 +1,11 @@
+# Personal settings, such as SYSDECK_TEST_HOST, live in .env (not tracked).
+set dotenv-load
+
 # The Go packages: web/ holds node_modules, which `./...` would walk into.
 go := "./cmd/... ./internal/..."
+
+# Away from Linux there is no systemd: the dev server shows made-up services.
+demo := if os() == "linux" { "" } else { "-demo" }
 
 # List the recipes
 default:
@@ -13,9 +19,9 @@ install:
 [parallel]
 dev: dev-api dev-web
 
-# Go server only
+# Go server only (with -demo away from Linux)
 dev-api:
-    go run ./cmd/sysdeck
+    go run ./cmd/sysdeck {{demo}}
 
 # Vite only
 dev-web:
@@ -29,6 +35,27 @@ build:
 # Tests
 test:
     go test {{go}}
+
+# NixOS VM tests, on Linux with Nix: here, or on an SSH host (argument or SYSDECK_TEST_HOST)
+test-vm host=env("SYSDECK_TEST_HOST", ""):
+    #!/usr/bin/env bash
+    set -euo pipefail
+    host='{{host}}'
+    if [ -z "$host" ]; then
+        [ "$(uname -s)" = Linux ] && command -v nix >/dev/null || { echo "The VM tests need Linux with Nix: run 'just test-vm <ssh host>' or set SYSDECK_TEST_HOST in .env"; exit 1; }
+        exec nix flake check -L
+    fi
+    # One SSH connection for the whole run: a password is asked once.
+    sock=$(mktemp -d /tmp/sysdeck-ssh.XXXXXX)
+    remote() { ssh -o ControlMaster=auto -o ControlPath="$sock/c" -o ControlPersist=yes "$host" "$@"; }
+    cleanup() { [ -n "${dir:-}" ] && remote rm -rf "$dir"; ssh -o ControlPath="$sock/c" -O exit "$host" 2>/dev/null; rm -rf "$sock"; }
+    trap cleanup EXIT
+    # The working tree as git sees it (untracked files too, ignored ones not), in a folder deleted at the end.
+    dir=$(remote mktemp -d)
+    git ls-files -z -co --exclude-standard | while IFS= read -r -d '' f; do [ -e "$f" ] && printf '%s\0' "$f"; done \
+        | COPYFILE_DISABLE=1 tar --no-xattrs --no-mac-metadata --null -T - -cf - \
+        | remote tar -xf - -C "$dir"
+    remote "nix flake check -L path:$dir"
 
 # Format, vet, lint and type checks, Go and front end
 check:

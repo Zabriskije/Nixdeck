@@ -18,6 +18,8 @@ vite.config.ts.timestamp-*
 
 # Others
 todo/
+*.env
+!.env.example
 AGENTS.override.md
 CLAUDE.local.md
 TODO.md

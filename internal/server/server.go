@@ -9,12 +9,15 @@ import (
 	"strings"
 
 	"github.com/zabriskije/sysdeck/internal/meta"
+	"github.com/zabriskije/sysdeck/internal/systemd"
 )
 
-// New returns the handler for the whole app, serving the front end from ui.
-func New(ui fs.FS) http.Handler {
+// New returns the handler for the whole app: the services from units, the front end from ui.
+func New(ui fs.FS, units systemd.Manager) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", health)
+	mux.HandleFunc("GET /api/units", listUnits(units))
+	mux.HandleFunc("GET /api/events", events(units))
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not found"})
 	})

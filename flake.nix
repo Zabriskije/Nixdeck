@@ -1,0 +1,41 @@
+{
+  description = "Sysdeck: see and run systemd services on NixOS";
+
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+
+  outputs =
+    { self, nixpkgs }:
+    let
+      linux = [
+        "x86_64-linux"
+        "aarch64-linux"
+      ];
+      all = linux ++ [
+        "x86_64-darwin"
+        "aarch64-darwin"
+      ];
+      forSystems = systems: f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
+    in
+    {
+      packages = forSystems all (pkgs: {
+        default = pkgs.callPackage ./nix/package.nix { };
+      });
+
+      # NixOS VM tests: `just test-vm`.
+      checks = forSystems linux (pkgs: {
+        bus = pkgs.testers.runNixOSTest (import ./nix/tests/bus.nix self);
+      });
+
+      devShells = forSystems all (pkgs: {
+        default = pkgs.mkShell {
+          packages = with pkgs; [
+            go
+            just
+            golangci-lint
+            nodejs_24
+            pnpm
+          ];
+        };
+      });
+    };
+}

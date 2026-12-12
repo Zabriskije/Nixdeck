@@ -1,0 +1,192 @@
+package systemd
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/godbus/dbus/v5"
+)
+
+const (
+	busName      = "org.freedesktop.systemd1"
+	managerPath  = dbus.ObjectPath("/org/freedesktop/systemd1")
+	managerIface = "org.freedesktop.systemd1.Manager"
+	unitIface    = "org.freedesktop.systemd1.Unit"
+	unitPaths    = dbus.ObjectPath("/org/freedesktop/systemd1/unit")
+)
+
+// Bus is the system's systemd, reached over the D-Bus system bus. Reading needs no privilege.
+type Bus struct {
+	conn *dbus.Conn
+}
+
+// Connect opens a connection to the system bus.
+func Connect(ctx context.Context) (*Bus, error) {
+	conn, err := dbus.ConnectSystemBus(dbus.WithContext(ctx))
+	if err != nil {
+		return nil, fmt.Errorf("connect to the D-Bus system bus: %w", err)
+	}
+	return &Bus{conn: conn}, nil
+}
+
+// Close closes the connection.
+func (b *Bus) Close() error {
+	return b.conn.Close()
+}
+
+// unitRow is one row of ListUnitsByPatterns' answer, in the order of its a(ssssssouso).
+type unitRow struct {
+	Name, Description, LoadState, ActiveState, SubState, Following string
+	Path                                                           dbus.ObjectPath
+	JobID                                                          uint32
+	JobType                                                        string
+	JobPath                                                        dbus.ObjectPath
+}
+
+func (b *Bus) Units(ctx context.Context) ([]Unit, error) {
+	var rows []unitRow
+	err := b.conn.Object(busName, managerPath).
+		CallWithContext(ctx, managerIface+".ListUnitsByPatterns", 0, []string{}, []string{"*.service"}).
+		Store(&rows)
+	if err != nil {
+		return nil, fmt.Errorf("list the services: %w", err)
+	}
+	units := make([]Unit, 0, len(rows))
+	for _, r := range rows {
+		units = append(units, Unit{
+			Name:        r.Name,
+			Description: r.Description,
+			LoadState:   r.LoadState,
+			ActiveState: r.ActiveState,
+			SubState:    r.SubState,
+		})
+	}
+	sortUnits(units)
+	return units, nil
+}
+
+// unit reads one unit's state from its object.
+func unit(ctx context.Context, conn *dbus.Conn, path dbus.ObjectPath) (Unit, error) {
+	var props map[string]dbus.Variant
+	err := conn.Object(busName, path).
+		CallWithContext(ctx, "org.freedesktop.DBus.Properties.GetAll", 0, unitIface).
+		Store(&props)
+	if err != nil {
+		return Unit{}, err
+	}
+	str := func(key string) string {
+		s, _ := props[key].Value().(string)
+		return s
+	}
+	return Unit{
+		Name:        str("Id"),
+		Description: str("Description"),
+		LoadState:   str("LoadState"),
+		ActiveState: str("ActiveState"),
+		SubState:    str("SubState"),
+	}, nil
+}
+
+// Watch opens a connection of its own, so its signals reach only this watcher.
+func (b *Bus) Watch(ctx context.Context) (<-chan Change, error) {
+	conn, err := dbus.ConnectSystemBus(dbus.WithContext(ctx))
+	if err != nil {
+		return nil, fmt.Errorf("connect to the D-Bus system bus: %w", err)
+	}
+	matches := [][]dbus.MatchOption{
+		{
+			dbus.WithMatchInterface("org.freedesktop.DBus.Properties"),
+			dbus.WithMatchMember("PropertiesChanged"),
+			dbus.WithMatchPathNamespace(unitPaths),
+			dbus.WithMatchArg(0, unitIface),
+		},
+		{dbus.WithMatchObjectPath(managerPath), dbus.WithMatchInterface(managerIface)},
+	}
+	for _, m := range matches {
+		if err := conn.AddMatchSignalContext(ctx, m...); err != nil {
+			_ = conn.Close()
+			return nil, fmt.Errorf("listen to systemd: %w", err)
+		}
+	}
+	// Subscribe turns on the signals systemd sends only to clients that ask for them.
+	if err := conn.Object(busName, managerPath).CallWithContext(ctx, managerIface+".Subscribe", 0).Err; err != nil {
+		_ = conn.Close()
+		return nil, fmt.Errorf("subscribe to systemd: %w", err)
+	}
+
+	signals := make(chan *dbus.Signal, 64)
+	conn.Signal(signals)
+	changes := make(chan Change, 64)
+	go func() {
+		defer close(changes)
+		defer func() { _ = conn.Close() }()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case s, ok := <-signals:
+				if !ok {
+					return
+				}
+				c, ok := toChange(ctx, conn, s)
+				if !ok {
+					continue
+				}
+				select {
+				case changes <- c:
+				case <-ctx.Done():
+					return
+				}
+			}
+		}
+	}()
+	return changes, nil
+}
+
+// toChange turns a signal into the change it means, if it means one for a service.
+func toChange(ctx context.Context, conn *dbus.Conn, s *dbus.Signal) (Change, bool) {
+	switch s.Name {
+	case "org.freedesktop.DBus.Properties.PropertiesChanged":
+		name, ok := unitName(s.Path)
+		if !ok || !isService(name) {
+			return Change{}, false
+		}
+		u, err := unit(ctx, conn, s.Path)
+		if err != nil {
+			return Change{}, false // gone between the signal and the read: UnitRemoved follows
+		}
+		return Change{Unit: u}, true
+	case managerIface + ".UnitNew":
+		name, path, ok := idAndPath(s.Body)
+		if !ok || !isService(name) {
+			return Change{}, false
+		}
+		u, err := unit(ctx, conn, path)
+		if err != nil {
+			return Change{}, false
+		}
+		return Change{Unit: u}, true
+	case managerIface + ".UnitRemoved":
+		name, _, ok := idAndPath(s.Body)
+		if !ok || !isService(name) {
+			return Change{}, false
+		}
+		return Change{Unit: Unit{Name: name}, Removed: true}, true
+	case managerIface + ".Reloading":
+		// Sent with true as the reload starts and false once it is done.
+		if len(s.Body) == 1 && s.Body[0] == false {
+			return Change{Reset: true}, true
+		}
+	}
+	return Change{}, false
+}
+
+// idAndPath reads the (s id, o path) body of UnitNew and UnitRemoved.
+func idAndPath(body []any) (string, dbus.ObjectPath, bool) {
+	if len(body) != 2 {
+		return "", "", false
+	}
+	id, ok1 := body[0].(string)
+	path, ok2 := body[1].(dbus.ObjectPath)
+	return id, path, ok1 && ok2
+}

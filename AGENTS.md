@@ -7,10 +7,11 @@ Operating manual for Sysdeck, a web app to see and run systemd services on NixOS
 | Task | Command |
 |---|---|
 | Install the front end's packages | `just install` |
-| Dev: Go server (127.0.0.1:9898) and Vite (localhost:5173, passes `/api` to it) | `just dev` |
+| Dev: Go server (127.0.0.1:9898; `-demo` away from Linux) and Vite (localhost:5173, passes `/api` to it) | `just dev` |
 | One side only | `just dev-api` / `just dev-web` |
 | Build the binary (`bin/sysdeck`, front end included) | `just build` |
 | Tests | `just test` |
+| NixOS VM tests, on Linux with Nix (here, or on an SSH host: argument or `SYSDECK_TEST_HOST` in `.env`) | `just test-vm [host]` |
 | Format, vet, lint, type checks | `just check` |
 | Format everything | `just fmt` |
 
@@ -19,9 +20,11 @@ Go (version in `go.mod`), Node 24+, pnpm, `just`, `golangci-lint`. Run `just che
 ## Layout
 
 - `cmd/sysdeck/`: the binary's entry point (flags, start, shutdown).
-- `internal/server/`: HTTP: the API under `/api/`, the front end everywhere else.
+- `internal/server/`: HTTP: the API under `/api/`, the front end everywhere else. `/api/units` lists the services, `/api/events` streams their changes (Server-Sent Events: `snapshot`, `unit`, `removed`).
+- `internal/systemd/`: the services, behind the `Manager` interface: `Bus` reads the real ones over D-Bus, `Demo` makes up a set that changes by itself (`sysdeck -demo`, for a machine without systemd).
 - `internal/ui/`: the built front end, embedded (`dist/` is written by the web build, only its `.gitkeep` is tracked).
 - `internal/meta/`: facts about the app itself; the name is written once, in `meta.Name`.
+- `flake.nix` and `nix/`: the package, the dev shell and the VM tests (`nix/tests/`).
 - `web/`: the front end, SvelteKit with `adapter-static` and an `index.html` fallback, drawn in the browser only (`ssr = false`).
 
 ## The law: fixes live in the component
@@ -48,6 +51,7 @@ A recipe (markup shape, style block, behavioral fix, Go helper) needed in more t
 ## Tests
 
 - `just test`: Go unit tests, next to the code as `*_test.go`. HTTP through `httptest`, files in `t.TempDir()`, the system through fakes. They pass on a fresh checkout with nothing built or running.
+- `just test-vm`: NixOS VM tests (`runNixOSTest`), for what only a real system shows (D-Bus, polkit, rebuild). They run on a Linux machine with Nix and never touch it: through SSH the working tree is copied to a temporary folder there and removed after. A local flake sees only files git knows: `git add` new ones first.
 - When a change needs a test: a unit test beside the module for the rule it adds or alters; a bug fixed gets a test that fails without the fix. When unsure, say so and propose it.
 
 ## Working rules
