@@ -1,0 +1,63 @@
+# AGENTS.md
+
+Operating manual for Sysdeck, a web app to see and run systemd services on NixOS, and the oci-containers containers they start. One Go binary with the front end inside.
+
+## Commands
+
+| Task | Command |
+|---|---|
+| Install the front end's packages | `just install` |
+| Dev: Go server (127.0.0.1:9898) and Vite (localhost:5173, passes `/api` to it) | `just dev` |
+| One side only | `just dev-api` / `just dev-web` |
+| Build the binary (`bin/sysdeck`, front end included) | `just build` |
+| Tests | `just test` |
+| Format, vet, lint, type checks | `just check` |
+| Format everything | `just fmt` |
+
+Go (version in `go.mod`), Node 24+, pnpm, `just`, `golangci-lint`. Run `just check` and `just test` before every commit. Oxlint and Oxfmt are pinned exact while pre-1.0: upgrade deliberately and review the reformat diff.
+
+## Layout
+
+- `cmd/sysdeck/`: the binary's entry point (flags, start, shutdown).
+- `internal/server/`: HTTP: the API under `/api/`, the front end everywhere else.
+- `internal/ui/`: the built front end, embedded (`dist/` is written by the web build, only its `.gitkeep` is tracked).
+- `internal/meta/`: facts about the app itself; the name is written once, in `meta.Name`.
+- `web/`: the front end, SvelteKit with `adapter-static` and an `index.html` fallback, drawn in the browser only (`ssr = false`).
+
+## The law: fixes live in the component
+
+A recipe (markup shape, style block, behavioral fix, Go helper) needed in more than one place lives in one shared home and every site calls it. Extract at the second occurrence. Variations are named semantic knobs, never local overrides at the call site. A fix discovered in one context lands inside the shared home, so every consumer gets it.
+
+## Code rules
+
+### Go
+
+- **Standard library first.** A dependency comes in only for what the standard library does not do (D-Bus, the journal, the container engines).
+- **What touches the system sits behind an interface** (systemd, containers, files, git, rebuild), so the logic is tested with a fake and the real one only in the system tests.
+- **The API answers JSON**, through `writeJSON`; an unknown `/api/` path is a JSON 404, never the front end.
+- **Never root.** Actions go through systemd and polkit; nothing in the app asks for more rights than the action needs.
+
+### Front end
+
+- **SvelteKit 3.** Configuration lives in the `sveltekit({...})` plugin in `web/vite.config.ts`. Library code is imported through `#lib/*`.
+- **Svelte 5 runes only** (forced in `vite.config.ts`).
+- **Colocate by default, hoist on second use.** A view's components live in its route folder; `src/lib/components/` holds only what is shared across routes.
+- **Native first, plain CSS.** No Tailwind, no UI framework. Color tokens live on `:root` in `src/app.css` as `light-dark()` pairs.
+- **Imports carry their extension** (`./thing.ts`).
+
+## Tests
+
+- `just test`: Go unit tests, next to the code as `*_test.go`. HTTP through `httptest`, files in `t.TempDir()`, the system through fakes. They pass on a fresh checkout with nothing built or running.
+- When a change needs a test: a unit test beside the module for the rule it adds or alters; a bug fixed gets a test that fails without the fix. When unsure, say so and propose it.
+
+## Working rules
+
+- **After a change, run the checks** and mention them only if one was skipped or fails in a way you can't fix.
+- **Comment only when the why isn't obvious.** Brief, English, no session stories, no comparisons with other apps. If a comment doesn't change what the next reader does, cut it.
+- **Conventional Commits.** Subject at most 72 chars, imperative, says what; the why goes in the body only when it isn't recorded elsewhere.
+- **No em-dash, anywhere we write**: comments, docs, commit messages and UI.
+- **When a new constraint or convention emerges, record it here**, and keep this file lean.
+
+## Agent tooling
+
+Canonical home `.agents/` (`skills/<name>/SKILL.md`, `agents/<name>.md`); `.claude/skills` and `.claude/agents` are symlinks to it. Third-party skills are tracked in `skills-lock.json`: run `pnpm dlx skills update` every so often. MCP servers are in `.mcp.json`. Reload the client after editing any of these.

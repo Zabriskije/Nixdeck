@@ -1,0 +1,61 @@
+// Package server answers the HTTP requests: the API under /api, the front end everywhere else.
+package server
+
+import (
+	"encoding/json"
+	"io/fs"
+	"net/http"
+	"path"
+	"strings"
+
+	"github.com/zabriskije/sysdeck/internal/meta"
+)
+
+// New returns the handler for the whole app, serving the front end from ui.
+func New(ui fs.FS) http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/health", health)
+	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not found"})
+	})
+	mux.Handle("/", frontEnd(ui))
+	return http.NewCrossOriginProtection().Handler(mux)
+}
+
+func health(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, map[string]string{"name": meta.Name, "status": "ok"})
+}
+
+// frontEnd serves the files the web build made. A path that names no file gets index.html, so
+// the front end's router decides what shows; assets under _app/immutable carry their hash in the
+// name and are cached for good.
+func frontEnd(ui fs.FS) http.Handler {
+	files := http.FileServerFS(ui)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if _, err := fs.Stat(ui, "index.html"); err != nil {
+			http.Error(w, "The front end is not built: run `just build`.", http.StatusServiceUnavailable)
+			return
+		}
+		name := strings.TrimPrefix(path.Clean(r.URL.Path), "/")
+		if name == "" {
+			name = "index.html"
+		}
+		if info, err := fs.Stat(ui, name); err != nil || info.IsDir() {
+			w.Header().Set("Cache-Control", "no-cache")
+			http.ServeFileFS(w, r, ui, "index.html")
+			return
+		}
+		if strings.HasPrefix(name, "_app/immutable/") {
+			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		} else {
+			w.Header().Set("Cache-Control", "no-cache")
+		}
+		files.ServeHTTP(w, r)
+	})
+}
+
+func writeJSON(w http.ResponseWriter, status int, body any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(body)
+}

@@ -1,0 +1,16 @@
+/* Color tokens: the light value first, the dark one beside it. */
+:root {
+	--color-bg: light-dark(#fffdfa, #131211);
+	--color-text: light-dark(#26231f, #e8e4dd);
+	--color-muted: light-dark(#6f6961, #9a948b);
+	--color-success: light-dark(#5f7a1e, #a9b665);
+	--color-danger: light-dark(#a4321e, #ea6962);
+
+	font-family: system-ui, sans-serif;
+	background: var(--color-bg);
+	color: var(--color-text);
+}
+
+body {
+	margin: 0;
+}
