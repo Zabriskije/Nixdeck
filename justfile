@@ -19,9 +19,10 @@ install:
 [parallel]
 dev: dev-api dev-web
 
-# Go server only (with -demo away from Linux)
+# Go server only (with -demo away from Linux). Built then run, not `go run`: on Ctrl+C that
+# exits 1 even when the server stops cleanly.
 dev-api:
-    go run ./cmd/sysdeck {{demo}}
+    go build -o bin/sysdeck ./cmd/sysdeck && exec bin/sysdeck {{demo}}
 
 # Vite only
 dev-web:
