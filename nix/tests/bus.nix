@@ -15,13 +15,8 @@ self:
         serviceConfig.ExecStart = "${pkgs.coreutils}/bin/sleep infinity";
       };
 
-      systemd.services.sysdeck = {
-        wantedBy = [ "multi-user.target" ];
-        serviceConfig = {
-          ExecStart = pkgs.lib.getExe self.packages.${pkgs.stdenv.hostPlatform.system}.default;
-          DynamicUser = true;
-        };
-      };
+      imports = [ self.nixosModules.default ];
+      services.sysdeck.enable = true;
     };
 
   testScript = ''

@@ -1,4 +1,8 @@
-{ lib, buildGoModule }:
+{
+  lib,
+  buildGoModule,
+  hwdata,
+}:
 
 # Go only for now: the front end is not built here yet, so the binary answers 503 outside /api/.
 buildGoModule {
@@ -20,6 +24,8 @@ buildGoModule {
   ldflags = [
     "-s"
     "-w"
+    # The PCI names, to name the GPU.
+    "-X github.com/zabriskije/sysdeck/internal/metrics.pciIDs=${hwdata}/share/hwdata/pci.ids"
   ];
 
   meta.mainProgram = "sysdeck";

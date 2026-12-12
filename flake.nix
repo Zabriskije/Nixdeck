@@ -21,9 +21,12 @@
         default = pkgs.callPackage ./nix/package.nix { };
       });
 
+      nixosModules.default = import ./nix/module.nix self;
+
       # NixOS VM tests: `just test-vm`.
       checks = forSystems linux (pkgs: {
         bus = pkgs.testers.runNixOSTest (import ./nix/tests/bus.nix self);
+        metrics = pkgs.testers.runNixOSTest (import ./nix/tests/metrics.nix self);
       });
 
       devShells = forSystems all (pkgs: {

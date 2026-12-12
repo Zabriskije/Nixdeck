@@ -45,13 +45,14 @@
 	--font-mono: 'GeistMono', ui-monospace, monospace;
 
 	color-scheme: light dark;
+	color: var(--color-text);
+	background: var(--color-bg);
 	font-family: var(--font-sans);
 	font-variant-ligatures: no-contextual;
-	line-height: 1.5;
-	background: var(--color-bg);
-	color: var(--color-text);
+	/* -webkit-font-smoothing: antialiased;
+	-moz-osx-font-smoothing: grayscale; */
 	scrollbar-gutter: stable;
-	-webkit-font-smoothing: antialiased;
+	line-height: 1.5;
 }
 
 *,

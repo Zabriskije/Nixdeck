@@ -37,7 +37,7 @@
 		{ key: 'name', name: 'Service', icon: ServiceIcon },
 		{ key: 'cpu', name: 'CPU', icon: CpuIcon },
 		{ key: 'memory', name: 'Memory', icon: MemoryIcon },
-		{ key: 'disk', name: 'Disk I/O', icon: DiskIoIcon },
+		{ key: 'disk', name: 'Disk', icon: DiskIoIcon },
 		{ key: 'net', name: 'Net', icon: NetIcon }
 	];
 

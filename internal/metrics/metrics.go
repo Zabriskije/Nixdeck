@@ -1,5 +1,5 @@
-// Package metrics reads what the machine is and how busy it is, as a whole and per service. Only
-// a made-up source exists for now (NewDemo).
+// Package metrics reads what the machine is and how busy it is, as a whole and per service: the
+// real numbers on Linux (NewLinux), or made-up ones anywhere (NewDemo).
 package metrics
 
 import (
@@ -38,6 +38,24 @@ type Usage struct {
 	Memory uint64  `json:"memory"`
 	Disk   *IO     `json:"disk,omitempty"`
 	Net    *IO     `json:"net,omitempty"`
+}
+
+// add sums u into total. A flow is measured in the total once any part of it is.
+func add(total *Usage, u Usage) {
+	total.CPU += u.CPU
+	total.Memory += u.Memory
+	total.Disk = addIO(total.Disk, u.Disk)
+	total.Net = addIO(total.Net, u.Net)
+}
+
+func addIO(total, part *IO) *IO {
+	if part == nil {
+		return total
+	}
+	if total == nil {
+		total = &IO{}
+	}
+	return &IO{In: total.In + part.In, Out: total.Out + part.Out}
 }
 
 // System is the whole machine.

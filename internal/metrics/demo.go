@@ -130,12 +130,3 @@ func (d *Demo) step(ctx context.Context) {
 func wander(v, step, low, high float64) float64 {
 	return min(high, max(low, v+(rand.Float64()*2-1)*step))
 }
-
-func add(total *Usage, u Usage) {
-	total.CPU += u.CPU
-	total.Memory += u.Memory
-	total.Disk.In += u.Disk.In
-	total.Disk.Out += u.Disk.Out
-	total.Net.In += u.Net.In
-	total.Net.Out += u.Net.Out
-}

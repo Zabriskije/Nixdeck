@@ -14,6 +14,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/zabriskije/sysdeck/internal/containers"
 	"github.com/zabriskije/sysdeck/internal/meta"
 	"github.com/zabriskije/sysdeck/internal/metrics"
 	"github.com/zabriskije/sysdeck/internal/server"
@@ -48,6 +49,7 @@ func run(listen string, demo bool) error {
 		}
 		defer func() { _ = bus.Close() }()
 		units = bus
+		stats = metrics.NewLinux(ctx, os.DirFS("/"), units, containers.System(), 2*time.Second)
 	}
 
 	srv := &http.Server{

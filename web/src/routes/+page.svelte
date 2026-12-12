@@ -39,14 +39,14 @@
 				detail: `${bytes(s.memory)} / ${bytes(s.memoryTotal)}`
 			},
 			{ icon: DiskIoIcon, label: 'Disk I/O', value: total(s.disk), detail: io('R', 'W', s.disk) },
+			{ icon: NetIcon, label: 'Network', value: total(s.net), detail: io('↓', '↑', s.net) },
 			{
 				icon: DiskIcon,
-				label: 'Disk',
+				label: 'Disk Usage',
 				value: percent(disk),
 				share: disk,
 				detail: `${bytes(s.diskUsed)} / ${bytes(s.diskTotal)}`
-			},
-			{ icon: NetIcon, label: 'Network', value: total(s.net), detail: io('↓', '↑', s.net) }
+			}
 		];
 		if (s.temp !== undefined) {
 			stats.push({ icon: TempIcon, label: 'Temperature', value: `${decimal(s.temp)} °C` });
