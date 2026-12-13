@@ -28,6 +28,15 @@ in
       default = "127.0.0.1:9898";
       description = "Address and port to listen on.";
     };
+
+    forcedStopIsClean = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = ''
+        Count a container that had to be killed to stop (it ignored the stop signal, or died of
+        it) as stopped rather than failed. Killed without a stop, it still restarts.
+      '';
+    };
   };
 
   config = lib.mkIf cfg.enable {
@@ -45,26 +54,48 @@ in
       });
     '';
 
-    systemd.services.sysdeck = {
-      description = "Sysdeck";
-      wantedBy = [ "multi-user.target" ];
-      after = [ "network.target" ];
-      serviceConfig = {
-        ExecStart = lib.escapeShellArgs [
-          (lib.getExe cfg.package)
-          "-listen"
-          cfg.listen
-          "-containers"
-          (lib.concatStringsSep "," units)
-        ];
-        DynamicUser = true;
-        # The container engines' sockets, to tell which container is whose. Like Docker's and
-        # Podman's own groups, this gives a way to act as root.
-        SupplementaryGroups =
-          lib.optional config.virtualisation.docker.enable "docker"
-          ++ lib.optional config.virtualisation.podman.enable "podman";
-        Restart = "on-failure";
-      };
-    };
+    systemd.services = lib.mkMerge [
+      {
+        sysdeck = {
+          description = "Sysdeck";
+          wantedBy = [ "multi-user.target" ];
+          after = [ "network.target" ];
+          serviceConfig = {
+            ExecStart = lib.escapeShellArgs [
+              (lib.getExe cfg.package)
+              "-listen"
+              cfg.listen
+              "-containers"
+              (lib.concatStringsSep "," units)
+            ];
+            DynamicUser = true;
+            # The container engines' sockets, to tell which container is whose. Like Docker's and
+            # Podman's own groups, this gives a way to act as root.
+            SupplementaryGroups =
+              lib.optional config.virtualisation.docker.enable "docker"
+              ++ lib.optional config.virtualisation.podman.enable "podman";
+            Restart = "on-failure";
+          };
+        };
+      }
+
+      # 137: killed after ignoring the stop signal; 143: ended by it. Both count as stopped, and
+      # both still restart the container when nobody stopped it (oci-containers restarts only on
+      # failure).
+      (lib.mkIf cfg.forcedStopIsClean (
+        lib.genAttrs (map (lib.removeSuffix ".service") units) (_: {
+          serviceConfig = {
+            SuccessExitStatus = lib.mkDefault [
+              137
+              143
+            ];
+            RestartForceExitStatus = lib.mkDefault [
+              137
+              143
+            ];
+          };
+        })
+      ))
+    ];
   };
 }

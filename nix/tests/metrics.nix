@@ -1,5 +1,5 @@
-# The real numbers: the machine's and a container's under each engine, through the module as a
-# user would set it up.
+# Under each engine, through the module as a user would set it up: the real numbers, the
+# machine's and a container's, and how a container that ignores the stop signal stops.
 self:
 { pkgs, ... }:
 let
@@ -21,6 +21,16 @@ let
       containers.ticker = {
         image = "ticker:latest";
         imageFile = image;
+      };
+      containers.stubborn = {
+        image = "ticker:latest";
+        imageFile = image;
+        cmd = [
+          "sh"
+          "-c"
+          "while true; do sleep 1; done"
+        ];
+        extraOptions = [ "--stop-timeout=1" ];
       };
     };
   };
@@ -72,10 +82,28 @@ in
         with subtest(f"{backend}: a container, through the engine's socket"):
             s = until(
                 machine,
-                lambda s: s["units"].get(unit, {}).get("memory", 0) > 0 and "net" in s["units"][unit],
-                f"{unit} not measured",
+                lambda s: s["units"].get(unit, {}).get("memory", 0) > 0
+                and "net" in s["units"][unit]
+                and s["containers"]["running"] == 2,
+                f"{unit} not measured, or not both containers",
             )
-            assert s["containers"]["running"] == 1 and s["containers"]["total"] == 1, s["containers"]
+            assert s["containers"]["total"] == 2, s["containers"]
             assert "busy.service" not in s["units"], s["units"]
+
+        stubborn = f"{backend}-stubborn.service"
+        machine.wait_for_unit(stubborn)
+
+        with subtest(f"{backend}: killed to stop, it counts as stopped"):
+            machine.succeed(f"systemctl stop {stubborn}")
+            state = machine.succeed(f"systemctl is-active {stubborn} || true").strip()
+            assert state == "inactive", state
+            machine.succeed(f"systemctl start {stubborn}")
+            # The service is up before the engine has made the container.
+            machine.wait_until_succeeds(f"{backend} inspect -f '{{{{.State.Running}}}}' stubborn | grep -q true")
+
+        with subtest(f"{backend}: killed without a stop, it restarts"):
+            machine.succeed(f"{backend} kill stubborn")
+            machine.wait_until_succeeds(f"test $(systemctl show -P NRestarts {stubborn}) -ge 1", timeout=60)
+            machine.wait_for_unit(stubborn)
   '';
 }

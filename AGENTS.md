@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Operating manual for Sysdeck, a web app to see and run the containers NixOS declares (`virtualisation.oci-containers`), through the systemd services it makes for them. Only those: never the machine's other services. One Go binary with the front end inside.
+Operating manual for Sysdeck, a web app to see and run the containers NixOS declares (`virtualisation.oci-containers`), through the systemd services it makes for them. One Go binary with the front end inside.
 
 ## Commands
 
@@ -26,7 +26,7 @@ Go (version in `go.mod`), Node 24+, pnpm, `just`, `golangci-lint`. Run `just che
 - `internal/containers/`: which container is whose service, asked to the engines' sockets (Docker API, which Podman serves too). A container's own cgroup is not its service's: without an engine that knows it, its service gets no numbers rather than its client's.
 - `internal/ui/`: the built front end, embedded (`dist/` is written by the web build, only its `.gitkeep` is tracked).
 - `internal/meta/`: facts about the app itself; the name is written once, in `meta.Name`.
-- `flake.nix` and `nix/`: the package, the NixOS module (`nix/module.nix`: it names the containers' services to the app and to the polkit rule, the only ones it may start, stop and restart, and gives it the `docker` and `podman` groups when those engines are on), the dev shell and the VM tests (`nix/tests/`).
+- `flake.nix` and `nix/`: the package, the NixOS module (`nix/module.nix`: it names the containers' services to the app and to the polkit rule, the only ones it may start, stop and restart, gives it the `docker` and `podman` groups when those engines are on, and by default counts a container killed to stop as stopped, not failed), the dev shell and the VM tests (`nix/tests/`).
 - `web/`: the front end, SvelteKit with `adapter-static` and an `index.html` fallback, drawn in the browser only (`ssr = false`).
 
 ## The law: fixes live in the component
