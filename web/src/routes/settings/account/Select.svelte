@@ -6,10 +6,19 @@
 		value: T | null;
 		options: [T, string][];
 		id?: string;
+		/** The id of what names it. */
+		labelledby?: string;
 		disabled?: boolean;
 		onchange?: (value: T) => void;
 	};
-	let { value = $bindable(), options, id, disabled = false, onchange }: Props = $props();
+	let {
+		value = $bindable(),
+		options,
+		id,
+		labelledby,
+		disabled = false,
+		onchange
+	}: Props = $props();
 
 	const uid = $props.id();
 	let trigger = $state<HTMLButtonElement>();
@@ -52,6 +61,7 @@
 	class="trigger"
 	{id}
 	{disabled}
+	aria-labelledby={labelledby}
 	aria-haspopup="listbox"
 	aria-expanded={open}
 	popovertarget="select-{uid}"
@@ -66,6 +76,7 @@
 	id="select-{uid}"
 	popover="auto"
 	role="listbox"
+	aria-labelledby={labelledby}
 	tabindex="-1"
 	style:position-anchor="--select-{uid}"
 	{ontoggle}
@@ -108,7 +119,7 @@
 			outline-offset: 2px;
 		}
 		&:disabled {
-			cursor: not-allowed;
+			cursor: default;
 			opacity: 0.5;
 		}
 		:global(.icon) {

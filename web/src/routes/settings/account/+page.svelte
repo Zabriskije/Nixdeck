@@ -142,9 +142,9 @@
 	</div>
 
 	<div class="timeout">
-		<label for="timeout">Require password</label>
+		<span id="timeout-label" class="label">Require password</span>
 		<Select
-			id="timeout"
+			labelledby="timeout-label"
 			bind:value={timeout}
 			options={timeouts}
 			disabled={!timeout}
@@ -268,7 +268,7 @@
 		max-width: 21.5em;
 		margin-bottom: 1rem;
 
-		label {
+		.label {
 			font-size: 0.875rem;
 			font-weight: 500;
 		}

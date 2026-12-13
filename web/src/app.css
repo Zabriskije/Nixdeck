@@ -62,8 +62,15 @@
 	border-color: var(--color-border);
 }
 
+/* An app, not a page to read: text shows the arrow, the fields still the text cursor. */
 body {
 	margin: 0;
+	cursor: default;
+}
+
+input,
+textarea {
+	cursor: text;
 }
 
 button {
