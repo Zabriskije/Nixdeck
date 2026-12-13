@@ -5,6 +5,7 @@
 	import { bytes, duration } from '#lib/format.ts';
 	import {
 		CpuIcon,
+		DiskIcon,
 		GenerationIcon,
 		GpuIcon,
 		LockIcon,
@@ -36,6 +37,13 @@
 				icon: MemoryIcon,
 				value: live.stats && bytes(live.stats.system.memoryTotal),
 				label: 'Memory'
+			},
+			{
+				icon: DiskIcon,
+				value:
+					live.stats &&
+					`${bytes(live.stats.system.diskUsed)} / ${bytes(live.stats.system.diskTotal)}`,
+				label: 'Disk space used'
 			},
 			{
 				icon: GenerationIcon,

@@ -1,12 +1,17 @@
 // The containers and their numbers, kept current by the server's event stream (/api/events).
 
 import { SvelteMap } from 'svelte/reactivity';
-import type { Sample, Unit } from './api.ts';
+import type { Point, Sample, Unit } from './api.ts';
 import { session } from './session.svelte.ts';
+
+/** How far back the history goes, in milliseconds: as far as the server keeps it. */
+export const historySpan = 60 * 60 * 1000;
 
 class Live {
 	units = new SvelteMap<string, Unit>();
 	stats = $state.raw<Sample | null>(null);
+	/** The machine and the containers over the last historySpan, oldest first. */
+	history = $state.raw<Point[]>([]);
 	/** The first list arrived. */
 	ready = $state(false);
 
@@ -39,8 +44,21 @@ class Live {
 			const u: Unit = JSON.parse(e.data);
 			this.units.set(u.name, u);
 		});
+		source.addEventListener('history', (e) => {
+			this.history = JSON.parse(e.data);
+		});
 		source.addEventListener('stats', (e) => {
-			this.stats = JSON.parse(e.data);
+			const s: Sample = JSON.parse(e.data);
+			this.stats = s;
+			const last = this.history.at(-1);
+			if (last && s.t <= last.t) return;
+			const point: Point = {
+				t: s.t,
+				system: s.system,
+				temp: s.system.temp,
+				containers: s.containers
+			};
+			this.history = [...this.history.filter((p) => p.t > s.t - historySpan), point];
 		});
 		this.#source = source;
 	}

@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -12,8 +13,17 @@ import (
 	"github.com/zabriskije/sysdeck/internal/systemd"
 )
 
+// Stats is where the numbers come from: metrics.Recorder.
+type Stats interface {
+	Info(ctx context.Context) (metrics.Info, error)
+	// History is the recent points, oldest first.
+	History() []metrics.Point
+	// Watch hands over the latest reading and then each new one, until ctx ends.
+	Watch(ctx context.Context) <-chan metrics.Reading
+}
+
 // system answers what the machine is.
-func system(stats metrics.Source) http.HandlerFunc {
+func system(stats Stats) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if stats == nil {
 			writeJSON(w, http.StatusNotFound, map[string]string{"error": "not measured here"})
@@ -68,16 +78,14 @@ func act(units systemd.Manager) http.HandlerFunc {
 // keepAlive is how often a quiet stream sends a comment, so no proxy between takes it for dead.
 const keepAlive = 25 * time.Second
 
-// statsEvery is how often the stream sends the numbers.
-var statsEvery = 5 * time.Second
-
 // events streams the services as Server-Sent Events:
 //   - snapshot: the whole list, first and again after systemd reloads;
 //   - unit: one service's new state;
-//   - stats: the numbers (metrics.Sample), first and then every statsEvery, when stats is not nil.
+//   - history: the recent points (metrics.Point), once, when stats is not nil;
+//   - stats: the latest numbers (metrics.Reading), then each new reading.
 //
 // When the stream ends the browser's EventSource reconnects and starts again from a snapshot.
-func events(units systemd.Manager, stats metrics.Source) http.HandlerFunc {
+func events(units systemd.Manager, stats Stats) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		// Watch before listing, so a change between the two is not lost.
@@ -100,28 +108,18 @@ func events(units systemd.Manager, stats metrics.Source) http.HandlerFunc {
 			}
 			return send("snapshot", list)
 		}
-		// A failed reading skips one turn: the services still stream.
-		sample := func() bool {
-			if stats == nil {
-				return true
-			}
-			s, err := stats.Sample(ctx)
-			if err != nil {
-				slog.Error("measure", "error", err)
-				return true
-			}
-			return send("stats", s)
-		}
-		if !snapshot() || !sample() {
+		if !snapshot() {
 			return
+		}
+		var readings <-chan metrics.Reading
+		if stats != nil {
+			if !send("history", stats.History()) {
+				return
+			}
+			readings = stats.Watch(ctx)
 		}
 		tick := time.NewTicker(keepAlive)
 		defer tick.Stop()
-		measure := time.NewTicker(statsEvery)
-		defer measure.Stop()
-		if stats == nil {
-			measure.Stop()
-		}
 		for {
 			select {
 			case <-ctx.Done():
@@ -130,8 +128,8 @@ func events(units systemd.Manager, stats metrics.Source) http.HandlerFunc {
 				if !send("", nil) {
 					return
 				}
-			case <-measure.C:
-				if !sample() {
+			case r := <-readings:
+				if !send("stats", r) {
 					return
 				}
 			case c, ok := <-changes:

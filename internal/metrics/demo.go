@@ -22,6 +22,7 @@ type Demo struct {
 
 	mu     sync.Mutex
 	levels map[string]*level
+	temp   float64
 	sample Sample
 }
 
@@ -32,7 +33,7 @@ type level struct {
 
 // NewDemo takes a reading every interval until ctx ends.
 func NewDemo(ctx context.Context, units systemd.Manager, interval time.Duration) *Demo {
-	d := &Demo{units: units, booted: time.Now().Add(-76 * time.Hour), levels: map[string]*level{}}
+	d := &Demo{units: units, booted: time.Now().Add(-76 * time.Hour), levels: map[string]*level{}, temp: 43}
 	d.step(ctx)
 	go func() {
 		tick := time.NewTicker(interval)
@@ -71,6 +72,20 @@ func (d *Demo) Sample(context.Context) (Sample, error) {
 	return d.sample, nil
 }
 
+// Past makes up the points of the last span, one every interval, oldest first.
+func (d *Demo) Past(ctx context.Context, span, interval time.Duration) []Point {
+	now := time.Now()
+	n := int(span / interval)
+	points := make([]Point, 0, n)
+	for i := n; i > 0; i-- {
+		d.step(ctx)
+		d.mu.Lock()
+		points = append(points, PointOf(now.Add(-time.Duration(i)*interval), d.sample))
+		d.mu.Unlock()
+	}
+	return points
+}
+
 // step moves every running service's numbers a little and adds them up.
 func (d *Demo) step(ctx context.Context) {
 	units, err := d.units.Units(ctx)
@@ -90,7 +105,8 @@ func (d *Demo) step(ctx context.Context) {
 		Containers: Containers{Usage: Usage{Disk: &IO{}, Net: &IO{}}},
 		Units:      map[string]Usage{},
 	}
-	temp := 41 + rand.Float64()*4
+	d.temp = wander(d.temp, 0.3, 38, 60)
+	temp := d.temp
 	s.System.Temp = &temp
 
 	s.Containers.Total = len(units)

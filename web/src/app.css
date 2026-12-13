@@ -35,6 +35,13 @@
 	--color-crit: oklch(63.7% 0.237 25.331);
 	--color-idle: color-mix(in srgb, var(--color-primary) 40%, transparent);
 
+	/* Chart series, in order of use. */
+	--color-chart-1: oklch(52.921% 0.1931 262.13);
+	--color-chart-2: oklch(69.83% 0.1337 165.46);
+	--color-chart-3: oklch(72.319% 0.15 60.63);
+	--color-chart-4: oklch(61.922% 0.2037 312.73);
+	--color-chart-5: oklch(61.231% 0.2093 6.39);
+
 	--radius: 0.8rem;
 	--radius-md: calc(var(--radius) - 2px);
 	--radius-sm: calc(var(--radius) - 4px);

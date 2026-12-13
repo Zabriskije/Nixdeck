@@ -10,14 +10,13 @@ import (
 
 	"github.com/zabriskije/sysdeck/internal/auth"
 	"github.com/zabriskije/sysdeck/internal/meta"
-	"github.com/zabriskije/sysdeck/internal/metrics"
 	"github.com/zabriskije/sysdeck/internal/systemd"
 )
 
 // New returns the handler for the whole app: the services from units, their numbers from stats
 // (nil: not measured), the front end from ui. The API asks for a sign-in through gate (nil: it
 // asks for none).
-func New(ui fs.FS, units systemd.Manager, stats metrics.Source, gate *auth.Gate, proxies Proxies) http.Handler {
+func New(ui fs.FS, units systemd.Manager, stats Stats, gate *auth.Gate, proxies Proxies) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", health)
 	mux.HandleFunc("GET /api/session", session(gate))

@@ -123,14 +123,16 @@ func TestEventsWhenSystemdFails(t *testing.T) {
 	}
 }
 
-// fakeStats answers with info and sample.
+// fakeStats answers with info and history, and hands over readings.
 type fakeStats struct {
-	info   metrics.Info
-	sample metrics.Sample
+	info     metrics.Info
+	history  []metrics.Point
+	readings chan metrics.Reading
 }
 
-func (f *fakeStats) Info(context.Context) (metrics.Info, error)     { return f.info, nil }
-func (f *fakeStats) Sample(context.Context) (metrics.Sample, error) { return f.sample, nil }
+func (f *fakeStats) Info(context.Context) (metrics.Info, error)   { return f.info, nil }
+func (f *fakeStats) History() []metrics.Point                     { return f.history }
+func (f *fakeStats) Watch(context.Context) <-chan metrics.Reading { return f.readings }
 
 func TestSystem(t *testing.T) {
 	rec := get(t, New(builtUI, &fakeUnits{}, &fakeStats{info: metrics.Info{Hostname: "box"}}, nil, nil), "/api/system")
@@ -147,10 +149,13 @@ func TestSystemNotMeasured(t *testing.T) {
 }
 
 func TestEventsSendTheNumbers(t *testing.T) {
-	defer func(every time.Duration) { statsEvery = every }(statsEvery)
-	statsEvery = 10 * time.Millisecond
-
-	stats := &fakeStats{sample: metrics.Sample{Units: map[string]metrics.Usage{"sshd.service": {CPU: 1.5}}}}
+	stats := &fakeStats{
+		history:  []metrics.Point{{System: metrics.Usage{CPU: 7}}},
+		readings: make(chan metrics.Reading, 2),
+	}
+	for range 2 {
+		stats.readings <- metrics.Reading{Sample: metrics.Sample{Units: map[string]metrics.Usage{"sshd.service": {CPU: 1.5}}}}
+	}
 	srv := httptest.NewServer(New(builtUI, &fakeUnits{units: []systemd.Unit{sshd}, watch: make(chan systemd.Change)}, stats, nil, nil))
 	defer srv.Close()
 
@@ -164,10 +169,13 @@ func TestEventsSendTheNumbers(t *testing.T) {
 	defer func() { _ = res.Body.Close() }()
 	stream := bufio.NewReader(res.Body)
 
-	for _, want := range []string{"snapshot", "stats", "stats"} {
+	for _, want := range []string{"snapshot", "history", "stats", "stats"} {
 		event, data := readEvent(t, stream)
 		if event != want {
 			t.Fatalf("got %s, want %s", event, want)
+		}
+		if event == "history" && !strings.Contains(data, `"cpu":7`) {
+			t.Fatalf("history %s", data)
 		}
 		if event == "stats" && !strings.Contains(data, `"sshd.service":{"cpu":1.5`) {
 			t.Fatalf("stats %s", data)

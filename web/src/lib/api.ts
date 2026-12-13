@@ -34,7 +34,16 @@ export type Usage = {
 	net?: IO;
 };
 
+/** One moment of the last hour, for the charts. `t` is milliseconds since 1970. */
+export type Point = {
+	t: number;
+	system: Usage;
+	temp?: number;
+	containers: Usage;
+};
+
 export type Sample = {
+	t: number;
 	system: Usage & { memoryTotal: number; diskUsed: number; diskTotal: number; temp?: number };
 	containers: Usage & { running: number; total: number };
 	units: Record<string, Usage>;

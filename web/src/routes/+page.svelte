@@ -1,10 +1,9 @@
 <script lang="ts">
-	import { systemInfo } from '#lib/api.ts';
+	import { systemInfo, type IO, type Point, type Usage } from '#lib/api.ts';
 	import { decimal, percent, rate, bytes } from '#lib/format.ts';
 	import {
 		ContainerIcon,
 		CpuIcon,
-		DiskIcon,
 		DiskIoIcon,
 		MemoryIcon,
 		NetIcon,
@@ -27,32 +26,87 @@
 		flow ? `${a} ${rate(flow.in)} · ${b} ${rate(flow.out)}` : undefined;
 	const total = (flow?: { in: number; out: number }) => (flow ? rate(flow.in + flow.out) : '–');
 
+	const times = $derived(live.history.map((p) => p.t));
+	const color = (n: number) => `var(--color-chart-${n})`;
+
+	/** The charts both cards share: CPU, memory, disk and network over the last hour. */
+	function charts(of: (p: Point) => Usage) {
+		const h = live.history;
+		const flow = (
+			label: string,
+			get: (u: Usage) => IO | undefined,
+			which: 'in' | 'out',
+			n: number
+		) => ({
+			label,
+			values: h.map((p) => get(of(p))?.[which]),
+			color: color(n)
+		});
+		return {
+			cpu: {
+				series: [{ label: 'CPU', values: h.map((p) => of(p).cpu), color: color(1) }],
+				format: percent,
+				floor: 10
+			},
+			memory: {
+				series: [{ label: 'Memory', values: h.map((p) => of(p).memory), color: color(2) }],
+				format: bytes
+			},
+			disk: {
+				series: [flow('Read', (u) => u.disk, 'in', 1), flow('Write', (u) => u.disk, 'out', 3)],
+				format: rate
+			},
+			net: {
+				series: [flow('Received', (u) => u.net, 'in', 1), flow('Sent', (u) => u.net, 'out', 3)],
+				format: rate
+			}
+		};
+	}
+
 	const system = $derived.by((): Stat[] => {
 		const s = live.stats?.system;
 		if (!s) return [];
 		const memory = (s.memory / s.memoryTotal) * 100;
-		const disk = (s.diskUsed / s.diskTotal) * 100;
+		const chart = charts((p) => p.system);
 		const stats: Stat[] = [
-			{ icon: CpuIcon, label: 'CPU', value: percent(s.cpu), share: s.cpu },
+			{ icon: CpuIcon, label: 'CPU', value: percent(s.cpu), chart: chart.cpu },
 			{
 				icon: MemoryIcon,
 				label: 'Memory',
 				value: percent(memory),
-				share: memory,
-				detail: `${bytes(s.memory)} / ${bytes(s.memoryTotal)}`
+				detail: `${bytes(s.memory)} / ${bytes(s.memoryTotal)}`,
+				chart: chart.memory
 			},
-			{ icon: DiskIoIcon, label: 'Disk I/O', value: total(s.disk), detail: io('R', 'W', s.disk) },
-			{ icon: NetIcon, label: 'Network', value: total(s.net), detail: io('↓', '↑', s.net) },
 			{
-				icon: DiskIcon,
-				label: 'Disk Usage',
-				value: percent(disk),
-				share: disk,
-				detail: `${bytes(s.diskUsed)} / ${bytes(s.diskTotal)}`
+				icon: DiskIoIcon,
+				label: 'Disk',
+				value: total(s.disk),
+				detail: io('R', 'W', s.disk),
+				chart: chart.disk
+			},
+			{
+				icon: NetIcon,
+				label: 'Network',
+				value: total(s.net),
+				detail: io('↓', '↑', s.net),
+				chart: chart.net
 			}
 		];
 		if (s.temp !== undefined) {
-			stats.push({ icon: TempIcon, label: 'Temperature', value: `${decimal(s.temp)} °C` });
+			const temps = live.history.map((p) => p.temp);
+			const known = temps.filter((t) => t !== undefined);
+			stats.push({
+				icon: TempIcon,
+				label: 'Temperature',
+				value: `${decimal(s.temp)} °C`,
+				chart: {
+					series: [{ label: 'Temperature', values: temps, color: color(5) }],
+					format: (t) => `${decimal(t)} °C`,
+					// Around the readings, not from 0, where a few degrees would not show.
+					min: known.length ? Math.min(...known) - 5 : undefined,
+					floor: known.length ? Math.max(...known) + 5 : undefined
+				}
+			});
 		}
 		return stats;
 	});
@@ -62,17 +116,30 @@
 		const totalMemory = live.stats?.system.memoryTotal;
 		if (!c || !totalMemory) return [];
 		const memory = (c.memory / totalMemory) * 100;
+		const chart = charts((p) => p.containers);
 		return [
-			{ icon: CpuIcon, label: 'CPU', value: percent(c.cpu), share: c.cpu },
+			{ icon: CpuIcon, label: 'CPU', value: percent(c.cpu), chart: chart.cpu },
 			{
 				icon: MemoryIcon,
 				label: 'Memory',
 				value: bytes(c.memory),
-				share: memory,
-				detail: `${percent(memory)} of ${bytes(totalMemory)}`
+				detail: `${percent(memory)} of ${bytes(totalMemory)}`,
+				chart: chart.memory
 			},
-			{ icon: DiskIoIcon, label: 'Disk I/O', value: total(c.disk), detail: io('R', 'W', c.disk) },
-			{ icon: NetIcon, label: 'Network', value: total(c.net), detail: io('↓', '↑', c.net) },
+			{
+				icon: DiskIoIcon,
+				label: 'Disk',
+				value: total(c.disk),
+				detail: io('R', 'W', c.disk),
+				chart: chart.disk
+			},
+			{
+				icon: NetIcon,
+				label: 'Network',
+				value: total(c.net),
+				detail: io('↓', '↑', c.net),
+				chart: chart.net
+			},
 			{
 				icon: ContainerIcon,
 				label: 'Running',
@@ -89,11 +156,12 @@
 	{#await info then info}
 		{#if info}<InfoBar {info} />{/if}
 	{/await}
-	{#if system.length}<UsageCard title="System" icon={SystemIcon} stats={system} />{/if}
+	{#if system.length}<UsageCard title="System" icon={SystemIcon} stats={system} {times} />{/if}
 	{#if containers.length}<UsageCard
 			title="Containers"
 			icon={ContainerIcon}
 			stats={containers}
+			{times}
 		/>{/if}
 	<ContainersTable />
 </main>

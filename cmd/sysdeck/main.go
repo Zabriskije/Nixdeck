@@ -70,15 +70,22 @@ func main() {
 	}
 }
 
+// The charts show recordSpan, one point every recordEvery.
+const (
+	recordEvery = 5 * time.Second
+	recordSpan  = time.Hour
+)
+
 func run(listen string, demo bool, containerUnits []string, gate *auth.Gate, proxies server.Proxies) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
 	var units systemd.Manager
-	var stats metrics.Source
+	var stats *metrics.Recorder
 	if demo {
 		units = systemd.NewDemo(ctx, 3*time.Second)
-		stats = metrics.NewDemo(ctx, units, 2*time.Second)
+		d := metrics.NewDemo(ctx, units, 2*time.Second)
+		stats = metrics.NewRecorder(ctx, d, recordEvery, recordSpan, d.Past(ctx, recordSpan, recordEvery))
 	} else {
 		if len(containerUnits) == 0 {
 			slog.Warn("no containers given: set -containers, or enable the NixOS module")
@@ -89,7 +96,8 @@ func run(listen string, demo bool, containerUnits []string, gate *auth.Gate, pro
 		}
 		defer func() { _ = bus.Close() }()
 		units = bus
-		stats = metrics.NewLinux(ctx, os.DirFS("/"), units, containers.System(), 2*time.Second)
+		src := metrics.NewLinux(ctx, os.DirFS("/"), units, containers.System(), 2*time.Second)
+		stats = metrics.NewRecorder(ctx, src, recordEvery, recordSpan, nil)
 	}
 
 	srv := &http.Server{
