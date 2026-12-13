@@ -60,14 +60,27 @@ func TestEngineTiesContainersToServices(t *testing.T) {
 
 func TestEnginesKeepWhatAnswers(t *testing.T) {
 	path := serve(t, `[{"Id":"ccc","Names":["/web"],"HostConfig":{}}]`)
-	list, err := Engines{
-		NewEngine("docker", filepath.Join(t.TempDir(), "missing")),
-		NewEngine("podman", path),
-	}.List(context.Background())
-	if err == nil {
-		t.Error("no error for the missing socket")
+	// A file that is not a socket: the engine is there but does not answer.
+	broken := filepath.Join(t.TempDir(), "broken")
+	if err := os.WriteFile(broken, nil, 0o600); err != nil {
+		t.Fatal(err)
 	}
-	if len(list) != 1 || list[0].Unit != "podman-web.service" {
-		t.Errorf("got %+v, want podman-web.service", list)
+	for _, c := range []struct {
+		name   string
+		socket string
+		fails  bool
+	}{
+		{"not installed", filepath.Join(t.TempDir(), "missing"), false},
+		{"not answering", broken, true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			list, err := Engines{NewEngine("docker", c.socket), NewEngine("podman", path)}.List(context.Background())
+			if (err != nil) != c.fails {
+				t.Errorf("error %v, want one: %v", err, c.fails)
+			}
+			if len(list) != 1 || list[0].Unit != "podman-web.service" {
+				t.Errorf("got %+v, want podman-web.service", list)
+			}
+		})
 	}
 }

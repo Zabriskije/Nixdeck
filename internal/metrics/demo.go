@@ -23,6 +23,7 @@ type Demo struct {
 	mu     sync.Mutex
 	levels map[string]*level
 	temp   float64
+	load   float64
 	sample Sample
 }
 
@@ -33,7 +34,7 @@ type level struct {
 
 // NewDemo takes a reading every interval until ctx ends.
 func NewDemo(ctx context.Context, units systemd.Manager, interval time.Duration) *Demo {
-	d := &Demo{units: units, booted: time.Now().Add(-76 * time.Hour), levels: map[string]*level{}, temp: 43}
+	d := &Demo{units: units, booted: time.Now().Add(-76 * time.Hour), levels: map[string]*level{}, temp: 43, load: 1.2}
 	d.step(ctx)
 	go func() {
 		tick := time.NewTicker(interval)
@@ -108,6 +109,9 @@ func (d *Demo) step(ctx context.Context) {
 	d.temp = wander(d.temp, 0.3, 38, 60)
 	temp := d.temp
 	s.System.Temp = &temp
+	d.load = wander(d.load, 0.1, 0.1, 6)
+	load := d.load
+	s.System.Load = &load
 
 	s.Containers.Total = len(units)
 	for _, u := range units {

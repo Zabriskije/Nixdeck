@@ -20,6 +20,7 @@
 
 	let { info }: { info: SystemInfo } = $props();
 
+	const system = $derived(live.stats?.system);
 	const since = (iso: string) => (now.current - Date.parse(iso)) / 1000;
 	const date = (iso: string) =>
 		new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
@@ -35,14 +36,15 @@
 			{ icon: GpuIcon, value: info.gpu, label: 'GPU' },
 			{
 				icon: MemoryIcon,
-				value: live.stats && bytes(live.stats.system.memoryTotal),
+				value: system?.memoryTotal ? bytes(system.memoryTotal) : undefined,
 				label: 'Memory'
 			},
 			{
 				icon: DiskIcon,
 				value:
-					live.stats &&
-					`${bytes(live.stats.system.diskUsed)} / ${bytes(live.stats.system.diskTotal)}`,
+					system && !system.unknown?.includes('space')
+						? `${bytes(system.diskUsed)} / ${bytes(system.diskTotal)}`
+						: undefined,
 				label: 'Disk space used'
 			},
 			{

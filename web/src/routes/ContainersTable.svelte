@@ -128,12 +128,25 @@
 	});
 
 	const rowHeight = $derived(live.units.size > 10 ? 56 : 60);
+	const running = $derived([...live.units.values()].filter((u) => u.active === 'active').length);
+	const why = {
+		engine: 'No numbers: Docker or Podman did not answer',
+		unknown: 'No numbers: Docker and Podman do not know this container'
+	};
 	const memoryTotal = $derived(live.stats?.system.memoryTotal ?? 0);
 
 	function toggleSort(key: Key) {
 		sort = { key, desc: sort?.key === key && !sort.desc };
 	}
 </script>
+
+<!-- A number a running container has not got, and why. -->
+{#snippet missing(unit: Unit)}
+	{@const reason = live.stats?.unmeasured?.[unit.name]}
+	{#if reason}
+		<Tooltip text={why[reason]}><span class="missing">–</span></Tooltip>
+	{/if}
+{/snippet}
 
 <!-- Without what, a button still to come. -->
 {#snippet action(unit: Unit, name: string, Icon: IconComponent, what?: Action)}
@@ -161,6 +174,15 @@
 			<h2>All Containers</h2>
 			<p>Every container on this machine, kept up to date as it changes.</p>
 		</div>
+		{#if live.units.size}
+			<Tooltip
+				text={running === live.units.size
+					? 'All running'
+					: `${running} running, ${live.units.size - running} stopped`}
+			>
+				<span class="running tabular"><ContainerIcon />{running} / {live.units.size}</span>
+			</Tooltip>
+		{/if}
 		<Input
 			class="filter"
 			placeholder="Filter..."
@@ -221,7 +243,9 @@
 						</span>
 					</td>
 					<td
-						>{#if use}<Meter value={use.cpu} widest={widest.cpu} />{/if}</td
+						>{#if use}<Meter value={use.cpu} widest={widest.cpu} />{:else}{@render missing(
+								unit
+							)}{/if}</td
 					>
 					<td>
 						{#if use}
@@ -230,6 +254,8 @@
 								label={bytes(use.memory)}
 								widest={widest.memory}
 							/>
+						{:else}
+							{@render missing(unit)}
 						{/if}
 					</td>
 					<td class="tabular">
@@ -237,6 +263,8 @@
 							<Tooltip text="Read {rate(use.disk.in)} · Write {rate(use.disk.out)}">
 								<span>{rate(use.disk.in + use.disk.out)}</span>
 							</Tooltip>
+						{:else}
+							{@render missing(unit)}
 						{/if}
 					</td>
 					<td class="tabular">
@@ -244,6 +272,8 @@
 							<Tooltip text="Received {rate(use.net.in)} · Sent {rate(use.net.out)}">
 								<span>{rate(use.net.in + use.net.out)}</span>
 							</Tooltip>
+						{:else}
+							{@render missing(unit)}
 						{/if}
 					</td>
 					<td>
@@ -290,7 +320,9 @@
 		margin-bottom: 1rem;
 	}
 
+	/* Pushes the running count and the filter to the end. */
 	.title {
+		margin-inline-end: auto;
 		padding: 0 0.25rem;
 	}
 
@@ -307,9 +339,26 @@
 		font-size: 0.875rem;
 	}
 
+	.running {
+		display: inline-flex;
+		align-items: center;
+		height: 2.5rem;
+		gap: 0.375rem;
+		color: var(--color-muted);
+		font-size: 0.875rem;
+		font-weight: 500;
+
+		:global(.icon) {
+			font-size: 1rem;
+		}
+	}
+
 	.head :global(.filter) {
 		width: 20rem;
-		margin-inline-start: auto;
+	}
+
+	.missing {
+		color: var(--color-muted);
 	}
 
 	.keys {

@@ -2,6 +2,7 @@ package server
 
 import (
 	"bufio"
+	"compress/gzip"
 	"context"
 	"errors"
 	"fmt"
@@ -217,5 +218,34 @@ func TestActOnlyByPost(t *testing.T) {
 	New(fstest.MapFS{}, units, nil, nil, nil).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/units/sshd.service/stop", nil))
 	if len(units.acted) != 0 || rec.Code == http.StatusAccepted {
 		t.Fatalf("got %d, acted %v", rec.Code, units.acted)
+	}
+}
+
+func TestEventsCompressed(t *testing.T) {
+	stats := &fakeStats{history: []metrics.Point{{System: metrics.Usage{CPU: 7}}}, readings: make(chan metrics.Reading)}
+	srv := httptest.NewServer(New(builtUI, &fakeUnits{units: []systemd.Unit{sshd}, watch: make(chan systemd.Change)}, stats, nil, nil))
+	defer srv.Close()
+
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL+"/api/events", nil)
+	req.Header.Set("Accept-Encoding", "gzip")
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = res.Body.Close() }()
+	if res.Header.Get("Content-Encoding") != "gzip" {
+		t.Fatalf("Content-Encoding %q", res.Header.Get("Content-Encoding"))
+	}
+	gz, err := gzip.NewReader(res.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stream := bufio.NewReader(gz)
+	for _, want := range []string{"snapshot", "history"} {
+		if event, _ := readEvent(t, stream); event != want {
+			t.Fatalf("got %s, want %s", event, want)
+		}
 	}
 }

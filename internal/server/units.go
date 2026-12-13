@@ -1,12 +1,15 @@
 package server
 
 import (
+	"compress/gzip"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/zabriskije/sysdeck/internal/metrics"
@@ -97,8 +100,8 @@ func events(units systemd.Manager, stats Stats) http.HandlerFunc {
 		}
 		w.Header().Set("Content-Type", "text/event-stream")
 		w.Header().Set("Cache-Control", "no-cache")
-		w.WriteHeader(http.StatusOK)
-		send := sender(w)
+		send, done := sender(w, strings.Contains(r.Header.Get("Accept-Encoding"), "gzip"))
+		defer done()
 
 		snapshot := func() bool {
 			list, err := units.Units(ctx)
@@ -150,21 +153,40 @@ func events(units systemd.Manager, stats Stats) http.HandlerFunc {
 	}
 }
 
-// sender writes one event and flushes it. An empty event is a comment, which keeps the stream
-// alive and shows nothing. It reports whether the browser is still there.
-func sender(w http.ResponseWriter) func(event string, data any) bool {
+// sender starts the stream and gives what writes one event and flushes it, and what ends the
+// stream. An empty event is a comment, which keeps the stream alive and shows nothing. Sending
+// reports whether the browser is still there. Compressed, the first hour of numbers is a fifth.
+func sender(w http.ResponseWriter, compress bool) (send func(event string, data any) bool, done func()) {
 	flush := http.NewResponseController(w)
-	return func(event string, data any) bool {
+	out := io.Writer(w)
+	flushAll := flush.Flush
+	done = func() {}
+	if compress {
+		w.Header().Set("Content-Encoding", "gzip")
+		w.Header().Add("Vary", "Accept-Encoding")
+		gz := gzip.NewWriter(w)
+		out = gz
+		flushAll = func() error {
+			if err := gz.Flush(); err != nil {
+				return err
+			}
+			return flush.Flush()
+		}
+		done = func() { _ = gz.Close() }
+	}
+	w.WriteHeader(http.StatusOK)
+	send = func(event string, data any) bool {
 		var err error
 		if event == "" {
-			_, err = fmt.Fprint(w, ": keep-alive\n\n")
+			_, err = fmt.Fprint(out, ": keep-alive\n\n")
 		} else {
 			var body []byte
 			body, err = json.Marshal(data)
 			if err == nil {
-				_, err = fmt.Fprintf(w, "event: %s\ndata: %s\n\n", event, body)
+				_, err = fmt.Fprintf(out, "event: %s\ndata: %s\n\n", event, body)
 			}
 		}
-		return err == nil && flush.Flush() == nil
+		return err == nil && flushAll() == nil
 	}
+	return send, done
 }

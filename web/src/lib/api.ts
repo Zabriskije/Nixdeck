@@ -34,19 +34,39 @@ export type Usage = {
 	net?: IO;
 };
 
+/** What a reading has no number for; a missing disk or net is unknown too. */
+export type Unknown = 'cpu' | 'memory' | 'space';
+
 /** One moment of the last hour, for the charts. `t` is milliseconds since 1970. */
 export type Point = {
 	t: number;
 	system: Usage;
 	temp?: number;
+	/** Load average over the last minute. */
+	load?: number;
+	unknown?: Unknown[];
 	containers: Usage;
+	/** Each container, by its service's name, without its network. */
+	units?: Record<string, Usage>;
 };
 
 export type Sample = {
 	t: number;
-	system: Usage & { memoryTotal: number; diskUsed: number; diskTotal: number; temp?: number };
+	system: Usage & {
+		memoryTotal: number;
+		diskUsed: number;
+		diskTotal: number;
+		temp?: number;
+		load?: number;
+		unknown?: Unknown[];
+	};
 	containers: Usage & { running: number; total: number };
 	units: Record<string, Usage>;
+	/**
+	 * Running containers with no numbers, by their service's name, and why: Docker or Podman did not
+	 * answer, or neither knows the container.
+	 */
+	unmeasured?: Record<string, 'engine' | 'unknown'>;
 };
 
 export type SystemInfo = {

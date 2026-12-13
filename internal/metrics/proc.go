@@ -66,6 +66,7 @@ func exists(root fs.FS, name string) bool {
 type counter struct{ in, out uint64 }
 
 // cpuTimes is /proc/stat's first line: all the time the processors spent, and the idle part of it.
+// Both are 0 when it cannot be read.
 func cpuTimes(root fs.FS) (total, idle uint64) {
 	for _, f := range fields(root, "proc/stat") {
 		if len(f) < 9 || f[0] != "cpu" {
@@ -84,7 +85,8 @@ func cpuTimes(root fs.FS) (total, idle uint64) {
 	return 0, 0
 }
 
-// memory is how much of the memory is in use and the total, from /proc/meminfo.
+// memory is how much of the memory is in use and the total, from /proc/meminfo. Both are 0 when
+// it cannot be read.
 func memory(root fs.FS) (used, total uint64) {
 	m := keyed(root, "proc/meminfo")
 	total = m["MemTotal"] * 1024
@@ -96,10 +98,10 @@ func memory(root fs.FS) (used, total uint64) {
 
 // disks is the bytes read and written by the physical disks, from /proc/diskstats. A disk is
 // physical when /sys/block has a device behind it: loop, zram and device-mapper ones are left
-// out, and partitions are not in /sys/block.
-func disks(root fs.FS) counter {
-	var c counter
-	for _, f := range fields(root, "proc/diskstats") {
+// out, and partitions are not in /sys/block. ok is false when the file cannot be read.
+func disks(root fs.FS) (c counter, ok bool) {
+	lines := fields(root, "proc/diskstats")
+	for _, f := range lines {
 		if len(f) < 10 || !exists(root, path.Join("sys/block", f[2], "device")) {
 			continue
 		}
@@ -107,15 +109,16 @@ func disks(root fs.FS) counter {
 		c.in += number(f[5]) * 512
 		c.out += number(f[9]) * 512
 	}
-	return c
+	return c, lines != nil
 }
 
 // network is the bytes received and sent, from the net/dev file given (/proc/net/dev, or a
 // process's own for its network). With physical, only interfaces with a device behind them
-// count: bridges, veths and tunnels repeat traffic the real ones already carry.
-func network(root fs.FS, name string, physical bool) counter {
-	var c counter
-	for _, f := range fields(root, name) {
+// count: bridges, veths and tunnels repeat traffic the real ones already carry. ok is false when
+// the file cannot be read.
+func network(root fs.FS, name string, physical bool) (c counter, ok bool) {
+	lines := fields(root, name)
+	for _, f := range lines {
 		if len(f) < 10 || !strings.HasSuffix(f[0], ":") {
 			continue
 		}
@@ -126,7 +129,20 @@ func network(root fs.FS, name string, physical bool) counter {
 		c.in += number(f[1])
 		c.out += number(f[9])
 	}
-	return c
+	return c, lines != nil
+}
+
+// load is the load average over the last minute, from /proc/loadavg; nil when it cannot be read.
+func load(root fs.FS) *float64 {
+	f := strings.Fields(text(root, "proc/loadavg"))
+	if len(f) == 0 {
+		return nil
+	}
+	v, err := strconv.ParseFloat(f[0], 64)
+	if err != nil {
+		return nil
+	}
+	return &v
 }
 
 // hottest is the highest temperature among the sensors, in °C; nil without sensors.

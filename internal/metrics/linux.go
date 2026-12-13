@@ -3,6 +3,7 @@ package metrics
 import (
 	"context"
 	"io/fs"
+	"log/slog"
 	"path"
 	"sync"
 	"time"
@@ -30,13 +31,18 @@ type Linux struct {
 	mu     sync.Mutex
 	sample Sample
 	last   *snapshot
+	// failing holds what could not be read last time, so the log says when that starts and ends.
+	failing map[string]bool
+	// sensed is set once the first reading has said whether there are temperature sensors.
+	sensed bool
 }
 
-// snapshot is the totals of one reading, which the next one turns into rates.
+// snapshot is the totals of one reading, which the next one turns into rates. A nil counter
+// could not be read.
 type snapshot struct {
 	at                time.Time
 	cpuTotal, cpuIdle uint64
-	disk, net         counter
+	disk, net         *counter
 	units             map[string]totals
 }
 
@@ -74,7 +80,27 @@ func newLinux(root fs.FS, units unitLister, engines containers.Lister) *Linux {
 		space:   func() (uint64, uint64, error) { return diskSpace("/") },
 		threads: threads(root),
 		gpu:     gpus(root),
+		failing: map[string]bool{},
 	}
+}
+
+// note logs when reading what starts or stops failing, once each time.
+func (l *Linux) note(what string, ok bool) {
+	switch {
+	case !ok && !l.failing[what]:
+		slog.Warn("could not read " + what)
+	case ok && l.failing[what]:
+		slog.Info("reading " + what + " again")
+	}
+	l.failing[what] = !ok
+}
+
+// readable is c when ok, nil otherwise.
+func readable(c counter, ok bool) *counter {
+	if !ok {
+		return nil
+	}
+	return &c
 }
 
 func (l *Linux) Info(context.Context) (Info, error) {
@@ -95,7 +121,7 @@ func (l *Linux) step(ctx context.Context, now time.Time) {
 	}
 	// The containers of the engines that answer: without them a container's service holds only
 	// the engine's client, whose numbers would pass for the container's.
-	list, _ := l.engines.List(ctx)
+	list, enginesErr := l.engines.List(ctx)
 	byUnit := map[string]containers.Container{}
 	for _, c := range list {
 		byUnit[c.Unit] = c
@@ -107,31 +133,67 @@ func (l *Linux) step(ctx context.Context, now time.Time) {
 	prev := l.last
 	snap := &snapshot{at: now, units: map[string]totals{}}
 	snap.cpuTotal, snap.cpuIdle = cpuTimes(l.root)
-	snap.disk = disks(l.root)
-	snap.net = network(l.root, "proc/net/dev", true)
+	snap.disk = readable(disks(l.root))
+	snap.net = readable(network(l.root, "proc/net/dev", true))
 	elapsed := 0.0
 	if prev != nil {
 		elapsed = now.Sub(prev.at).Seconds()
 	}
 
-	s := Sample{Units: map[string]Usage{}}
-	s.System.Memory, s.System.MemoryTotal = memory(l.root)
-	s.System.DiskUsed, s.System.DiskTotal, _ = l.space()
-	s.System.Temp = hottest(l.root)
-	if prev != nil && snap.cpuTotal > prev.cpuTotal {
-		busy := grown(snap.cpuTotal, prev.cpuTotal) - grown(snap.cpuIdle, prev.cpuIdle)
-		s.System.CPU = 100 * busy / grown(snap.cpuTotal, prev.cpuTotal)
+	s := Sample{Units: map[string]Usage{}, Unmeasured: map[string]string{}}
+	sys := &s.System
+	var spaceErr error
+	sys.Memory, sys.MemoryTotal = memory(l.root)
+	sys.DiskUsed, sys.DiskTotal, spaceErr = l.space()
+	sys.Temp = hottest(l.root)
+	sys.Load = load(l.root)
+	l.note("the processors' time (/proc/stat)", snap.cpuTotal > 0)
+	l.note("the memory (/proc/meminfo)", sys.MemoryTotal > 0)
+	l.note("the disk space", spaceErr == nil)
+	l.note("the disks (/proc/diskstats)", snap.disk != nil)
+	l.note("the network (/proc/net/dev)", snap.net != nil)
+	l.note("the load (/proc/loadavg)", sys.Load != nil)
+	l.note("the containers from Docker or Podman", enginesErr == nil)
+	if !l.sensed {
+		l.sensed = true
+		if sys.Temp == nil {
+			slog.Info("no temperature sensors: the load average shows in their place")
+		}
 	}
-	s.System.Disk = rate(&snap.disk, previous(prev, func(p *snapshot) *counter { return &p.disk }), elapsed)
-	s.System.Net = rate(&snap.net, previous(prev, func(p *snapshot) *counter { return &p.net }), elapsed)
+
+	// The CPU and the flows are rates: the first reading after one that failed has none yet.
+	if prev != nil && prev.cpuTotal > 0 && snap.cpuTotal > prev.cpuTotal {
+		busy := grown(snap.cpuTotal, prev.cpuTotal) - grown(snap.cpuIdle, prev.cpuIdle)
+		sys.CPU = 100 * busy / grown(snap.cpuTotal, prev.cpuTotal)
+	} else {
+		sys.Unknown = append(sys.Unknown, "cpu")
+	}
+	if sys.MemoryTotal == 0 {
+		sys.Unknown = append(sys.Unknown, "memory")
+	}
+	if spaceErr != nil {
+		sys.Unknown = append(sys.Unknown, "space")
+	}
+	if prev != nil && prev.disk != nil {
+		sys.Disk = rate(snap.disk, prev.disk, elapsed)
+	}
+	if prev != nil && prev.net != nil {
+		sys.Net = rate(snap.net, prev.net, elapsed)
+	}
 
 	s.Containers.Total = len(units)
 	for _, u := range units {
 		if u.ActiveState != "active" {
 			continue
 		}
+		s.Containers.Running++
 		t, memory, ok := l.read(u, cgroups, byUnit)
 		if !ok {
+			if enginesErr != nil {
+				s.Unmeasured[u.Name] = "engine"
+			} else {
+				s.Unmeasured[u.Name] = "unknown"
+			}
 			continue
 		}
 		snap.units[u.Name] = t
@@ -146,7 +208,6 @@ func (l *Linux) step(ctx context.Context, now time.Time) {
 		use.Disk = rate(t.disk, before.disk, elapsed)
 		use.Net = rate(t.net, before.net, elapsed)
 		s.Units[u.Name] = use
-		s.Containers.Running++
 		add(&s.Containers.Usage, use)
 	}
 
@@ -190,8 +251,7 @@ func (l *Linux) read(u systemd.Unit, cgroups map[string]string, byUnit map[strin
 	}
 	if own != "" && !c.HostNetwork {
 		if pid := firstProcess(l.root, own); pid != "" {
-			n := network(l.root, path.Join("proc", pid, "net/dev"), false)
-			t.net = &n
+			t.net = readable(network(l.root, path.Join("proc", pid, "net/dev"), false))
 		}
 	}
 	return t, r.memory, true
@@ -214,11 +274,4 @@ func rate(now, before *counter, seconds float64) *IO {
 		return &IO{}
 	}
 	return &IO{In: grown(now.in, before.in) / seconds, Out: grown(now.out, before.out) / seconds}
-}
-
-func previous(p *snapshot, get func(*snapshot) *counter) *counter {
-	if p == nil {
-		return nil
-	}
-	return get(p)
 }

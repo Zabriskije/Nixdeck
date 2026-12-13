@@ -67,6 +67,11 @@ type System struct {
 	DiskTotal uint64 `json:"diskTotal"`
 	// Temp is the hottest sensor in °C; nil without sensors.
 	Temp *float64 `json:"temp,omitempty"`
+	// Load is the load average over the last minute.
+	Load *float64 `json:"load,omitempty"`
+	// Unknown names what this reading has no number for: "cpu", "memory", "space". A nil Disk or
+	// Net is unknown too.
+	Unknown []string `json:"unknown,omitempty"`
 }
 
 // Containers is every container together.
@@ -82,6 +87,9 @@ type Sample struct {
 	Containers Containers `json:"containers"`
 	// Units holds the running containers, by their service's name.
 	Units map[string]Usage `json:"units"`
+	// Unmeasured holds the running containers with no numbers, by their service's name, and why:
+	// "engine" when Docker or Podman did not answer, "unknown" when neither knows the container.
+	Unmeasured map[string]string `json:"unmeasured,omitempty"`
 }
 
 // Source is what sysdeck needs to measure.

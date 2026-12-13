@@ -2,8 +2,10 @@ package metrics
 
 import (
 	"context"
+	"errors"
 	"io/fs"
 	"math"
+	"slices"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -35,6 +37,7 @@ func machine() fstest.MapFS {
 	return fstest.MapFS{
 		"proc/stat":    file("cpu  100 0 100 700 100 0 0 0 0 0\ncpu0 1 2 3 4 5 6 7 8\nbtime 1700000000\n"),
 		"proc/meminfo": file("MemTotal:       1000 kB\nMemFree:         100 kB\nMemAvailable:    400 kB\n"),
+		"proc/loadavg": file("0.52 0.40 0.31 1/123 4567\n"),
 		"proc/cpuinfo": file("processor\t: 0\nmodel name\t: Test CPU\nphysical id\t: 0\ncore id\t: 0\n\nprocessor\t: 1\nmodel name\t: Test CPU\nphysical id\t: 0\ncore id\t: 0\n"),
 		"proc/diskstats": file("259 0 nvme0n1 1 0 10 0 1 0 20 0 0 0 0\n" +
 			"259 1 nvme0n1p1 1 0 10 0 1 0 20 0 0 0 0\n" +
@@ -127,6 +130,12 @@ func TestLinuxReadsTheMachine(t *testing.T) {
 	if s.System.DiskUsed != 30 || s.System.DiskTotal != 100 {
 		t.Errorf("disk space %d of %d", s.System.DiskUsed, s.System.DiskTotal)
 	}
+	if s.System.Load == nil || *s.System.Load != 0.52 {
+		t.Errorf("load %v, want 0.52", s.System.Load)
+	}
+	if len(s.System.Unknown) != 0 {
+		t.Errorf("unknown %v, want nothing", s.System.Unknown)
+	}
 
 	if _, ok := s.Units["web.service"]; ok {
 		t.Error("a service not in the list has numbers")
@@ -151,8 +160,11 @@ func TestLinuxReadsTheMachine(t *testing.T) {
 	if _, ok := s.Units["docker-lost.service"]; ok {
 		t.Error("a container no engine knows has numbers: they would be its client's")
 	}
-	if s.Containers.Running != 1 || s.Containers.Total != 3 {
-		t.Errorf("containers %d of %d, want 1 of 3", s.Containers.Running, s.Containers.Total)
+	if s.Unmeasured["docker-lost.service"] != "unknown" {
+		t.Errorf("unmeasured %v, want docker-lost.service unknown", s.Unmeasured)
+	}
+	if s.Containers.Running != 2 || s.Containers.Total != 3 {
+		t.Errorf("containers %d of %d, want 2 of 3: one runs without numbers", s.Containers.Running, s.Containers.Total)
 	}
 	if s.Containers.Memory != app.Memory {
 		t.Errorf("containers memory %d, want %d", s.Containers.Memory, app.Memory)
@@ -164,8 +176,46 @@ func TestLinuxFirstReadingHasNoRates(t *testing.T) {
 	l.space = func() (uint64, uint64, error) { return 0, 0, nil }
 	l.step(context.Background(), time.Now())
 	s, _ := l.Sample(context.Background())
-	if s.System.CPU != 0 || s.System.Disk == nil || *s.System.Disk != (IO{}) {
-		t.Errorf("first reading: CPU %v, disk %+v; want 0 and measured at 0", s.System.CPU, s.System.Disk)
+	if !slices.Contains(s.System.Unknown, "cpu") || s.System.Disk != nil || s.System.Net != nil {
+		t.Errorf("first reading: unknown %v, disk %+v, net %+v; want the CPU unknown and no flows", s.System.Unknown, s.System.Disk, s.System.Net)
+	}
+}
+
+// What cannot be read is unknown, not 0, and a rate restarts only from a reading that worked.
+func TestLinuxUnreadable(t *testing.T) {
+	root := machine()
+	l := newLinux(root, services, engine{})
+	l.space = func() (uint64, uint64, error) { return 0, 0, errors.New("no statfs") }
+	ctx := context.Background()
+	start := time.Unix(5000, 0)
+	l.step(ctx, start)
+
+	delete(root, "proc/stat")
+	delete(root, "proc/meminfo")
+	delete(root, "proc/diskstats")
+	l.step(ctx, start.Add(2*time.Second))
+	s, _ := l.Sample(ctx)
+	for _, want := range []string{"cpu", "memory", "space"} {
+		if !slices.Contains(s.System.Unknown, want) {
+			t.Errorf("unknown %v, want %s in it", s.System.Unknown, want)
+		}
+	}
+	if s.System.Disk != nil {
+		t.Errorf("disk %+v, want unknown", s.System.Disk)
+	}
+	if s.System.Net == nil {
+		t.Error("network unknown, but it could be read")
+	}
+
+	// Back, but the reading before failed: still no rate.
+	root["proc/diskstats"] = machine()["proc/diskstats"]
+	l.step(ctx, start.Add(4*time.Second))
+	if s, _ = l.Sample(ctx); s.System.Disk != nil {
+		t.Errorf("disk %+v right after failing, want unknown", s.System.Disk)
+	}
+	l.step(ctx, start.Add(6*time.Second))
+	if s, _ = l.Sample(ctx); s.System.Disk == nil || *s.System.Disk != (IO{}) {
+		t.Errorf("disk %+v, want measured at 0", s.System.Disk)
 	}
 }
 

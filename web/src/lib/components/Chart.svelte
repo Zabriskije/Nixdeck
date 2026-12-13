@@ -10,12 +10,15 @@
 
 <script lang="ts">
 	/**
-	 * A small area chart of one or more series over the last span. Hovering shows the moment under
-	 * the pointer with its values; charts bound to the same `hover` show the same moment.
+	 * A small area chart of one or more series over the last span, and of parts stacked one on
+	 * another under them. Hovering shows the moment under the pointer with its values; charts bound
+	 * to the same `hover` show the same moment.
 	 */
 	let {
 		times,
 		series,
+		stack = [],
+		rest,
 		span,
 		format,
 		min,
@@ -25,6 +28,10 @@
 		/** Milliseconds since 1970, oldest first. */
 		times: number[];
 		series: Series[];
+		/** Parts of the first series, drawn stacked from the bottom. */
+		stack?: Series[];
+		/** Names, in the tooltip, what the first series has beyond the stacked parts. */
+		rest?: string;
 		/** How much time the chart spans, in milliseconds, ending at the last time. */
 		span: number;
 		format: (value: number) => string;
@@ -42,13 +49,26 @@
 	/** Points further apart than this are a gap: the server missed readings, or was off. */
 	const gap = 20_000;
 
+	/** Where each stacked part ends: the sum of it and the ones below. A time where no part is
+	 * known is a gap. */
+	const tops = $derived.by(() => {
+		let sum: (number | undefined)[] = times.map(() => undefined);
+		return stack.map((s) => {
+			sum = sum.map((before, i) => {
+				const v = s.values[i];
+				return v === undefined ? before : (before ?? 0) + v;
+			});
+			return sum;
+		});
+	});
+
 	const end = $derived(times.at(-1) ?? 0);
 	const start = $derived(end - span);
 	const range = $derived.by(() => {
 		let low = Infinity;
 		let high = floor;
-		for (const s of series)
-			for (const v of s.values) {
+		for (const values of [...series.map((s) => s.values), ...tops])
+			for (const v of values) {
 				if (v === undefined) continue;
 				low = Math.min(low, v);
 				high = Math.max(high, v);
@@ -62,28 +82,37 @@
 	const y = (v: number) =>
 		height - ((v - range.bottom) / (range.top - range.bottom)) * height * 0.9;
 
-	/** The line and the area under it, broken at gaps. */
-	function paths(values: (number | undefined)[]) {
+	const point = (px: number, py: number) => `${px.toFixed(1)},${py.toFixed(1)}`;
+
+	/** The line along values and the area down to below (or the bottom), broken at gaps. */
+	function paths(values: (number | undefined)[], below?: (number | undefined)[]) {
 		let line = '';
 		let area = '';
-		let run: [number, number][] = [];
+		let run: number[] = [];
 		const close = () => {
 			if (run.length) {
-				const pts = run.map(([px, py]) => `${px.toFixed(1)},${py.toFixed(1)}`).join(' L');
-				line += `M${pts}`;
-				area += `M${run[0][0].toFixed(1)},${height} L${pts} L${run.at(-1)![0].toFixed(1)},${height} Z`;
+				const top = run.map((i) => point(x(times[i]), y(values[i]!))).join(' L');
+				const bottom = run
+					.toReversed()
+					.map((i) => point(x(times[i]), below ? y(below[i] ?? range.bottom) : height))
+					.join(' L');
+				line += `M${top}`;
+				area += `M${top} L${bottom} Z`;
 			}
 			run = [];
 		};
 		values.forEach((v, i) => {
 			if (v === undefined || (i > 0 && times[i] - times[i - 1] > gap)) close();
-			if (v !== undefined) run.push([x(times[i]), y(v)]);
+			if (v !== undefined) run.push(i);
 		});
 		close();
 		return { line, area };
 	}
 
-	const drawn = $derived(series.map((s) => ({ ...s, ...paths(s.values) })));
+	const drawn = $derived([
+		...series.map((s) => ({ ...s, ...paths(s.values) })),
+		...stack.map((s, n) => ({ ...s, ...paths(tops[n], tops[n - 1]) }))
+	]);
 
 	/** The index of the time nearest to t. */
 	function nearest(t: number) {
@@ -128,14 +157,29 @@
 		if ((!inside || index === undefined) && open) tip.hidePopover();
 	});
 
+	/** The stacked parts at the hovered moment, largest first, and what the first series has beyond them. */
+	const parts = $derived.by(() => {
+		if (index === undefined) return [];
+		const i = index;
+		return stack
+			.map((s) => ({ ...s, value: s.values[i] }))
+			.filter((p): p is Series & { value: number } => p.value !== undefined)
+			.toSorted((a, b) => b.value - a.value);
+	});
+	const beyond = $derived.by(() => {
+		const total = index === undefined ? undefined : series[0]?.values[index];
+		if (!rest || total === undefined) return undefined;
+		return Math.max(0, total - parts.reduce((sum, p) => sum + p.value, 0));
+	});
+
 	const time = (t: number) => new Date(t).toLocaleTimeString(undefined, { timeStyle: 'medium' });
 	const pct = (v: number) => `${(x(v) / width) * 100}%`;
 </script>
 
 <div class="chart" bind:this={box} {onpointermove} {onpointerleave} role="presentation">
 	<svg viewBox="0 0 {width} {height}" preserveAspectRatio="none" aria-hidden="true">
-		{#each drawn as s (s.label)}
-			<path class="area" d={s.area} fill={s.color} />
+		{#each drawn as s, n (n)}
+			<path class="area" class:part={n >= series.length} d={s.area} fill={s.color} />
 			<path class="line" d={s.line} stroke={s.color} />
 		{/each}
 	</svg>
@@ -164,6 +208,24 @@
 					<span class="value tabular">{v === undefined ? '–' : format(v)}</span>
 				</span>
 			{/each}
+			{#if parts.length}
+				<span class="parts">
+					{#each parts as p (p.label)}
+						<span class="row">
+							<span class="swatch" style:background={p.color}></span>
+							<span class="label">{p.label}</span>
+							<span class="value tabular">{format(p.value)}</span>
+						</span>
+					{/each}
+					{#if beyond !== undefined}
+						<span class="row">
+							<span class="swatch rest"></span>
+							<span class="label">{rest}</span>
+							<span class="value tabular">{format(beyond)}</span>
+						</span>
+					{/if}
+				</span>
+			{/if}
 		{/if}
 	</div>
 </div>
@@ -183,6 +245,10 @@
 
 	.area {
 		fill-opacity: 0.3;
+
+		&.part {
+			fill-opacity: 0.55;
+		}
 	}
 
 	.line {
@@ -213,12 +279,19 @@
 
 	.tip {
 		inset: auto;
-		/* Beside the cursor, not over the numbers above the chart. */
-		position-area: right;
-		position-try-fallbacks: left;
+		/* Under the chart, so it hides neither the chart nor the numbers above; it keeps its width
+		   and moves aside at the window's edges rather than shrinking. */
+		position-area: bottom;
+		position-try-fallbacks:
+			bottom span-left,
+			bottom span-right,
+			top,
+			top span-left,
+			top span-right;
+		width: max-content;
 		gap: 0.375rem;
 		min-width: 8rem;
-		margin: 0 0.75rem;
+		margin: 0.5rem 0;
 		padding: 0.375rem 0.625rem;
 		font-size: 0.75rem;
 		pointer-events: none;
@@ -243,6 +316,17 @@
 		width: 0.625rem;
 		height: 0.625rem;
 		border-radius: 2px;
+
+		&.rest {
+			border: 1px dashed var(--color-muted);
+		}
+	}
+
+	.parts {
+		display: grid;
+		gap: 0.375rem;
+		padding-top: 0.375rem;
+		border-top: 1px solid var(--color-border);
 	}
 
 	.label {

@@ -22,13 +22,17 @@ func (r Reading) MarshalJSON() ([]byte, error) {
 	}{r.Time.UnixMilli(), r.Sample})
 }
 
-// Point is what the history keeps of a Reading: the numbers that move, for the machine and the
-// containers together, rounded to what a chart shows. A whole hour of them stays small.
+// Point is what the history keeps of a Reading: the numbers that move, rounded to what a chart
+// shows, so a whole hour of them stays small. Each container keeps no network: theirs counts the
+// traffic between them too, which the machine's does not, so it would not fit under it.
 type Point struct {
-	Time       time.Time `json:"-"`
-	System     Usage     `json:"system"`
-	Temp       *float64  `json:"temp,omitempty"`
-	Containers Usage     `json:"containers"`
+	Time       time.Time        `json:"-"`
+	System     Usage            `json:"system"`
+	Temp       *float64         `json:"temp,omitempty"`
+	Load       *float64         `json:"load,omitempty"`
+	Unknown    []string         `json:"unknown,omitempty"`
+	Containers Usage            `json:"containers"`
+	Units      map[string]Usage `json:"units,omitempty"`
 }
 
 // MarshalJSON writes the time as milliseconds since 1970.
@@ -42,12 +46,30 @@ func (p Point) MarshalJSON() ([]byte, error) {
 
 // PointOf keeps of s what the history needs.
 func PointOf(at time.Time, s Sample) Point {
-	p := Point{Time: at, System: rounded(s.System.Usage), Containers: rounded(s.Containers.Usage)}
-	if s.System.Temp != nil {
-		t := math.Round(*s.System.Temp*10) / 10
-		p.Temp = &t
+	p := Point{
+		Time:       at,
+		System:     rounded(s.System.Usage),
+		Temp:       round(s.System.Temp, 10),
+		Load:       round(s.System.Load, 100),
+		Unknown:    s.System.Unknown,
+		Containers: rounded(s.Containers.Usage),
+		Units:      map[string]Usage{},
+	}
+	for name, u := range s.Units {
+		u = rounded(u)
+		u.Net = nil
+		p.Units[name] = u
 	}
 	return p
+}
+
+// round keeps v to 1/steps.
+func round(v *float64, steps float64) *float64 {
+	if v == nil {
+		return nil
+	}
+	r := math.Round(*v*steps) / steps
+	return &r
 }
 
 func rounded(u Usage) Usage {

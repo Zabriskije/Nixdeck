@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/http"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -105,13 +106,16 @@ func System() Engines {
 	}
 }
 
-// List joins every engine's containers. An engine that fails is left out, and its error returned
-// with the others' containers: a machine with Docker only still lists them.
+// List joins every engine's containers. An engine whose socket is not there is not installed and
+// left out; one that fails is left out too, and its error returned with the others' containers.
 func (es Engines) List(ctx context.Context) ([]Container, error) {
 	var all []Container
 	var errs []error
 	for _, e := range es {
 		list, err := e.List(ctx)
+		if errors.Is(err, syscall.ENOENT) {
+			continue
+		}
 		if err != nil {
 			errs = append(errs, err)
 			continue
