@@ -37,7 +37,7 @@ in
     passwordHash = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
       default = null;
-      example = "$argon2id$v=19$m=19456,t=2,p=1$...";
+      example = "$argon2id$v=19$m=65536,t=3,p=4$...";
       description = ''
         The hash of the password to sign in with, as `sysdeck hash-password` prints it. It ends
         up in the Nix store, which every user of the machine can read: to keep it out, use

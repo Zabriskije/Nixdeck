@@ -12,11 +12,13 @@ import (
 	"golang.org/x/crypto/argon2"
 )
 
-// Argon2id with OWASP's suggested cost: about 20 MiB and a few tens of milliseconds a check.
+// Argon2id as RFC 9106 recommends where 2 GiB a check is too much: 64 MiB, 3 passes, 4 lanes.
+// The lanes run side by side where there are cores, and one after another where there are not:
+// the hash is the same either way.
 const (
-	argonTime    = 2
-	argonMemory  = 19 * 1024 // KiB
-	argonThreads = 1
+	argonTime    = 3
+	argonMemory  = 64 * 1024 // KiB
+	argonThreads = 4
 	saltLen      = 16
 	keyLen       = 32
 )

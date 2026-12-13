@@ -10,7 +10,7 @@ import (
 
 func TestHashAndCheck(t *testing.T) {
 	h := Hash("hunter2")
-	if !strings.HasPrefix(h, "$argon2id$v=19$m=19456,t=2,p=1$") {
+	if !strings.HasPrefix(h, "$argon2id$v=19$m=65536,t=3,p=4$") {
 		t.Fatalf("hash %q", h)
 	}
 	if Hash("hunter2") == h {
@@ -22,6 +22,14 @@ func TestHashAndCheck(t *testing.T) {
 	}
 	if !p.Check("hunter2") || p.Check("hunter3") || p.Check("") {
 		t.Fatal("wrong check")
+	}
+}
+
+// Hashes made with other settings, as the earlier defaults, keep working: each carries its own.
+func TestOtherSettingsStillCheck(t *testing.T) {
+	p, err := ParsePassword("$argon2id$v=19$m=19456,t=2,p=1$1wkvsbv8Ke0MF2MOpv2X8A$kI4ZyIw8EOMyTbWOs2ac7xSSDWB7CGBpzqFFwTJiP2w")
+	if err != nil || !p.Check("test") || p.Check("Test") {
+		t.Fatalf("got %v", err)
 	}
 }
 
