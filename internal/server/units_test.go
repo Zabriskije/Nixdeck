@@ -45,14 +45,14 @@ func (f *fakeUnits) Watch(context.Context) (<-chan systemd.Change, error) {
 var sshd = systemd.Unit{Name: "sshd.service", LoadState: "loaded", ActiveState: "active", SubState: "running"}
 
 func TestListUnits(t *testing.T) {
-	rec := get(t, New(builtUI, &fakeUnits{units: []systemd.Unit{sshd}}, nil), "/api/units")
+	rec := get(t, New(builtUI, &fakeUnits{units: []systemd.Unit{sshd}}, nil, nil), "/api/units")
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"name":"sshd.service"`) {
 		t.Fatalf("got %d %q", rec.Code, rec.Body.String())
 	}
 }
 
 func TestListUnitsWhenSystemdFails(t *testing.T) {
-	rec := get(t, New(builtUI, &fakeUnits{err: errors.New("no bus")}, nil), "/api/units")
+	rec := get(t, New(builtUI, &fakeUnits{err: errors.New("no bus")}, nil, nil), "/api/units")
 	if rec.Code != http.StatusBadGateway {
 		t.Fatalf("got %d", rec.Code)
 	}
@@ -81,7 +81,7 @@ func readEvent(t *testing.T, r *bufio.Reader) (string, string) {
 
 func TestEvents(t *testing.T) {
 	fake := &fakeUnits{units: []systemd.Unit{sshd}, watch: make(chan systemd.Change)}
-	srv := httptest.NewServer(New(builtUI, fake, nil))
+	srv := httptest.NewServer(New(builtUI, fake, nil, nil))
 	defer srv.Close()
 
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
@@ -117,7 +117,7 @@ func TestEvents(t *testing.T) {
 }
 
 func TestEventsWhenSystemdFails(t *testing.T) {
-	rec := get(t, New(builtUI, &fakeUnits{err: errors.New("no bus")}, nil), "/api/events")
+	rec := get(t, New(builtUI, &fakeUnits{err: errors.New("no bus")}, nil, nil), "/api/events")
 	if rec.Code != http.StatusBadGateway {
 		t.Fatalf("got %d", rec.Code)
 	}
@@ -133,14 +133,14 @@ func (f *fakeStats) Info(context.Context) (metrics.Info, error)     { return f.i
 func (f *fakeStats) Sample(context.Context) (metrics.Sample, error) { return f.sample, nil }
 
 func TestSystem(t *testing.T) {
-	rec := get(t, New(builtUI, &fakeUnits{}, &fakeStats{info: metrics.Info{Hostname: "box"}}), "/api/system")
+	rec := get(t, New(builtUI, &fakeUnits{}, &fakeStats{info: metrics.Info{Hostname: "box"}}, nil), "/api/system")
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"hostname":"box"`) {
 		t.Fatalf("got %d %s", rec.Code, rec.Body)
 	}
 }
 
 func TestSystemNotMeasured(t *testing.T) {
-	rec := get(t, New(builtUI, &fakeUnits{}, nil), "/api/system")
+	rec := get(t, New(builtUI, &fakeUnits{}, nil, nil), "/api/system")
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("got %d", rec.Code)
 	}
@@ -151,7 +151,7 @@ func TestEventsSendTheNumbers(t *testing.T) {
 	statsEvery = 10 * time.Millisecond
 
 	stats := &fakeStats{sample: metrics.Sample{Units: map[string]metrics.Usage{"sshd.service": {CPU: 1.5}}}}
-	srv := httptest.NewServer(New(builtUI, &fakeUnits{units: []systemd.Unit{sshd}, watch: make(chan systemd.Change)}, stats))
+	srv := httptest.NewServer(New(builtUI, &fakeUnits{units: []systemd.Unit{sshd}, watch: make(chan systemd.Change)}, stats, nil))
 	defer srv.Close()
 
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
@@ -192,7 +192,7 @@ func TestAct(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			units := &fakeUnits{actErr: c.err}
 			rec := httptest.NewRecorder()
-			New(fstest.MapFS{}, units, nil).ServeHTTP(rec, httptest.NewRequest(http.MethodPost, c.path, nil))
+			New(fstest.MapFS{}, units, nil, nil).ServeHTTP(rec, httptest.NewRequest(http.MethodPost, c.path, nil))
 			if rec.Code != c.status || rec.Header().Get("Content-Type") != "application/json" {
 				t.Fatalf("got %d %q: %s", rec.Code, rec.Header().Get("Content-Type"), rec.Body)
 			}
@@ -206,7 +206,7 @@ func TestAct(t *testing.T) {
 func TestActOnlyByPost(t *testing.T) {
 	units := &fakeUnits{}
 	rec := httptest.NewRecorder()
-	New(fstest.MapFS{}, units, nil).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/units/sshd.service/stop", nil))
+	New(fstest.MapFS{}, units, nil, nil).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/units/sshd.service/stop", nil))
 	if len(units.acted) != 0 || rec.Code == http.StatusAccepted {
 		t.Fatalf("got %d, acted %v", rec.Code, units.acted)
 	}

@@ -17,7 +17,10 @@
 	import ContainersTable from './ContainersTable.svelte';
 	import UsageCard, { type Stat } from './UsageCard.svelte';
 
-	live.connect();
+	$effect(() => {
+		live.connect();
+		return () => live.disconnect();
+	});
 	const info = systemInfo();
 
 	const io = (a: string, b: string, flow?: { in: number; out: number }) =>

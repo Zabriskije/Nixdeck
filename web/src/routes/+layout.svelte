@@ -1,15 +1,23 @@
 <script lang="ts">
 	import '../app.css';
 	import type { Snippet } from 'svelte';
+	import { session } from '#lib/session.svelte.ts';
+	import Login from './Login.svelte';
 	import Navbar from './Navbar.svelte';
 
 	let { children }: { children: Snippet } = $props();
+
+	session.check();
 </script>
 
-<div class="container">
-	<Navbar />
-	{@render children()}
-</div>
+{#if session.signedIn}
+	<div class="container">
+		<Navbar />
+		{@render children()}
+	</div>
+{:else if session.signedIn === false}
+	<Login />
+{/if}
 
 <style>
 	.container {

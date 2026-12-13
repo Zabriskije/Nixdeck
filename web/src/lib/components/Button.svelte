@@ -4,10 +4,15 @@
 
 	type Props = HTMLButtonAttributes & {
 		children: Snippet;
-		/** ghost: no frame until hovered; outline: a framed button on the page's background. */
-		variant?: 'ghost' | 'outline';
+		/**
+		 * ghost: no frame until hovered; outline: a framed button on the page's background;
+		 * primary: filled, for a form's one action.
+		 */
+		variant?: 'ghost' | 'outline' | 'primary';
 		/** square: room for one icon; small-square: a smaller one, for table rows. */
 		size?: 'default' | 'square' | 'small-square';
+		/** Makes it a link to there, drawn the same. */
+		href?: string;
 	};
 	let {
 		children,
@@ -15,13 +20,20 @@
 		size = 'default',
 		type = 'button',
 		class: className = '',
+		href,
 		...rest
 	}: Props = $props();
 </script>
 
-<button {type} class="button {variant} {size} {className}" {...rest}>
-	{@render children()}
-</button>
+{#if href}
+	<a {href} class="button {variant} {size} {className}" aria-label={rest['aria-label']}>
+		{@render children()}
+	</a>
+{:else}
+	<button {type} class="button {variant} {size} {className}" {...rest}>
+		{@render children()}
+	</button>
+{/if}
 
 <style>
 	.button {
@@ -38,6 +50,8 @@
 		font-weight: 500;
 		line-height: 1.25rem;
 		white-space: nowrap;
+		color: inherit;
+		text-decoration: none;
 		transition: background-color 150ms;
 
 		&:hover {
@@ -59,6 +73,15 @@
 
 		&:hover {
 			background: color-mix(in srgb, var(--color-accent) 50%, var(--color-bg));
+		}
+	}
+
+	.primary {
+		background: var(--color-primary);
+		color: var(--color-bg);
+
+		&:hover {
+			background: color-mix(in srgb, var(--color-primary) 90%, transparent);
 		}
 	}
 

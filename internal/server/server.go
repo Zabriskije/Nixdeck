@@ -8,16 +8,23 @@ import (
 	"path"
 	"strings"
 
+	"github.com/zabriskije/sysdeck/internal/auth"
 	"github.com/zabriskije/sysdeck/internal/meta"
 	"github.com/zabriskije/sysdeck/internal/metrics"
 	"github.com/zabriskije/sysdeck/internal/systemd"
 )
 
 // New returns the handler for the whole app: the services from units, their numbers from stats
-// (nil: not measured), the front end from ui.
-func New(ui fs.FS, units systemd.Manager, stats metrics.Source) http.Handler {
+// (nil: not measured), the front end from ui. The API asks for a sign-in through gate (nil: it
+// asks for none).
+func New(ui fs.FS, units systemd.Manager, stats metrics.Source, gate *auth.Gate) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", health)
+	mux.HandleFunc("GET /api/session", session(gate))
+	mux.HandleFunc("POST /api/login", login(gate))
+	mux.HandleFunc("POST /api/logout", logout(gate))
+	mux.HandleFunc("GET /api/sessions", listSessions(gate))
+	mux.HandleFunc("DELETE /api/sessions/{id}", endSession(gate))
 	mux.HandleFunc("GET /api/system", system(stats))
 	mux.HandleFunc("GET /api/units", listUnits(units))
 	mux.HandleFunc("GET /api/events", events(units, stats))
@@ -26,7 +33,7 @@ func New(ui fs.FS, units systemd.Manager, stats metrics.Source) http.Handler {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not found"})
 	})
 	mux.Handle("/", frontEnd(ui))
-	return http.NewCrossOriginProtection().Handler(mux)
+	return http.NewCrossOriginProtection().Handler(guard(gate, mux))
 }
 
 func health(w http.ResponseWriter, r *http.Request) {

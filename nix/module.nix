@@ -11,6 +11,11 @@ let
   oci = config.virtualisation.oci-containers;
   # The services oci-containers makes, one per container: the only ones the app shows and runs.
   units = map (name: "${oci.backend}-${name}.service") (lib.attrNames oci.containers);
+  passwordFile =
+    if cfg.passwordHash != null then
+      pkgs.writeText "sysdeck-password-hash" cfg.passwordHash
+    else
+      cfg.passwordHashFile;
 in
 {
   options.services.sysdeck = {
@@ -29,6 +34,27 @@ in
       description = "Address and port to listen on.";
     };
 
+    passwordHash = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      example = "$argon2id$v=19$m=19456,t=2,p=1$...";
+      description = ''
+        The hash of the password to sign in with, as `sysdeck hash-password` prints it. It ends
+        up in the Nix store, which every user of the machine can read: to keep it out, use
+        `passwordHashFile`.
+      '';
+    };
+
+    passwordHashFile = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      example = "/run/secrets/sysdeck-password";
+      description = ''
+        A file with the hash of the password to sign in with, as `sysdeck hash-password` prints
+        it. It can be readable by root only, for example a sops-nix or agenix secret.
+      '';
+    };
+
     forcedStopIsClean = lib.mkOption {
       type = lib.types.bool;
       default = true;
@@ -40,6 +66,13 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    assertions = [
+      {
+        assertion = (cfg.passwordHash == null) != (cfg.passwordHashFile == null);
+        message = "services.sysdeck: set one of passwordHash and passwordHashFile.";
+      }
+    ];
+
     # Start, stop and restart the containers' services, nothing more. The user is the service's
     # DynamicUser, named after it.
     security.polkit.enable = true;
@@ -67,8 +100,16 @@ in
               cfg.listen
               "-containers"
               (lib.concatStringsSep "," units)
+              "-password-file"
+              "%d/password"
+              "-state-dir"
+              "%S/sysdeck"
             ];
             DynamicUser = true;
+            # systemd copies the file where the app can read it, even if only root can read the
+            # original.
+            LoadCredential = "password:${passwordFile}";
+            StateDirectory = "sysdeck";
             # The container engines' sockets, to tell which container is whose. Like Docker's and
             # Podman's own groups, this gives a way to act as root.
             SupplementaryGroups =

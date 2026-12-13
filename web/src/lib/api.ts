@@ -1,5 +1,20 @@
 // What the Go server sends (internal/systemd, internal/metrics) and how to ask for it.
 
+import { session } from './session.svelte.ts';
+
+/** fetch, for the API: a 401 means the sign-in ran out, and the login page comes back. */
+async function request(path: string, init?: RequestInit): Promise<Response> {
+	const res = await fetch(path, init);
+	if (res.status === 401) session.expired();
+	return res;
+}
+
+/** What went wrong, from an answer that is not ok. */
+async function failure(res: Response): Promise<string> {
+	const body: { error?: string } | null = await res.json().catch(() => null);
+	return body?.error ?? `error ${res.status}`;
+}
+
 export type Unit = {
 	name: string;
 	description: string;
@@ -41,7 +56,7 @@ export type SystemInfo = {
 
 /** What the machine is, or null where the server does not measure. */
 export async function systemInfo(): Promise<SystemInfo | null> {
-	const res = await fetch('/api/system');
+	const res = await request('/api/system');
 	return res.ok ? res.json() : null;
 }
 
@@ -53,12 +68,40 @@ export type Action = 'start' | 'stop' | 'restart';
  */
 export async function act(name: string, action: Action): Promise<string | null> {
 	try {
-		const res = await fetch(`/api/units/${encodeURIComponent(name)}/${action}`, {
+		const res = await request(`/api/units/${encodeURIComponent(name)}/${action}`, {
 			method: 'POST'
 		});
-		if (res.ok) return null;
-		const body: { error?: string } | null = await res.json().catch(() => null);
-		return body?.error ?? `error ${res.status}`;
+		return res.ok ? null : failure(res);
+	} catch {
+		return 'the server did not answer';
+	}
+}
+
+/** A browser signed in to this machine. */
+export type SessionView = {
+	id: string;
+	browser: string;
+	created: string;
+	lastSeen: string;
+	/** The browser asking. */
+	current: boolean;
+};
+
+/** The browsers signed in, the most recently used first; null if the server did not say. */
+export async function sessions(): Promise<SessionView[] | null> {
+	try {
+		const res = await request('/api/sessions');
+		return res.ok ? res.json() : null;
+	} catch {
+		return null;
+	}
+}
+
+/** Signs one browser out. Resolves with null once done, or with what went wrong. */
+export async function endSession(id: string): Promise<string | null> {
+	try {
+		const res = await request(`/api/sessions/${encodeURIComponent(id)}`, { method: 'DELETE' });
+		return res.ok ? null : failure(res);
 	} catch {
 		return 'the server did not answer';
 	}

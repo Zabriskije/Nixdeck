@@ -7,7 +7,7 @@ Operating manual for Sysdeck, a web app to see and run the containers NixOS decl
 | Task | Command |
 |---|---|
 | Install the front end's packages | `just install` |
-| Dev: Go server (127.0.0.1:9898; `-demo` away from Linux) and Vite (localhost:5173, passes `/api` to it) | `just dev` |
+| Dev: Go server (127.0.0.1:9898; `-demo` away from Linux; a login when `SYSDECK_DEV_PASSWORD` is in `.env`) and Vite (localhost:5173, passes `/api` to it) | `just dev` |
 | One side only | `just dev-api` / `just dev-web` |
 | Build the binary (`bin/sysdeck`, front end included) | `just build` |
 | Tests | `just test` |
@@ -20,13 +20,14 @@ Go (version in `go.mod`), Node 24+, pnpm, `just`, `golangci-lint`. Run `just che
 ## Layout
 
 - `cmd/sysdeck/`: the binary's entry point (flags, start, shutdown).
-- `internal/server/`: HTTP: the API under `/api/`, the front end everywhere else. `/api/system` says what the machine is, `/api/units` lists the containers' services, `POST /api/units/{name}/{start|stop|restart}` acts on one, `/api/events` streams their changes and numbers (Server-Sent Events: `snapshot`, `unit`, `stats`).
+- `internal/server/`: HTTP: the API under `/api/`, the front end everywhere else. `/api/system` says what the machine is, `/api/units` lists the containers' services, `POST /api/units/{name}/{start|stop|restart}` acts on one, `/api/events` streams their changes and numbers (Server-Sent Events: `snapshot`, `unit`, `stats`). `/api/sessions` lists the signed-in browsers and `DELETE /api/sessions/{id}` signs one out. With a password set, everything under `/api/` but `health`, `session`, `login` and `logout` answers 401 until signed in.
 - `internal/systemd/`: the containers' services, behind the `Manager` interface: `Bus` reads and runs the real ones over D-Bus, only those named by `-containers` (which the module sets), `Demo` makes up a set that changes by itself (`sysdeck -demo`, for a machine without systemd).
 - `internal/metrics/`: what the machine is and how busy, whole and per container, behind the `Source` interface. `Linux` reads `/proc`, `/sys` and the services' cgroups from an `fs.FS` (a fake tree in the tests); `Demo` makes numbers up.
 - `internal/containers/`: which container is whose service, asked to the engines' sockets (Docker API, which Podman serves too). A container's own cgroup is not its service's: without an engine that knows it, its service gets no numbers rather than its client's.
 - `internal/ui/`: the built front end, embedded (`dist/` is written by the web build, only its `.gitkeep` is tracked).
+- `internal/auth/`: the password (an argon2id hash, which `sysdeck hash-password` prints) and the sessions: one per signed-in browser, kept in `sessions.json` in the state folder with only the hash of the cookie's token. A session ends when its browser signs out, is signed out from another, goes 30 days unused or the password changes.
 - `internal/meta/`: facts about the app itself; the name is written once, in `meta.Name`.
-- `flake.nix` and `nix/`: the package, the NixOS module (`nix/module.nix`: it names the containers' services to the app and to the polkit rule, the only ones it may start, stop and restart, gives it the `docker` and `podman` groups when those engines are on, and by default counts a container killed to stop as stopped, not failed), the dev shell and the VM tests (`nix/tests/`).
+- `flake.nix` and `nix/`: the package, the NixOS module (`nix/module.nix`: it names the containers' services to the app and to the polkit rule, the only ones it may start, stop and restart, gives it the `docker` and `podman` groups when those engines are on, by default counts a container killed to stop as stopped, not failed, and needs a password, `passwordHash` or `passwordHashFile`, which reaches the app as a systemd credential), the dev shell and the VM tests (`nix/tests/`).
 - `web/`: the front end, SvelteKit with `adapter-static` and an `index.html` fallback, drawn in the browser only (`ssr = false`).
 
 ## The law: fixes live in the component

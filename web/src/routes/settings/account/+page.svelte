@@ -1,0 +1,186 @@
+<script lang="ts">
+	import { endSession, sessions, type SessionView } from '#lib/api.ts';
+	import Button from '#lib/components/Button.svelte';
+	import Spinner from '#lib/components/Spinner.svelte';
+	import Table from '#lib/components/Table.svelte';
+	import Tooltip from '#lib/components/Tooltip.svelte';
+	import { duration } from '#lib/format.ts';
+	import { SignOutIcon } from '#lib/icons.ts';
+	import { now } from '#lib/now.svelte.ts';
+	import { session } from '#lib/session.svelte.ts';
+
+	let list = $state<SessionView[] | null>(null);
+	let failed = $state<string | null>(null);
+
+	async function load() {
+		list = await sessions();
+	}
+	if (session.login) load();
+
+	async function end(s: SessionView) {
+		if (s.current) return session.signOut();
+		failed = await endSession(s.id);
+		load();
+	}
+
+	const day = (iso: string) =>
+		new Date(iso).toLocaleDateString('en', {
+			day: 'numeric',
+			month: 'short',
+			year: 'numeric'
+		});
+
+	/** Last use is noted once an hour, so anything closer reads as this hour. */
+	function seen(s: SessionView) {
+		if (s.current) return 'Now';
+		const seconds = (now.current - Date.parse(s.lastSeen)) / 1000;
+		return seconds < 3600 ? 'Within the hour' : `${duration(seconds)} ago`;
+	}
+</script>
+
+<h3>Account</h3>
+<p>Where you are signed in.</p>
+<hr />
+
+{#if !session.login}
+	<p>This machine asks for no password, so there is nothing to sign in to.</p>
+{:else}
+	<div class="head">
+		<div>
+			<h4>Sessions</h4>
+			<p>Every browser signed in. One signed out needs the password again.</p>
+		</div>
+		<Button onclick={() => session.signOut()}><SignOutIcon />Sign out</Button>
+	</div>
+
+	{#if failed}<p class="error">Could not sign it out: {failed}.</p>{/if}
+
+	<Table class="sessions">
+		<thead>
+			<tr>
+				<th>Browser</th>
+				<th>Signed in</th>
+				<th>Last seen</th>
+				<th><span class="sr-only">Actions</span></th>
+			</tr>
+		</thead>
+		<tbody>
+			{#each list ?? [] as s (s.id)}
+				<tr>
+					<td class="browser">
+						{s.browser}
+						{#if s.current}<span class="badge">This browser</span>{/if}
+					</td>
+					<td>{day(s.created)}</td>
+					<td>{seen(s)}</td>
+					<td class="actions">
+						<Tooltip text="Sign out">
+							<Button
+								variant="ghost"
+								size="small-square"
+								aria-label="Sign out {s.browser}"
+								onclick={() => end(s)}
+							>
+								<SignOutIcon />
+							</Button>
+						</Tooltip>
+					</td>
+				</tr>
+			{:else}
+				<tr>
+					<td colspan="4" class="empty">
+						{#if list}No browsers signed in.{:else}<Spinner />{/if}
+					</td>
+				</tr>
+			{/each}
+		</tbody>
+	</Table>
+{/if}
+
+<style>
+	h3 {
+		margin-bottom: 0.5rem;
+		font-size: 1.25rem;
+		font-weight: 500;
+	}
+
+	h4 {
+		margin: 0 0 0.25rem;
+		font-size: 1.125rem;
+		font-weight: 500;
+	}
+
+	p {
+		color: var(--color-muted);
+		font-size: 0.875rem;
+		line-height: 1.625;
+	}
+
+	hr {
+		margin: 1rem 0;
+	}
+
+	.head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 1rem;
+		margin-bottom: 1rem;
+
+		:global(.button) {
+			gap: 0.5rem;
+		}
+		:global(.icon) {
+			font-size: 1rem;
+		}
+	}
+
+	.error {
+		margin-bottom: 1rem;
+		color: var(--color-crit);
+	}
+
+	th,
+	td {
+		padding: 0 1rem;
+
+		&:first-child {
+			padding-inline-start: 1.25rem;
+		}
+	}
+
+	td {
+		height: 3.25rem;
+		white-space: nowrap;
+	}
+
+	.browser {
+		font-weight: 500;
+	}
+
+	.badge {
+		margin-inline-start: 0.5rem;
+		padding: 0.125rem 0.5rem;
+		border: 1px solid var(--color-border);
+		border-radius: 999px;
+		color: var(--color-muted);
+		font-size: 0.75rem;
+		font-weight: 500;
+	}
+
+	.actions {
+		width: 1%;
+		padding-inline-end: 0.75rem;
+		text-align: end;
+
+		:global(.icon) {
+			font-size: 1.1em;
+		}
+	}
+
+	.empty {
+		height: 6rem;
+		color: var(--color-muted);
+		text-align: center;
+	}
+</style>

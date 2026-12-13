@@ -19,10 +19,23 @@ install:
 [parallel]
 dev: dev-api dev-web
 
-# Go server only (with -demo away from Linux). Built then run, not `go run`: on Ctrl+C that
-# exits 1 even when the server stops cleanly.
+# Go server only (with -demo away from Linux; with a login if SYSDECK_DEV_PASSWORD is set). Built
+# then run, not `go run`: on Ctrl+C that exits 1 even when the server stops cleanly.
 dev-api:
-    go build -o bin/sysdeck ./cmd/sysdeck && exec bin/sysdeck {{demo}}
+    #!/usr/bin/env bash
+    set -euo pipefail
+    go build -o bin/sysdeck ./cmd/sysdeck
+    args=({{demo}})
+    if [ -n "${SYSDECK_DEV_PASSWORD:-}" ]; then
+        # Hashed again only when it changes: a new hash would sign the browser out.
+        mkdir -p bin/dev
+        if [ "$(cat bin/dev/password.txt 2>/dev/null)" != "$SYSDECK_DEV_PASSWORD" ]; then
+            printf '%s\n' "$SYSDECK_DEV_PASSWORD" | bin/sysdeck hash-password > bin/dev/password
+            printf '%s' "$SYSDECK_DEV_PASSWORD" > bin/dev/password.txt
+        fi
+        args+=(-password-file bin/dev/password -state-dir bin/dev)
+    fi
+    exec bin/sysdeck ${args[@]+"${args[@]}"}
 
 # Vite only
 dev-web:

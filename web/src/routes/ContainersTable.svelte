@@ -2,11 +2,13 @@
 	import { act, type Action, type Unit, type Usage } from '#lib/api.ts';
 	import Button from '#lib/components/Button.svelte';
 	import Card from '#lib/components/Card.svelte';
+	import Input from '#lib/components/Input.svelte';
 	import Menu from '#lib/components/Menu.svelte';
 	import MenuItem from '#lib/components/MenuItem.svelte';
 	import Meter from '#lib/components/Meter.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
 	import StatusDot from '#lib/components/StatusDot.svelte';
+	import Table from '#lib/components/Table.svelte';
 	import Tooltip from '#lib/components/Tooltip.svelte';
 	import { bytes, percent, rate } from '#lib/format.ts';
 	import {
@@ -137,116 +139,114 @@
 			<h2>All Containers</h2>
 			<p>Every container on this machine, kept up to date as it changes.</p>
 		</div>
-		<div class="filter">
-			<input id={filterId} placeholder="Filter..." bind:value={filter} autocomplete="off" />
-			{#if filter}
-				<button class="clear" aria-label="Clear" onclick={() => (filter = '')}><ClearIcon /></button
-				>
-			{/if}
-		</div>
+		<Input
+			class="filter"
+			id={filterId}
+			placeholder="Filter..."
+			autocomplete="off"
+			bind:value={filter}
+			end={filter ? clear : undefined}
+		/>
+		{#snippet clear()}
+			<button class="clear" aria-label="Clear" onclick={() => (filter = '')}><ClearIcon /></button>
+		{/snippet}
 	</div>
 
-	<div class="table">
-		<table>
-			<colgroup>
-				<col />
-				<col class="meter" />
-				<col class="meter" />
-				<col class="rate" />
-				<col class="rate" />
-				<col class="actions-col" />
-			</colgroup>
-			<thead>
-				<tr>
-					{#each columns as column (column.key)}
-						<th>
-							<Button
-								variant="ghost"
-								class="sort {sort?.key === column.key ? 'sorted' : ''}"
-								onclick={() => toggleSort(column.key)}
-							>
-								<column.icon />{column.name}<SortIcon />
-							</Button>
-						</th>
-					{/each}
-					<th><span class="sr-only">Actions</span></th>
-				</tr>
-			</thead>
-			<tbody>
-				{#each rows as unit (unit.name)}
-					{@const use = usage(unit)}
-					{@const state = unitState(unit)}
-					<tr class:idle={state === 'idle'} style:height="{rowHeight}px">
-						<td>
-							<span class="name">
-								<Tooltip text="{unit.active} ({unit.sub})">
-									<span class="dot"><StatusDot {state} /></span>
-								</Tooltip>
-								<Tooltip text={unit.description || undefined}>
-									<span class="text">{displayName(unit)}</span>
-								</Tooltip>
-							</span>
-						</td>
-						<td
-							>{#if use}<Meter value={use.cpu} widest={widest.cpu} />{/if}</td
+	<Table class="containers-table">
+		<colgroup>
+			<col />
+			<col class="meter" />
+			<col class="meter" />
+			<col class="rate" />
+			<col class="rate" />
+			<col class="actions-col" />
+		</colgroup>
+		<thead>
+			<tr>
+				{#each columns as column (column.key)}
+					<th>
+						<Button
+							variant="ghost"
+							class="sort {sort?.key === column.key ? 'sorted' : ''}"
+							onclick={() => toggleSort(column.key)}
 						>
-						<td>
-							{#if use}
-								<Meter
-									value={memoryTotal ? (use.memory / memoryTotal) * 100 : 0}
-									label={bytes(use.memory)}
-									widest={widest.memory}
-								/>
-							{/if}
-						</td>
-						<td class="tabular">
-							{#if use?.disk}
-								<Tooltip text="Read {rate(use.disk.in)} · Write {rate(use.disk.out)}">
-									<span>{rate(use.disk.in + use.disk.out)}</span>
-								</Tooltip>
-							{/if}
-						</td>
-						<td class="tabular">
-							{#if use?.net}
-								<Tooltip text="Received {rate(use.net.in)} · Sent {rate(use.net.out)}">
-									<span>{rate(use.net.in + use.net.out)}</span>
-								</Tooltip>
-							{/if}
-						</td>
-						<td>
-							<div class="actions">
-								{#if unit.active === 'active' || unit.active === 'activating'}
-									{@render action(unit, 'Stop', StopIcon, 'stop')}
-								{:else}
-									{@render action(unit, 'Start', StartIcon, 'start')}
-								{/if}
-								{@render action(unit, 'Restart', RestartIcon, 'restart')}
-								{@render action(unit, 'Alerts', AlertsIcon)}
-								<Menu label="Open menu">
-									{#snippet trigger()}<MenuIcon />{/snippet}
-									<MenuItem
-										icon={CopyIcon}
-										onclick={() => navigator.clipboard.writeText(unit.name)}
-									>
-										Copy name
-									</MenuItem>
-									<MenuItem icon={EditIcon} disabled>Edit</MenuItem>
-									<MenuItem icon={DeleteIcon} disabled>Delete</MenuItem>
-								</Menu>
-							</div>
-						</td>
-					</tr>
-				{:else}
-					<tr>
-						<td colspan={columns.length + 1} class="empty">
-							{#if live.ready}No containers found.{:else}<span class="loading"><Spinner /></span
-								>{/if}
-						</td>
-					</tr>
+							<column.icon />{column.name}<SortIcon />
+						</Button>
+					</th>
 				{/each}
-			</tbody>
-		</table>
-	</div>
+				<th><span class="sr-only">Actions</span></th>
+			</tr>
+		</thead>
+		<tbody>
+			{#each rows as unit (unit.name)}
+				{@const use = usage(unit)}
+				{@const state = unitState(unit)}
+				<tr class:idle={state === 'idle'} style:height="{rowHeight}px">
+					<td>
+						<span class="name">
+							<Tooltip text="{unit.active} ({unit.sub})">
+								<span class="dot"><StatusDot {state} /></span>
+							</Tooltip>
+							<Tooltip text={unit.description || undefined}>
+								<span class="text">{displayName(unit)}</span>
+							</Tooltip>
+						</span>
+					</td>
+					<td
+						>{#if use}<Meter value={use.cpu} widest={widest.cpu} />{/if}</td
+					>
+					<td>
+						{#if use}
+							<Meter
+								value={memoryTotal ? (use.memory / memoryTotal) * 100 : 0}
+								label={bytes(use.memory)}
+								widest={widest.memory}
+							/>
+						{/if}
+					</td>
+					<td class="tabular">
+						{#if use?.disk}
+							<Tooltip text="Read {rate(use.disk.in)} · Write {rate(use.disk.out)}">
+								<span>{rate(use.disk.in + use.disk.out)}</span>
+							</Tooltip>
+						{/if}
+					</td>
+					<td class="tabular">
+						{#if use?.net}
+							<Tooltip text="Received {rate(use.net.in)} · Sent {rate(use.net.out)}">
+								<span>{rate(use.net.in + use.net.out)}</span>
+							</Tooltip>
+						{/if}
+					</td>
+					<td>
+						<div class="actions">
+							{#if unit.active === 'active' || unit.active === 'activating'}
+								{@render action(unit, 'Stop', StopIcon, 'stop')}
+							{:else}
+								{@render action(unit, 'Start', StartIcon, 'start')}
+							{/if}
+							{@render action(unit, 'Restart', RestartIcon, 'restart')}
+							{@render action(unit, 'Alerts', AlertsIcon)}
+							<Menu label="Open menu">
+								{#snippet trigger()}<MenuIcon />{/snippet}
+								<MenuItem icon={CopyIcon} onclick={() => navigator.clipboard.writeText(unit.name)}>
+									Copy name
+								</MenuItem>
+								<MenuItem icon={EditIcon} disabled>Edit</MenuItem>
+								<MenuItem icon={DeleteIcon} disabled>Delete</MenuItem>
+							</Menu>
+						</div>
+					</td>
+				</tr>
+			{:else}
+				<tr>
+					<td colspan={columns.length + 1} class="empty">
+						{#if live.ready}No containers found.{:else}<span class="loading"><Spinner /></span>{/if}
+					</td>
+				</tr>
+			{/each}
+		</tbody>
+	</Table>
 </Card>
 
 <style>
@@ -279,36 +279,12 @@
 		font-size: 0.875rem;
 	}
 
-	.filter {
-		position: relative;
+	.head :global(.filter) {
 		width: 20rem;
 		margin-inline-start: auto;
-
-		input {
-			width: 100%;
-			height: 2.5rem;
-			padding: 0.5rem 2.5rem 0.5rem 1rem;
-			border: 1px solid var(--color-border);
-			border-radius: var(--radius-md);
-			background: var(--color-bg);
-			color: var(--color-text);
-			font: inherit;
-			font-size: 0.875rem;
-
-			&::placeholder {
-				color: var(--color-muted);
-			}
-			&:focus-visible {
-				outline: 2px solid var(--color-ring);
-				outline-offset: 2px;
-			}
-		}
 	}
 
 	.clear {
-		position: absolute;
-		top: 50%;
-		right: 0.25rem;
 		display: grid;
 		place-items: center;
 		width: 1.75rem;
@@ -318,27 +294,15 @@
 		background: transparent;
 		color: var(--color-muted);
 		font-size: 1rem;
-		translate: 0 -50%;
 
 		&:hover {
 			background: color-mix(in srgb, var(--color-accent) 70%, transparent);
 		}
 	}
 
-	.table {
-		position: relative;
-		max-width: 100%;
-		overflow: auto;
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-md);
-	}
-
-	table {
-		width: 100%;
+	:global(.containers-table) {
 		min-width: 62rem;
 		table-layout: fixed;
-		border-collapse: collapse;
-		font-size: 0.875rem;
 	}
 
 	col.meter {
@@ -357,21 +321,15 @@
 		position: sticky;
 		top: 0;
 		z-index: 1;
-		border-bottom: 2px solid color-mix(in srgb, var(--color-border) 50%, transparent);
-		background: var(--color-table-header);
 	}
 
 	th {
-		height: 3rem;
 		/* The sort button's own 0.75rem makes the header text start where the cells' does. */
 		padding: 0 0.375rem 0 1.25rem;
 
 		&:first-child {
 			padding-inline-start: 0.375rem;
 		}
-		color: var(--color-muted);
-		font-weight: 500;
-		text-align: start;
 	}
 
 	th :global(.sort) {
@@ -397,15 +355,8 @@
 	}
 
 	tbody tr {
-		border-bottom: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent);
 		transition: opacity 150ms;
 
-		&:last-child {
-			border-bottom: 0;
-		}
-		&:hover {
-			background: color-mix(in srgb, var(--color-muted-bg) 20%, transparent);
-		}
 		&.idle {
 			opacity: 0.5;
 		}
@@ -417,7 +368,6 @@
 		&:first-child {
 			padding-inline-start: 1.125rem;
 		}
-		vertical-align: middle;
 	}
 
 	.name {
@@ -464,16 +414,8 @@
 		opacity: 0.6;
 	}
 
-	.sr-only {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		overflow: hidden;
-		clip-path: inset(50%);
-	}
-
 	@media (width < 48rem) {
-		.filter {
+		.head :global(.filter) {
 			width: 100%;
 		}
 	}

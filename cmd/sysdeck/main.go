@@ -15,6 +15,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/zabriskije/sysdeck/internal/auth"
 	"github.com/zabriskije/sysdeck/internal/containers"
 	"github.com/zabriskije/sysdeck/internal/meta"
 	"github.com/zabriskije/sysdeck/internal/metrics"
@@ -24,18 +25,42 @@ import (
 )
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "hash-password" {
+		if err := hashPassword(); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
+
 	listen := flag.String("listen", "127.0.0.1:9898", "address to listen on")
 	demo := flag.Bool("demo", false, "show made-up containers instead of the system's (no systemd needed)")
 	units := flag.String("containers", "", "the containers' services, comma separated (docker-caddy.service,...); the NixOS module sets it")
+	passwordFile := flag.String("password-file", "", "`file` with the password's hash, as hash-password prints it; empty: no login")
+	stateDir := flag.String("state-dir", "", "`folder` the app keeps its data in, so sign-ins outlive a restart")
+	flag.Usage = func() {
+		out := flag.CommandLine.Output()
+		_, _ = fmt.Fprintf(out, "Usage:\n  %[1]s [flags]\n  %[1]s hash-password    print the hash of a password, for -password-file\n\nFlags:\n", os.Args[0])
+		flag.PrintDefaults()
+	}
 	flag.Parse()
 
-	if err := run(*listen, *demo, strings.FieldsFunc(*units, func(r rune) bool { return r == ',' })); err != nil {
+	gate, err := loadGate(*passwordFile, *stateDir)
+	if err != nil {
+		slog.Error(meta.Name+" stopped", "error", err)
+		os.Exit(1)
+	}
+	if gate == nil && !*demo {
+		slog.Warn("no password set: anyone who reaches " + *listen + " can stop the containers")
+	}
+
+	if err := run(*listen, *demo, strings.FieldsFunc(*units, func(r rune) bool { return r == ',' }), gate); err != nil {
 		slog.Error(meta.Name+" stopped", "error", err)
 		os.Exit(1)
 	}
 }
 
-func run(listen string, demo bool, containerUnits []string) error {
+func run(listen string, demo bool, containerUnits []string, gate *auth.Gate) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
@@ -59,7 +84,7 @@ func run(listen string, demo bool, containerUnits []string) error {
 
 	srv := &http.Server{
 		Addr:              listen,
-		Handler:           server.New(ui.Files(), units, stats),
+		Handler:           server.New(ui.Files(), units, stats, gate),
 		ReadHeaderTimeout: 10 * time.Second,
 		// Requests end with the app, so the live streams close and Shutdown need not wait them out.
 		BaseContext: func(net.Listener) context.Context { return ctx },

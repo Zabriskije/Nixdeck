@@ -22,21 +22,21 @@ func get(t *testing.T, h http.Handler, target string) *httptest.ResponseRecorder
 }
 
 func TestHealth(t *testing.T) {
-	rec := get(t, New(builtUI, &fakeUnits{}, nil), "/api/health")
+	rec := get(t, New(builtUI, &fakeUnits{}, nil, nil), "/api/health")
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"status":"ok"`) {
 		t.Fatalf("got %d %q", rec.Code, rec.Body.String())
 	}
 }
 
 func TestUnknownAPIPathIsJSONNotTheApp(t *testing.T) {
-	rec := get(t, New(builtUI, &fakeUnits{}, nil), "/api/nope")
+	rec := get(t, New(builtUI, &fakeUnits{}, nil, nil), "/api/nope")
 	if rec.Code != http.StatusNotFound || rec.Header().Get("Content-Type") != "application/json" {
 		t.Fatalf("got %d %q", rec.Code, rec.Header().Get("Content-Type"))
 	}
 }
 
 func TestFrontEnd(t *testing.T) {
-	h := New(builtUI, &fakeUnits{}, nil)
+	h := New(builtUI, &fakeUnits{}, nil, nil)
 	cases := []struct {
 		target, body, cache string
 	}{
@@ -57,7 +57,7 @@ func TestFrontEnd(t *testing.T) {
 }
 
 func TestFrontEndNotBuilt(t *testing.T) {
-	rec := get(t, New(fstest.MapFS{".gitkeep": {}}, &fakeUnits{}, nil), "/")
+	rec := get(t, New(fstest.MapFS{".gitkeep": {}}, &fakeUnits{}, nil, nil), "/")
 	if rec.Code != http.StatusServiceUnavailable {
 		t.Fatalf("got %d", rec.Code)
 	}

@@ -1,21 +1,12 @@
 <script lang="ts">
 	import Button from '#lib/components/Button.svelte';
+	import ThemeButton from '#lib/components/ThemeButton.svelte';
 	import Tooltip from '#lib/components/Tooltip.svelte';
-	import {
-		AddIcon,
-		DarkThemeIcon,
-		LightThemeIcon,
-		SearchIcon,
-		SystemThemeIcon
-	} from '#lib/icons.ts';
+	import { AddIcon, SearchIcon, SettingsIcon } from '#lib/icons.ts';
 	import { meta } from '#lib/meta.ts';
-	import { theme } from '#lib/theme.svelte.ts';
 	import { focusFilter } from './filter.ts';
 
 	const isMac = navigator.platform.toUpperCase().includes('MAC');
-	const ThemeIcon = $derived(
-		{ light: LightThemeIcon, dark: DarkThemeIcon, system: SystemThemeIcon }[theme.current]
-	);
 
 	function onkeydown(e: KeyboardEvent) {
 		if (e.key === 'k' && (isMac ? e.metaKey : e.ctrlKey)) {
@@ -36,11 +27,10 @@
 	</Button>
 
 	<div class="end">
-		<Tooltip text="Switch theme">
-			<Button variant="ghost" size="square" aria-label="Switch theme" onclick={() => theme.next()}>
-				{#key theme.current}
-					<span class="theme-icon" class:system={theme.current === 'system'}><ThemeIcon /></span>
-				{/key}
+		<ThemeButton />
+		<Tooltip text="Settings">
+			<Button href="/settings" variant="ghost" size="square" aria-label="Settings">
+				<span class="settings"><SettingsIcon /></span>
 			</Button>
 		</Tooltip>
 		<Tooltip text="Coming soon">
@@ -112,21 +102,9 @@
 		margin-inline-start: auto;
 	}
 
-	.theme-icon {
+	.settings {
 		display: inline-flex;
 		font-size: 1.2rem;
-		animation: spin-in 200ms ease-out;
-
-		&.system {
-			font-size: 1.35rem;
-		}
-	}
-
-	@keyframes spin-in {
-		from {
-			opacity: 0;
-			rotate: -30deg;
-		}
 	}
 
 	.navbar :global(.add .icon) {

@@ -4,10 +4,17 @@ self:
 { pkgs, ... }:
 let
   image = import ./image.nix pkgs;
+  password = import ./password.nix;
 
   node = backend: {
     imports = [ self.nixosModules.default ];
     services.sysdeck.enable = true;
+    # Readable by root only, as a secret would be.
+    services.sysdeck.passwordHashFile = "/etc/sysdeck-password";
+    environment.etc."sysdeck-password" = {
+      text = password.hash;
+      mode = "0400";
+    };
     environment.systemPackages = [ pkgs.curl ];
     virtualisation.memorySize = 1536;
 
@@ -44,6 +51,7 @@ in
   testScript = ''
     import json
     import time
+    ${password.signIn}
 
     def stats(machine):
         out = machine.succeed("curl -sN --max-time 6 http://127.0.0.1:9898/api/events || true")
@@ -69,6 +77,7 @@ in
         machine.wait_for_unit(unit)
         machine.wait_for_unit("sysdeck.service")
         machine.wait_for_open_port(9898)
+        sign_in(machine)
 
         with subtest(f"{backend}: the machine"):
             info = json.loads(machine.succeed("curl -sf http://127.0.0.1:9898/api/system"))

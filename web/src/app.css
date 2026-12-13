@@ -79,11 +79,27 @@ p {
 	margin: 0;
 }
 
+hr {
+	margin: 0;
+	border: 0;
+	border-top: 1px solid var(--color-border);
+}
+
 /* Every icon from #lib/icons.ts. */
 .icon {
 	width: 1em;
 	height: 1em;
 	flex-shrink: 0;
+}
+
+/* Read by screen readers, not drawn. */
+.sr-only {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
 }
 
 .tabular {

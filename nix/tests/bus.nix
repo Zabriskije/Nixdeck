@@ -4,6 +4,7 @@ self:
 { pkgs, ... }:
 let
   image = import ./image.nix pkgs;
+  password = import ./password.nix;
 in
 {
   name = "sysdeck-bus";
@@ -13,6 +14,7 @@ in
     {
       imports = [ self.nixosModules.default ];
       services.sysdeck.enable = true;
+      services.sysdeck.passwordHash = password.hash;
       environment.systemPackages = [ pkgs.curl ];
       virtualisation.memorySize = 1536;
 
@@ -39,11 +41,28 @@ in
 
   testScript = ''
     import json
+    ${password.signIn}
 
     machine.wait_for_unit("docker-ticker.service")
     machine.wait_for_unit("sample.service")
     machine.wait_for_unit("sysdeck.service")
     machine.wait_for_open_port(9898)
+
+    def code(args):
+        return machine.succeed(f"curl -s -o /dev/null -w '%{{http_code}}' {args}")
+
+    with subtest("asks for the password"):
+        assert code("http://127.0.0.1:9898/api/units") == "401"
+        assert code("-d '{\"password\":\"nope\"}' http://127.0.0.1:9898/api/login") == "401"
+        sign_in(machine)
+        assert code("http://127.0.0.1:9898/api/units") == "200"
+
+    with subtest("keeps the sign-in through a restart"):
+        machine.succeed("systemctl restart sysdeck.service")
+        machine.wait_for_open_port(9898)
+        assert code("http://127.0.0.1:9898/api/units") == "200"
+        mode = machine.succeed("stat -c '%a' /var/lib/private/sysdeck/sessions.json").strip()
+        assert mode == "600", mode
 
     def wait_event(event, name, active=None):
         pattern = f'"name":"{name}"' + (f'.*"active":"{active}"' if active else "")
@@ -61,7 +80,7 @@ in
         state = {u["name"]: u["active"] for u in units}
         assert state == {"docker-idle.service": "inactive", "docker-ticker.service": "active"}, units
 
-    machine.succeed("systemd-run --unit=watch curl -sN -o /tmp/events http://127.0.0.1:9898/api/events")
+    machine.succeed("systemd-run --unit=watch curl -sN -b /tmp/jar -o /tmp/events http://127.0.0.1:9898/api/events")
 
     with subtest("sends the list first"):
         wait_event("snapshot", "docker-ticker.service", "active")

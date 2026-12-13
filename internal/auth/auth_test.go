@@ -1,0 +1,175 @@
+package auth
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestHashAndCheck(t *testing.T) {
+	h := Hash("hunter2")
+	if !strings.HasPrefix(h, "$argon2id$v=19$m=19456,t=2,p=1$") {
+		t.Fatalf("hash %q", h)
+	}
+	if Hash("hunter2") == h {
+		t.Fatal("two hashes of the same password match: no salt")
+	}
+	p, err := ParsePassword(h + "\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !p.Check("hunter2") || p.Check("hunter3") || p.Check("") {
+		t.Fatal("wrong check")
+	}
+}
+
+func TestParsePasswordRefuses(t *testing.T) {
+	good := strings.Split(Hash("x"), "$")
+	with := func(i int, v string) string {
+		parts := append([]string(nil), good...)
+		parts[i] = v
+		return strings.Join(parts, "$")
+	}
+	for _, h := range []string{
+		"",
+		"hunter2",
+		"$2b$10$abcdefghijklmnopqrstuuABCDEFGHIJKLMNOPQRSTUVWXYZ01234", // bcrypt
+		with(1, "argon2i"),
+		with(2, "v=16"),
+		with(3, "m=99999999,t=2,p=1"), // would take 95 GiB
+		with(3, "m=19456,t=99,p=1"),
+		with(3, "m=19456,t=2,p=0"),
+		with(4, "!!"),
+		with(5, "c2hvcnQ"), // a key too short
+	} {
+		if _, err := ParsePassword(h); err == nil {
+			t.Errorf("%q accepted", h)
+		}
+	}
+}
+
+func newGate(t *testing.T, password, dir string) *Gate {
+	t.Helper()
+	p, err := ParsePassword(Hash(password))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return gateFor(t, p, dir)
+}
+
+func gateFor(t *testing.T, p *Password, dir string) *Gate {
+	t.Helper()
+	g, err := NewGate(p, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g.FailDelay = 0
+	return g
+}
+
+const firefox = "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0"
+
+func TestSignInAndOut(t *testing.T) {
+	g := newGate(t, "hunter2", "")
+	now := time.Unix(1_000_000, 0)
+	g.now = func() time.Time { return now }
+
+	if _, _, err := g.SignIn("wrong", firefox); err != ErrWrongPassword {
+		t.Fatalf("wrong password: %v", err)
+	}
+	work, s, err := g.SignIn("hunter2", firefox)
+	if err != nil || s.Browser != "Firefox on Linux" || !s.Expires().Equal(now.Add(Lifetime)) {
+		t.Fatalf("got %+v %v", s, err)
+	}
+	home, _, _ := g.SignIn("hunter2", "")
+	if got, _, ok := g.Check(work); !ok || got.ID != s.ID {
+		t.Fatal("own token refused")
+	}
+	for _, bad := range []string{"", "x", s.ID, s.Token, work + "x"} {
+		if _, _, ok := g.Check(bad); ok {
+			t.Errorf("%q accepted", bad)
+		}
+	}
+	if len(g.Sessions()) != 2 {
+		t.Fatalf("sessions %+v", g.Sessions())
+	}
+
+	if found, err := g.SignOut(s.ID); !found || err != nil {
+		t.Fatalf("sign out: %v %v", found, err)
+	}
+	if _, _, ok := g.Check(work); ok {
+		t.Fatal("signed out, still in")
+	}
+	if _, _, ok := g.Check(home); !ok {
+		t.Fatal("signing one browser out signed the other out too")
+	}
+	if found, _ := g.SignOut(s.ID); found {
+		t.Fatal("signed out twice")
+	}
+}
+
+func TestSessionsExpireUnlessUsed(t *testing.T) {
+	g := newGate(t, "hunter2", "")
+	now := time.Unix(1_000_000, 0)
+	g.now = func() time.Time { return now }
+	token, s, _ := g.SignIn("hunter2", "")
+
+	now = now.Add(renewAfter / 2)
+	if _, renewed, ok := g.Check(token); !ok || renewed {
+		t.Fatalf("soon after: ok %v, renewed %v", ok, renewed)
+	}
+	now = now.Add(renewAfter)
+	got, renewed, ok := g.Check(token)
+	if !ok || !renewed || !got.Expires().After(s.Expires()) {
+		t.Fatalf("later: %+v renewed %v", got, renewed)
+	}
+
+	now = got.Expires()
+	if _, _, ok := g.Check(token); ok || len(g.Sessions()) != 0 {
+		t.Fatal("unused for a lifetime, still in")
+	}
+}
+
+func TestSessionsAreKept(t *testing.T) {
+	dir := t.TempDir()
+	p, _ := ParsePassword(Hash("hunter2"))
+	token, _, err := gateFor(t, p, dir).SignIn("hunter2", firefox)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, _, ok := gateFor(t, p, dir).Check(token); !ok {
+		t.Fatal("lost through a restart")
+	}
+	info, err := os.Stat(filepath.Join(dir, "sessions.json"))
+	if err != nil || info.Mode().Perm() != 0o600 {
+		t.Fatalf("file %v %v", info, err)
+	}
+	b, _ := os.ReadFile(filepath.Join(dir, "sessions.json"))
+	if strings.Contains(string(b), token) {
+		t.Fatal("the token itself is in the file")
+	}
+
+	// The same password hashed again is a new hash: a new password, as far as anyone can tell.
+	if _, _, ok := newGate(t, "hunter2", dir).Check(token); ok {
+		t.Fatal("still in with a new password")
+	}
+}
+
+func TestBrowser(t *testing.T) {
+	for ua, want := range map[string]string{
+		firefox: "Firefox on Linux",
+		"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15":                  "Safari on macOS",
+		"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36 Edg/130.0.0.0":          "Edge on Windows",
+		"Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36":                           "Chrome on Android",
+		"Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/130.0 Mobile/15E148 Safari/604.1": "Chrome on iOS",
+		"curl/8.11.0": "curl",
+		"":            "A browser",
+	} {
+		if got := Browser(ua); got != want {
+			t.Errorf("%q: got %q, want %q", ua, got, want)
+		}
+	}
+}
