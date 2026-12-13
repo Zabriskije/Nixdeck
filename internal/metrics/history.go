@@ -23,8 +23,7 @@ func (r Reading) MarshalJSON() ([]byte, error) {
 }
 
 // Point is what the history keeps of a Reading: the numbers that move, rounded to what a chart
-// shows, so a whole hour of them stays small. Each container keeps no network: theirs counts the
-// traffic between them too, which the machine's does not, so it would not fit under it.
+// shows, so a whole hour of them stays small.
 type Point struct {
 	Time       time.Time        `json:"-"`
 	System     Usage            `json:"system"`
@@ -61,9 +60,7 @@ func PointOf(at time.Time, s Sample) Point {
 		p.States = s.States
 	}
 	for name, u := range s.Units {
-		u = rounded(u)
-		u.Net = nil
-		p.Units[name] = u
+		p.Units[name] = rounded(u)
 	}
 	return p
 }

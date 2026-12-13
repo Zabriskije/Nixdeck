@@ -52,9 +52,6 @@ class Live {
 			this.stats = s;
 			const last = this.history.at(-1);
 			if (last && s.t <= last.t) return;
-			const units = Object.fromEntries(
-				Object.entries(s.units).map(([name, u]) => [name, { ...u, net: undefined }])
-			);
 			const point: Point = {
 				t: s.t,
 				system: s.system,
@@ -62,7 +59,7 @@ class Live {
 				load: s.system.load,
 				unknown: s.system.unknown,
 				containers: s.containers,
-				units,
+				units: s.units,
 				states: s.states
 			};
 			this.history = [...this.history.filter((p) => p.t > s.t - historySpan), point];

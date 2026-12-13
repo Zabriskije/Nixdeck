@@ -1,37 +1,27 @@
 <script lang="ts">
-	import { act, type Action, type Unit, type Usage } from '#lib/api.ts';
+	import { goto } from '$app/navigation';
+	import { flow, type Unit, type Usage } from '#lib/api.ts';
 	import Button from '#lib/components/Button.svelte';
 	import Card from '#lib/components/Card.svelte';
-	import Input from '#lib/components/Input.svelte';
-	import Menu from '#lib/components/Menu.svelte';
-	import MenuItem from '#lib/components/MenuItem.svelte';
+	import Filter from '#lib/components/Filter.svelte';
 	import Meter from '#lib/components/Meter.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
 	import StatusDot from '#lib/components/StatusDot.svelte';
 	import Table from '#lib/components/Table.svelte';
 	import Tooltip from '#lib/components/Tooltip.svelte';
+	import UnitActions from '#lib/components/UnitActions.svelte';
 	import { bytes, none, percent, rate } from '#lib/format.ts';
 	import {
-		AlertsIcon,
-		ClearIcon,
 		ContainerIcon,
-		CopyIcon,
 		CpuIcon,
-		DeleteIcon,
 		DiskIoIcon,
-		EditIcon,
 		MemoryIcon,
-		MenuIcon,
 		NetIcon,
-		RestartIcon,
 		SortIcon,
-		StartIcon,
-		StopIcon,
 		type IconComponent
 	} from '#lib/icons.ts';
 	import { live } from '#lib/live.svelte.ts';
-	import { displayName, stateName, unitState } from '#lib/units.ts';
-	import { SvelteMap } from 'svelte/reactivity';
+	import { detailPath, displayName, stateName, unitState } from '#lib/units.ts';
 
 	type Key = 'name' | 'cpu' | 'memory' | 'disk' | 'net';
 	const columns: { key: Key; name: string; icon: IconComponent }[] = [
@@ -43,49 +33,18 @@
 	];
 
 	let filter = $state('');
-	let filterField = $state<HTMLInputElement>();
-	let filterFocused = $state(false);
 
-	const isMac = navigator.platform.toUpperCase().includes('MAC');
-
-	function editing(target: EventTarget | null) {
-		return (
-			target instanceof HTMLElement &&
-			(target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))
-		);
-	}
-
-	// ⌘K / Ctrl+K anywhere, or / outside a field, goes to the filter.
-	function onkeydown(e: KeyboardEvent) {
-		const k = e.key.toLowerCase() === 'k' && (isMac ? e.metaKey : e.ctrlKey);
-		const slash = e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey && !editing(e.target);
-		if (k || slash) {
-			e.preventDefault();
-			filterField?.focus();
-		}
-	}
-
-	// The action waiting for systemd to take it, and the last one refused, per service.
-	const pending = new SvelteMap<string, Action>();
-	const refused = new SvelteMap<string, { action: Action; error: string }>();
-
-	async function run(unit: Unit, action: Action) {
-		pending.set(unit.name, action);
-		refused.delete(unit.name);
-		const error = await act(unit.name, action);
-		pending.delete(unit.name);
-		if (!error) return;
-		refused.set(unit.name, { action, error });
-		setTimeout(() => {
-			if (refused.get(unit.name)?.error === error) refused.delete(unit.name);
-		}, 6000);
+	/** A click on a row, not on its buttons or menu and not ending a selection, opens it. */
+	function open(e: MouseEvent, unit: Unit) {
+		const target = e.target as HTMLElement;
+		if (target.closest('button, a, [popover], .actions-cell') || getSelection()?.toString()) return;
+		goto(detailPath(unit, live.units.values()));
 	}
 	// Undefined: the default, by name, with no header marked.
 	let sort = $state<{ key: Key; desc: boolean }>();
 
 	const usage = (u: Unit): Usage | undefined => live.stats?.units[u.name];
 	const longest = (labels: string[]) => labels.reduce((a, b) => (b.length > a.length ? b : a), '');
-	const flow = (io?: { in: number; out: number }) => (io ? io.in + io.out : undefined);
 	const sortValue: Record<Exclude<Key, 'name'>, (u: Unit) => number | undefined> = {
 		cpu: (u) => usage(u)?.cpu,
 		memory: (u) => usage(u)?.memory,
@@ -153,26 +112,6 @@
 	{/if}
 {/snippet}
 
-<!-- Without what, a button still to come. -->
-{#snippet action(unit: Unit, name: string, Icon: IconComponent, what?: Action)}
-	{@const failure = refused.get(unit.name)}
-	{@const failed = what && failure?.action === what}
-	<Tooltip text={failed ? `${name} failed: ${failure?.error}` : name}>
-		<Button
-			variant="ghost"
-			size="small-square"
-			aria-label={name}
-			class={failed ? 'failed' : ''}
-			disabled={!what || pending.has(unit.name)}
-			onclick={() => what && run(unit, what)}
-		>
-			{#if what && pending.get(unit.name) === what}<Spinner />{:else}<Icon />{/if}
-		</Button>
-	</Tooltip>
-{/snippet}
-
-<svelte:window {onkeydown} />
-
 <Card class="containers">
 	<div class="head">
 		<div class="title">
@@ -188,23 +127,7 @@
 				<span class="running tabular"><ContainerIcon />{running} / {live.units.size}</span>
 			</Tooltip>
 		{/if}
-		<Input
-			class="filter"
-			placeholder="Filter..."
-			autocomplete="off"
-			aria-keyshortcuts={isMac ? 'Meta+K /' : 'Control+K /'}
-			bind:value={filter}
-			bind:ref={filterField}
-			onfocus={() => (filterFocused = true)}
-			onblur={() => (filterFocused = false)}
-			end={filter ? clear : filterFocused ? undefined : keys}
-		/>
-		{#snippet clear()}
-			<button class="clear" aria-label="Clear" onclick={() => (filter = '')}><ClearIcon /></button>
-		{/snippet}
-		{#snippet keys()}
-			<span class="keys" aria-hidden="true"><kbd>{isMac ? '⌘' : 'Ctrl'}</kbd><kbd>K</kbd></span>
-		{/snippet}
+		<Filter class="containers-filter" bind:value={filter} />
 	</div>
 
 	<Table class="containers-table">
@@ -236,14 +159,18 @@
 			{#each rows as unit (unit.name)}
 				{@const use = usage(unit)}
 				{@const state = unitState(unit)}
-				<tr class:idle={state === 'idle'} style:height="{rowHeight}px">
+				<tr
+					class:idle={state === 'idle'}
+					style:height="{rowHeight}px"
+					onclick={(e) => open(e, unit)}
+				>
 					<td>
 						<span class="name">
 							<Tooltip text={stateName(unit)}>
 								<span class="dot"><StatusDot {state} /></span>
 							</Tooltip>
 							<Tooltip text={unit.description || undefined}>
-								<span class="text">{displayName(unit)}</span>
+								<a class="text" href={detailPath(unit, live.units.values())}>{displayName(unit)}</a>
 							</Tooltip>
 						</span>
 					</td>
@@ -282,25 +209,7 @@
 							{@render missing(unit)}
 						{/if}
 					</td>
-					<td>
-						<div class="actions">
-							{#if unit.active === 'active' || unit.active === 'activating'}
-								{@render action(unit, 'Stop', StopIcon, 'stop')}
-							{:else}
-								{@render action(unit, 'Start', StartIcon, 'start')}
-							{/if}
-							{@render action(unit, 'Restart', RestartIcon, 'restart')}
-							{@render action(unit, 'Alerts', AlertsIcon)}
-							<Menu label="Open menu">
-								{#snippet trigger()}<MenuIcon />{/snippet}
-								<MenuItem icon={CopyIcon} onclick={() => navigator.clipboard.writeText(unit.name)}>
-									Copy name
-								</MenuItem>
-								<MenuItem icon={EditIcon} disabled>Edit</MenuItem>
-								<MenuItem icon={DeleteIcon} disabled>Delete</MenuItem>
-							</Menu>
-						</div>
-					</td>
+					<td class="actions-cell"><UnitActions {unit} /></td>
 				</tr>
 			{:else}
 				<tr>
@@ -359,49 +268,12 @@
 		}
 	}
 
-	.head :global(.filter) {
+	.head :global(.containers-filter) {
 		width: 20rem;
 	}
 
 	.missing {
 		color: var(--color-muted);
-	}
-
-	.keys {
-		display: flex;
-		gap: 0.25rem;
-		margin-inline-end: 0.5rem;
-		pointer-events: none;
-	}
-
-	kbd {
-		display: inline-flex;
-		align-items: center;
-		height: 1.25rem;
-		padding: 0 0.375rem;
-		border: 1px solid var(--color-border);
-		border-radius: 0.25rem;
-		background: var(--color-muted-bg);
-		color: var(--color-muted);
-		font-family: var(--font-mono);
-		font-size: 10px;
-		font-weight: 500;
-	}
-
-	.clear {
-		display: grid;
-		place-items: center;
-		width: 1.75rem;
-		height: 1.75rem;
-		border: 0;
-		border-radius: var(--radius-md);
-		background: transparent;
-		color: var(--color-muted);
-		font-size: 1rem;
-
-		&:hover {
-			background: color-mix(in srgb, var(--color-accent) 70%, transparent);
-		}
 	}
 
 	:global(.containers-table) {
@@ -459,6 +331,7 @@
 	}
 
 	tbody tr {
+		cursor: pointer;
 		transition: opacity 150ms;
 
 		&.idle {
@@ -488,22 +361,14 @@
 
 	.text {
 		overflow: hidden;
+		color: inherit;
+		text-decoration: none;
 		text-overflow: ellipsis;
 	}
 
-	.actions {
-		display: flex;
-		justify-content: end;
-		align-items: center;
-		gap: 0.25rem;
+	.actions-cell {
 		padding-inline-end: 0.75rem;
-
-		:global(.icon) {
-			font-size: 1.1em;
-		}
-		:global(.failed) {
-			color: var(--color-crit);
-		}
+		cursor: default;
 	}
 
 	.empty {
@@ -519,7 +384,7 @@
 	}
 
 	@media (width < 48rem) {
-		.head :global(.filter) {
+		.head :global(.containers-filter) {
 			width: 100%;
 		}
 	}

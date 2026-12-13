@@ -3,6 +3,11 @@
 /** In place of a number there is not. */
 export const none = '—';
 
+/** The value formatted, or the dash when there is none. */
+export function orNone(value: number | undefined, format: (v: number) => string): string {
+	return value === undefined ? none : format(value);
+}
+
 /** Three digits: two decimals under 10, one under 100, none from 100. */
 export function decimal(value: number): string {
 	return value.toFixed(value >= 100 ? 0 : value >= 10 ? 1 : 2);
@@ -44,4 +49,23 @@ export function duration(seconds: number): string {
 /** The level a share in percent stands at, for its color. */
 export function level(value: number): 'good' | 'warn' | 'crit' {
 	return value >= 90 ? 'crit' : value >= 65 ? 'warn' : 'good';
+}
+
+/** The day of a moment in the reader's language: today, yesterday, or its date, first letter capital. */
+export function dayName(t: number, now: number, locale?: string): string {
+	const day = (ms: number) => new Date(ms).toDateString();
+	const yesterday = new Date(now);
+	yesterday.setDate(yesterday.getDate() - 1);
+	const relative = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
+	const name =
+		day(t) === day(now)
+			? relative.format(0, 'day')
+			: day(t) === yesterday.toDateString()
+				? relative.format(-1, 'day')
+				: new Date(t).toLocaleDateString(locale, {
+						weekday: 'short',
+						month: 'short',
+						day: 'numeric'
+					});
+	return name.charAt(0).toLocaleUpperCase(locale) + name.slice(1);
 }

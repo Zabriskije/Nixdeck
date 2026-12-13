@@ -157,11 +157,14 @@ in
             # original.
             LoadCredential = lib.mkIf declared "password:${passwordFile}";
             StateDirectory = "sysdeck";
-            # The container engines' sockets, to tell which container is whose. Like Docker's and
-            # Podman's own groups, this gives a way to act as root.
-            SupplementaryGroups =
-              lib.optional config.virtualisation.docker.enable "docker"
-              ++ lib.optional config.virtualisation.podman.enable "podman";
+            # The journal, for the containers' logs: the app asks only for those, but the group
+            # reads the whole journal. The container engines' sockets, to tell which container is
+            # whose: like Docker's and Podman's own groups, this gives a way to act as root.
+            SupplementaryGroups = [
+              "systemd-journal"
+            ]
+            ++ lib.optional config.virtualisation.docker.enable "docker"
+            ++ lib.optional config.virtualisation.podman.enable "podman";
             Restart = "on-failure";
           };
         };

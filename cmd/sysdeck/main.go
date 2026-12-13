@@ -17,6 +17,7 @@ import (
 
 	"github.com/zabriskije/sysdeck/internal/auth"
 	"github.com/zabriskije/sysdeck/internal/containers"
+	"github.com/zabriskije/sysdeck/internal/journal"
 	"github.com/zabriskije/sysdeck/internal/meta"
 	"github.com/zabriskije/sysdeck/internal/metrics"
 	"github.com/zabriskije/sysdeck/internal/server"
@@ -82,8 +83,10 @@ func run(listen string, demo bool, containerUnits []string, gate *auth.Gate, pro
 
 	var units systemd.Manager
 	var stats *metrics.Recorder
+	var logs journal.Reader = journal.Journalctl{}
 	if demo {
 		units = systemd.NewDemo(ctx, time.Second)
+		logs = journal.NewDemo(units)
 		d := metrics.NewDemo(ctx, units, 2*time.Second)
 		stats = metrics.NewRecorder(ctx, d, recordEvery, recordSpan, d.Past(ctx, recordSpan, recordEvery))
 	} else {
@@ -102,7 +105,7 @@ func run(listen string, demo bool, containerUnits []string, gate *auth.Gate, pro
 
 	srv := &http.Server{
 		Addr:              listen,
-		Handler:           server.New(ui.Files(), units, stats, gate, proxies),
+		Handler:           server.New(ui.Files(), units, stats, logs, gate, proxies),
 		ReadHeaderTimeout: 10 * time.Second,
 		// Requests end with the app, so the live streams close and Shutdown need not wait them out.
 		BaseContext: func(net.Listener) context.Context { return ctx },

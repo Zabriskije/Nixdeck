@@ -9,14 +9,15 @@ import (
 	"strings"
 
 	"github.com/zabriskije/sysdeck/internal/auth"
+	"github.com/zabriskije/sysdeck/internal/journal"
 	"github.com/zabriskije/sysdeck/internal/meta"
 	"github.com/zabriskije/sysdeck/internal/systemd"
 )
 
 // New returns the handler for the whole app: the services from units, their numbers from stats
-// (nil: not measured), the front end from ui. The API asks for a sign-in through gate (nil: it
+// (nil: not measured), their logs from logs (nil: none), the front end from ui. The API asks for a sign-in through gate (nil: it
 // asks for none).
-func New(ui fs.FS, units systemd.Manager, stats Stats, gate *auth.Gate, proxies Proxies) http.Handler {
+func New(ui fs.FS, units systemd.Manager, stats Stats, logs journal.Reader, gate *auth.Gate, proxies Proxies) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", health)
 	mux.HandleFunc("GET /api/session", session(gate))
@@ -32,6 +33,8 @@ func New(ui fs.FS, units systemd.Manager, stats Stats, gate *auth.Gate, proxies 
 	mux.HandleFunc("GET /api/units", listUnits(units))
 	mux.HandleFunc("GET /api/events", events(units, stats))
 	mux.HandleFunc("POST /api/units/{name}/{action}", act(units))
+	mux.HandleFunc("GET /api/units/{name}/logs", logsOf(units, logs))
+	mux.HandleFunc("GET /api/units/{name}/logs/older", olderLogs(units, logs))
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not found"})
 	})

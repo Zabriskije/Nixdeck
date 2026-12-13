@@ -107,6 +107,19 @@ in
         assert act("docker-idle.service", "start") == "202"
         machine.wait_until_succeeds("systemctl is-active docker-idle.service", timeout=60)
 
+    with subtest("streams a container's log, and no other service's"):
+        out = machine.succeed(
+            "curl -sN -b /tmp/jar --max-time 4 'http://127.0.0.1:9898/api/units/docker-ticker.service/logs?since=15m' || true"
+        )
+        assert out.startswith("event: past") and '"msg":"tick"' in out, out[:500]
+        cursor = json.loads(out.split("data: ", 1)[1].split("\n", 1)[0])["lines"][-1]["c"]
+        older = json.loads(machine.succeed(
+            f"curl -sf -b /tmp/jar -G --data-urlencode 'cursor={cursor}' "
+            + "'http://127.0.0.1:9898/api/units/docker-ticker.service/logs/older?since=15m'"
+        ))
+        assert older["lines"] and older["lines"][-1]["c"] != cursor, older
+        assert code("-b /tmp/jar http://127.0.0.1:9898/api/units/sample.service/logs") == "404"
+
     with subtest("refuses what is not a container's service"):
         assert act("sample.service", "stop") == "404"
         assert act("nope.service", "start") == "404"

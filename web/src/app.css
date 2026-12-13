@@ -44,6 +44,16 @@
 	--color-chart-4: oklch(61.922% 0.2037 312.73);
 	--color-chart-5: oklch(61.231% 0.2093 6.39);
 
+	/* The colors apps write in their logs (ANSI escapes); the bright ones show as these. */
+	--color-ansi-black: var(--color-muted);
+	--color-ansi-red: var(--color-crit);
+	--color-ansi-green: var(--color-good);
+	--color-ansi-yellow: var(--color-warn);
+	--color-ansi-blue: light-dark(oklch(52% 0.19 262), oklch(72% 0.13 255));
+	--color-ansi-magenta: light-dark(oklch(55% 0.2 313), oklch(73% 0.15 315));
+	--color-ansi-cyan: light-dark(oklch(55% 0.1 215), oklch(80% 0.11 210));
+	--color-ansi-white: var(--color-text);
+
 	--radius: 0.8rem;
 	--radius-md: calc(var(--radius) - 2px);
 	--radius-sm: calc(var(--radius) - 4px);

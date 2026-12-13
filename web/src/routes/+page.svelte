@@ -1,14 +1,14 @@
 <script lang="ts">
-	import { systemInfo, type Point, type Usage } from '#lib/api.ts';
+	import { flow, systemInfo, type Point, type Usage } from '#lib/api.ts';
 	import type { Series } from '#lib/components/Chart.svelte';
-	import { bytes, decimal, none, percent, rate } from '#lib/format.ts';
+	import { bytes, decimal, none, orNone, percent, rate } from '#lib/format.ts';
 	import { CpuIcon, DiskIoIcon, LoadIcon, MemoryIcon, NetIcon, TempIcon } from '#lib/icons.ts';
 	import { live } from '#lib/live.svelte.ts';
 	import { meta } from '#lib/meta.ts';
 	import { displayName } from '#lib/units.ts';
 	import ContainersTable from './ContainersTable.svelte';
 	import InfoBar from './InfoBar.svelte';
-	import UsageCard, { type Stat } from './UsageCard.svelte';
+	import UsageCard, { type Stat } from '#lib/components/UsageCard.svelte';
 
 	$effect(() => {
 		live.connect();
@@ -16,10 +16,6 @@
 	});
 	const info = systemInfo();
 
-	type Flow = { in: number; out: number } | undefined;
-	const sum = (flow: Flow) => (flow ? flow.in + flow.out : undefined);
-	const dash = (v: number | undefined, format: (v: number) => string) =>
-		v === undefined ? none : format(v);
 	const color = (n: number) => `var(--color-chart-${n})`;
 
 	const times = $derived(live.history.map((p) => p.t));
@@ -88,14 +84,14 @@
 			{
 				icon: DiskIoIcon,
 				label: 'Disk',
-				value: dash(sum(s.disk), rate),
-				detail: `Containers ${dash(sum(c.disk), rate)}`,
-				chart: chart((u) => sum(u.disk), rate, 3)
+				value: orNone(flow(s.disk), rate),
+				detail: `Containers ${orNone(flow(c.disk), rate)}`,
+				chart: chart((u) => flow(u.disk), rate, 3)
 			},
 			{
 				icon: NetIcon,
 				label: 'Network',
-				value: dash(sum(s.net), rate),
+				value: orNone(flow(s.net), rate),
 				detail: s.net ? `↓ ${rate(s.net.in)} · ↑ ${rate(s.net.out)}` : undefined,
 				chart: {
 					series: [
@@ -125,7 +121,7 @@
 			stats.push({
 				icon: LoadIcon,
 				label: 'Load',
-				value: dash(s.load, decimal),
+				value: orNone(s.load, decimal),
 				detail: 'Last minute',
 				chart: {
 					series: [{ label: 'Load', values: h.map((p) => p.load), color: color(4) }],

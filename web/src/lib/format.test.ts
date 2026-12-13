@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bytes, decimal, duration, level, rate } from './format.ts';
+import { bytes, dayName, decimal, duration, level, rate } from './format.ts';
 
 describe('decimal', () => {
 	it('keeps three digits, so numbers keep one width', () => {
@@ -38,5 +38,22 @@ describe('level', () => {
 		expect(level(64.9)).toBe('good');
 		expect(level(65)).toBe('warn');
 		expect(level(90)).toBe('crit');
+	});
+});
+
+describe('dayName', () => {
+	const now = new Date(2026, 11, 13, 10).getTime();
+	const at = (day: number) => new Date(2026, 11, day, 9).getTime();
+
+	it('names today and yesterday in the language, with a capital', () => {
+		expect(dayName(at(13), now, 'en-US')).toBe('Today');
+		expect(dayName(at(12), now, 'en-US')).toBe('Yesterday');
+		expect(dayName(at(13), now, 'it-IT')).toBe('Oggi');
+		expect(dayName(at(12), now, 'it-IT')).toBe('Ieri');
+	});
+
+	it('names older days by their date, with a capital', () => {
+		expect(dayName(at(11), now, 'en-US')).toBe('Fri, Dec 11');
+		expect(dayName(at(11), now, 'it-IT')).toBe('Ven 11 dic');
 	});
 });

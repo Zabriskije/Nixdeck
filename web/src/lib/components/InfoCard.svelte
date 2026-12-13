@@ -1,0 +1,92 @@
+<!-- A page's title card: the name, with what goes before and after it, and a row of facts. -->
+<script lang="ts">
+	import type { Snippet } from 'svelte';
+	import type { IconComponent } from '#lib/icons.ts';
+	import Card from './Card.svelte';
+	import Tooltip from './Tooltip.svelte';
+
+	export type Fact = { icon: IconComponent; value: string; label?: string };
+
+	let {
+		title,
+		facts,
+		lead,
+		end
+	}: {
+		title: string;
+		facts: Fact[];
+		/** Before the title, on its line. */
+		lead?: Snippet;
+		/** At the end of the card, beside the title and the facts. */
+		end?: Snippet;
+	} = $props();
+</script>
+
+<Card class="info-card">
+	<div class="main">
+		<h1>
+			{#if lead}{@render lead()}{/if}{title}
+		</h1>
+		<div class="row">
+			{#each facts as fact, i (fact.icon)}
+				{#if i > 0}<span class="separator"></span>{/if}
+				<Tooltip text={fact.label}>
+					<span class="fact"><fact.icon />{fact.value}</span>
+				</Tooltip>
+			{/each}
+		</div>
+	</div>
+	{#if end}{@render end()}{/if}
+</Card>
+
+<style>
+	:global(.info-card) {
+		display: flex;
+		align-items: center;
+		gap: 1rem;
+		padding: 1rem 1.5rem 1.25rem;
+	}
+
+	.main {
+		min-width: 0;
+		margin-inline-end: auto;
+	}
+
+	h1 {
+		display: flex;
+		align-items: center;
+		gap: 0.625rem;
+		margin-bottom: 0.375rem;
+		font-size: 1.6rem;
+		font-weight: 600;
+		line-height: 2rem;
+	}
+
+	.row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.75rem;
+		margin-top: 0.25rem;
+		font-size: 0.875rem;
+		line-height: 1.25rem;
+		color: var(--color-muted);
+		white-space: nowrap;
+	}
+
+	.fact {
+		display: flex;
+		align-items: center;
+		gap: 0.375rem;
+
+		:global(.icon) {
+			font-size: 1rem;
+		}
+	}
+
+	.separator {
+		width: 1px;
+		height: 1rem;
+		background: var(--color-divider);
+	}
+</style>

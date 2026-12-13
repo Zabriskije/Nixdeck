@@ -26,6 +26,11 @@ export type Unit = {
 /** Bytes per second: read and written for a disk, received and sent for a network. */
 export type IO = { in: number; out: number };
 
+/** Both ways of a flow together. */
+export function flow(io?: IO): number | undefined {
+	return io ? io.in + io.out : undefined;
+}
+
 export type Usage = {
 	/** Share of the whole machine, in percent. */
 	cpu: number;
@@ -46,7 +51,7 @@ export type Point = {
 	load?: number;
 	unknown?: Unknown[];
 	containers: Usage;
-	/** Each container, by its service's name, without its network. */
+	/** Each container, by its service's name. */
 	units?: Record<string, Usage>;
 	/** The containers not running then, by their service's name, with systemd's state. */
 	states?: Record<string, string>;

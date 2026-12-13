@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Unit } from './api.ts';
-import { displayName, stateName, unitState } from './units.ts';
+import { detailPath, displayName, stateName, unitAt, unitState } from './units.ts';
 
 const unit = (active: string): Unit => ({
 	name: 'docker-plex-server.service',
@@ -30,5 +30,21 @@ describe('stateName', () => {
 		expect(stateName({ active: 'inactive' })).toBe('Stopped');
 		expect(stateName({ active: 'deactivating' })).toBe('Stopping');
 		expect(stateName({ active: 'maintenance' })).toBe('Maintenance');
+	});
+});
+
+describe('detailPath and unitAt', () => {
+	const caddy = { name: 'docker-caddy.service' };
+	const twin = { name: 'podman-caddy.service' };
+	const plex = { name: 'docker-plex-server.service' };
+
+	it('names the page after the container', () => {
+		expect(detailPath(plex, [caddy, plex])).toBe('/containers/plex-server');
+		expect(unitAt('plex-server', [caddy, plex])).toBe(plex);
+	});
+
+	it("uses the service's name when two containers share one", () => {
+		expect(detailPath(twin, [caddy, twin])).toBe('/containers/podman-caddy.service');
+		expect(unitAt('podman-caddy.service', [caddy, twin])).toBe(twin);
 	});
 });

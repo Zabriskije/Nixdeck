@@ -13,7 +13,7 @@
 	import Spinner from '#lib/components/Spinner.svelte';
 	import Table from '#lib/components/Table.svelte';
 	import Tooltip from '#lib/components/Tooltip.svelte';
-	import Select from './Select.svelte';
+	import Select from '#lib/components/Select.svelte';
 	import { duration } from '#lib/format.ts';
 	import { LockIcon, SignOutIcon } from '#lib/icons.ts';
 	import { now } from '#lib/now.svelte.ts';

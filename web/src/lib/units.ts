@@ -36,3 +36,19 @@ export function stateName(u: Pick<Unit, 'active'>): string {
 export function displayName(u: Pick<Unit, 'name'>): string {
 	return u.name.replace(/^(docker|podman)-/, '').replace(/\.service$/, '');
 }
+
+/** Where a container's page is: under its name, or its service's when another has the same. */
+export function detailPath(u: Pick<Unit, 'name'>, all: Iterable<Pick<Unit, 'name'>> = []): string {
+	const name = displayName(u);
+	const shared = [...all].some((o) => o.name !== u.name && displayName(o) === name);
+	return `/containers/${encodeURIComponent(shared ? u.name : name)}`;
+}
+
+/** The container a page's name stands for. */
+export function unitAt<T extends Pick<Unit, 'name'>>(
+	name: string,
+	all: Iterable<T>
+): T | undefined {
+	const list = [...all];
+	return list.find((u) => u.name === name) ?? list.find((u) => displayName(u) === name);
+}
