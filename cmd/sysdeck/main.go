@@ -20,6 +20,7 @@ import (
 	"github.com/zabriskije/sysdeck/internal/journal"
 	"github.com/zabriskije/sysdeck/internal/meta"
 	"github.com/zabriskije/sysdeck/internal/metrics"
+	"github.com/zabriskije/sysdeck/internal/nixos"
 	"github.com/zabriskije/sysdeck/internal/server"
 	"github.com/zabriskije/sysdeck/internal/systemd"
 	"github.com/zabriskije/sysdeck/internal/ui"
@@ -40,6 +41,8 @@ func main() {
 	authMode := flag.String("auth", "password", "`password` to sign in with one, or none: anyone who reaches the app has full control of the containers")
 	passwordFile := flag.String("password-file", "", "`file` with the password's hash, as hash-password prints it; empty: chosen in the browser")
 	trusted := flag.String("trusted-proxies", "127.0.0.1,::1", "the proxies in front, comma separated addresses and networks (172.17.0.0/16): only from them is X-Forwarded-For believed")
+	containersDir := flag.String("containers-dir", "", "`folder` of the containers' Nix files the app may edit and apply; empty: none (the NixOS module sets it)")
+	files := flag.String("files", "", "`file` naming each editable container's Nix file, a JSON object from service to file; the NixOS module writes it")
 	stateDir := flag.String("state-dir", "", "`folder` the app keeps its data in, so sign-ins and a password chosen in the browser outlive a restart")
 	flag.Usage = func() {
 		out := flag.CommandLine.Output()
@@ -65,7 +68,11 @@ func main() {
 		slog.Warn("no password set: open http://" + *listen + " and enter code " + gate.Code())
 	}
 
-	if err := run(*listen, *demo, strings.FieldsFunc(*units, func(r rune) bool { return r == ',' }), gate, proxies); err != nil {
+	if (*containersDir == "") != (*files == "") {
+		slog.Error(meta.Name + " stopped: -containers-dir and -files go together")
+		os.Exit(1)
+	}
+	if err := run(*listen, *demo, strings.FieldsFunc(*units, func(r rune) bool { return r == ',' }), *containersDir, *files, gate, proxies); err != nil {
 		slog.Error(meta.Name+" stopped", "error", err)
 		os.Exit(1)
 	}
@@ -77,14 +84,17 @@ const (
 	recordSpan  = time.Hour
 )
 
-func run(listen string, demo bool, containerUnits []string, gate *auth.Gate, proxies server.Proxies) error {
+func run(listen string, demo bool, containerUnits []string, containersDir, files string, gate *auth.Gate, proxies server.Proxies) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
 	var units systemd.Manager
 	var stats *metrics.Recorder
 	var logs journal.Reader = journal.Journalctl{}
+	var nix server.Nix
 	if demo {
+		n := nixos.NewDemo()
+		nix = server.Nix{Files: n, Rebuild: n}
 		units = systemd.NewDemo(ctx, time.Second)
 		logs = journal.NewDemo(units)
 		d := metrics.NewDemo(ctx, units, 2*time.Second)
@@ -99,13 +109,20 @@ func run(listen string, demo bool, containerUnits []string, gate *auth.Gate, pro
 		}
 		defer func() { _ = bus.Close() }()
 		units = bus
+		if containersDir != "" {
+			dir, err := nixos.NewFiles(containersDir, files)
+			if err != nil {
+				return err
+			}
+			nix = server.Nix{Files: dir, Rebuild: nixos.NewRebuild(bus)}
+		}
 		src := metrics.NewLinux(ctx, os.DirFS("/"), units, containers.System(), 2*time.Second)
 		stats = metrics.NewRecorder(ctx, src, recordEvery, recordSpan, nil)
 	}
 
 	srv := &http.Server{
 		Addr:              listen,
-		Handler:           server.New(ui.Files(), units, stats, logs, gate, proxies),
+		Handler:           server.New(ui.Files(), units, stats, logs, gate, proxies, nix),
 		ReadHeaderTimeout: 10 * time.Second,
 		// Requests end with the app, so the live streams close and Shutdown need not wait them out.
 		BaseContext: func(net.Listener) context.Context { return ctx },

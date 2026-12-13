@@ -45,7 +45,7 @@ func TestLogsRefused(t *testing.T) {
 		{"older without a cursor", "/api/units/sshd.service/logs/older", &fakeLogs{}, http.StatusBadRequest},
 		{"older, not a container", "/api/units/other.service/logs/older?cursor=x", &fakeLogs{}, http.StatusNotFound},
 	} {
-		rec := get(t, New(builtUI, units, nil, c.logs, nil, nil), c.path)
+		rec := get(t, New(builtUI, units, nil, c.logs, nil, nil, Nix{}), c.path)
 		if rec.Code != c.want {
 			t.Errorf("%s: got %d, want %d", c.name, rec.Code, c.want)
 		}
@@ -54,7 +54,7 @@ func TestLogsRefused(t *testing.T) {
 
 func TestLogsStream(t *testing.T) {
 	logs := &fakeLogs{past: journal.Page{Lines: []journal.Entry{}, More: true}, lines: make(chan []journal.Entry, 4)}
-	srv := httptest.NewServer(New(builtUI, &fakeUnits{units: []systemd.Unit{sshd}}, nil, logs, nil, nil))
+	srv := httptest.NewServer(New(builtUI, &fakeUnits{units: []systemd.Unit{sshd}}, nil, logs, nil, nil, Nix{}))
 	defer srv.Close()
 
 	client := http.Client{Timeout: 5 * time.Second}
@@ -87,7 +87,7 @@ func TestLogsStream(t *testing.T) {
 
 func TestLogsOlder(t *testing.T) {
 	logs := &fakeLogs{past: journal.Page{Lines: []journal.Entry{{Time: time.UnixMilli(1), Message: "old", Cursor: "c0"}}}}
-	rec := get(t, New(builtUI, &fakeUnits{units: []systemd.Unit{sshd}}, nil, logs, nil, nil), "/api/units/sshd.service/logs/older?cursor=c1&since=6h")
+	rec := get(t, New(builtUI, &fakeUnits{units: []systemd.Unit{sshd}}, nil, logs, nil, nil, Nix{}), "/api/units/sshd.service/logs/older?cursor=c1&since=6h")
 	if want := `{"lines":[{"t":1,"msg":"old","c":"c0"}],"more":false}`; rec.Code != http.StatusOK || strings.TrimSpace(rec.Body.String()) != want {
 		t.Errorf("got %d %s, want %s", rec.Code, rec.Body, want)
 	}

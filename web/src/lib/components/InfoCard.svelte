@@ -10,13 +10,19 @@
 	let {
 		title,
 		facts,
+		href,
 		lead,
+		after,
 		end
 	}: {
 		title: string;
+		/** Where the title leads, if anywhere. */
+		href?: string;
 		facts: Fact[];
 		/** Before the title, on its line. */
 		lead?: Snippet;
+		/** After the title, on its line. */
+		after?: Snippet;
 		/** At the end of the card, beside the title and the facts. */
 		end?: Snippet;
 	} = $props();
@@ -25,7 +31,7 @@
 <Card class="info-card">
 	<div class="main">
 		<h1>
-			{#if lead}{@render lead()}{/if}{title}
+			{#if lead}{@render lead()}{/if}{#if href}<a {href}>{title}</a>{:else}{title}{/if}{#if after}{@render after()}{/if}
 		</h1>
 		<div class="row">
 			{#each facts as fact, i (fact.icon)}
@@ -60,6 +66,11 @@
 		font-size: 1.6rem;
 		font-weight: 600;
 		line-height: 2rem;
+
+		a {
+			color: inherit;
+			text-decoration: none;
+		}
 	}
 
 	.row {

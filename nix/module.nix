@@ -2,6 +2,7 @@
 self:
 {
   config,
+  options,
   lib,
   pkgs,
   ...
@@ -17,6 +18,36 @@ let
       pkgs.writeText "sysdeck-password-hash" cfg.passwordHash
     else
       cfg.passwordHashFile;
+
+  manages = cfg.containersDir != null;
+  # The user the app runs as: the folder's owner when it edits files there, else one of its own.
+  user = if manages then cfg.user else "sysdeck";
+  # Where each container is declared, as the flake's copy in the store names it, back on disk.
+  defined =
+    name:
+    lib.unique (
+      map (d: toString d.file) (
+        lib.filter (d: d.value ? ${name}) options.virtualisation.oci-containers.containers.definitionsWithLocations
+      )
+    );
+  onDisk =
+    file:
+    let
+      inFlake = builtins.match "${builtins.storeDir}/[^/]+/(.*)" file;
+    in
+    if inFlake == null then null else "${cfg.flake}/${lib.head inFlake}";
+  # The containers declared in one file, in the folder: the ones the app may edit.
+  files = lib.filterAttrs (_: path: path != null && lib.hasPrefix "${cfg.containersDir}/" path) (
+    lib.mapAttrs' (
+      name: _:
+      let
+        where = defined name;
+      in
+      lib.nameValuePair "${oci.backend}-${name}.service" (
+        if lib.length where == 1 then onDisk (lib.head where) else null
+      )
+    ) oci.containers
+  );
 in
 {
   options.services.sysdeck = {
@@ -47,7 +78,8 @@ in
         `password`: with the one `passwordHash` or `passwordHashFile` sets. With neither, it is
         chosen in the browser on the first visit, with a one-time code the app writes to its log
         (`journalctl -u sysdeck`), and changed later in Settings. To choose it again from the
-        start, delete `/var/lib/private/sysdeck/password` and restart the service.
+        start, delete `/var/lib/private/sysdeck/password` (`/var/lib/sysdeck/password` with
+        `containersDir`) and restart the service.
 
         `none`: no sign-in, for a machine where something in front already asks for one (a VPN,
         an authenticating proxy). Anyone who reaches the app has full control of the containers.
@@ -90,6 +122,43 @@ in
       '';
     };
 
+    containersDir = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      example = "/home/alice/nixos/containers";
+      description = ''
+        The folder, inside the flake, whose containers the app may edit and apply. Each `.nix`
+        file in it must be imported by the configuration; a container is editable when it is
+        declared in one of them alone. Unset, the app only shows and runs the containers. Needs
+        `user` and `flake`.
+      '';
+    };
+
+    user = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      example = "alice";
+      description = ''
+        With `containersDir`: the user the app runs as, the folder's owner, so the files it writes
+        stay theirs. That user can then also start, stop and restart the containers and rebuild
+        the system without a password, as the app can.
+      '';
+    };
+
+    flake = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      example = "/home/alice/nixos";
+      description = "With `containersDir`: the folder of the flake to rebuild the system from.";
+    };
+
+    host = lib.mkOption {
+      type = lib.types.str;
+      default = config.networking.hostName;
+      defaultText = lib.literalExpression "config.networking.hostName";
+      description = "The flake's configuration to rebuild: `nixos-rebuild switch --flake <flake>#<host>`.";
+    };
+
     forcedStopIsClean = lib.mkOption {
       type = lib.types.bool;
       default = true;
@@ -107,20 +176,29 @@ in
         message = "services.sysdeck: set passwordHash or passwordHashFile, not both.";
       }
       {
+        assertion = !manages || (cfg.user != null && cfg.flake != null);
+        message = "services.sysdeck: containersDir needs user and flake.";
+      }
+      {
+        assertion = !manages || (lib.hasPrefix "/" cfg.containersDir && lib.hasPrefix "/" cfg.flake);
+        message = "services.sysdeck: containersDir and flake are absolute paths.";
+      }
+      {
         assertion = cfg.auth == "password" || !declared;
         message = ''services.sysdeck: auth = "none" takes no passwordHash or passwordHashFile.'';
       }
     ];
 
-    # Start, stop and restart the containers' services, nothing more. The user is the service's
-    # DynamicUser, named after it.
+    # Start, stop and restart the containers' services, and start the rebuild, nothing more.
     security.polkit.enable = true;
     security.polkit.extraConfig = ''
       polkit.addRule(function (action, subject) {
-        if (action.id == "org.freedesktop.systemd1.manage-units" &&
-            subject.user == "sysdeck" &&
-            ${builtins.toJSON units}.indexOf(action.lookup("unit")) >= 0 &&
-            ["start", "stop", "restart"].indexOf(action.lookup("verb")) >= 0) {
+        if (action.id != "org.freedesktop.systemd1.manage-units" || subject.user != ${builtins.toJSON user}) {
+          return;
+        }
+        var unit = action.lookup("unit"), verb = action.lookup("verb");
+        if ((${builtins.toJSON units}.indexOf(unit) >= 0 && ["start", "stop", "restart"].indexOf(verb) >= 0) ||
+            (${builtins.toJSON manages} && unit == "sysdeck-rebuild.service" && verb == "start")) {
           return polkit.Result.YES;
         }
       });
@@ -151,8 +229,15 @@ in
                 "-password-file"
                 "%d/password"
               ]
+              ++ lib.optionals manages [
+                "-containers-dir"
+                cfg.containersDir
+                "-files"
+                (pkgs.writeText "sysdeck-files.json" (builtins.toJSON files))
+              ]
             );
-            DynamicUser = true;
+            DynamicUser = !manages;
+            User = lib.mkIf manages cfg.user;
             # systemd copies the file where the app can read it, even if only root can read the
             # original.
             LoadCredential = lib.mkIf declared "password:${passwordFile}";
@@ -169,6 +254,35 @@ in
           };
         };
       }
+
+      # The rebuild, which the app may start: what `nixos-rebuild switch` by hand does, as root.
+      (lib.mkIf manages {
+        sysdeck-rebuild = {
+          description = "Rebuild the system for Sysdeck";
+          restartIfChanged = false;
+          unitConfig.X-StopOnRemoval = false;
+          serviceConfig.Type = "oneshot";
+          environment =
+            config.nix.envVars
+            // {
+              inherit (config.environment.sessionVariables) NIX_PATH;
+              HOME = "/root";
+              # The flake is the user's repository: git, run as root, would refuse it.
+              GIT_CONFIG_COUNT = "1";
+              GIT_CONFIG_KEY_0 = "safe.directory";
+              GIT_CONFIG_VALUE_0 = cfg.flake;
+            }
+            // config.networking.proxy.envVars;
+          path = [
+            pkgs.coreutils
+            pkgs.gitMinimal
+            config.nix.package.out
+          ];
+          script = ''
+            ${config.system.build.nixos-rebuild}/bin/nixos-rebuild switch --flake ${lib.escapeShellArg "${cfg.flake}#${cfg.host}"}
+          '';
+        };
+      })
 
       # 137: killed after ignoring the stop signal; 143: ended by it. Both count as stopped, and
       # both still restart the container when nobody stopped it (oci-containers restarts only on

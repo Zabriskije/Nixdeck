@@ -6,10 +6,10 @@
 	import Filter from '#lib/components/Filter.svelte';
 	import Meter from '#lib/components/Meter.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
-	import StatusDot from '#lib/components/StatusDot.svelte';
 	import Table from '#lib/components/Table.svelte';
 	import Tooltip from '#lib/components/Tooltip.svelte';
 	import UnitActions from '#lib/components/UnitActions.svelte';
+	import UnitDot from '#lib/components/UnitDot.svelte';
 	import { bytes, none, percent, rate } from '#lib/format.ts';
 	import {
 		ContainerIcon,
@@ -21,7 +21,8 @@
 		type IconComponent
 	} from '#lib/icons.ts';
 	import { live } from '#lib/live.svelte.ts';
-	import { detailPath, displayName, stateName, unitState } from '#lib/units.ts';
+	import Unmanaged from '#lib/components/Unmanaged.svelte';
+	import { detailPath, displayName, unitState } from '#lib/units.ts';
 
 	type Key = 'name' | 'cpu' | 'memory' | 'disk' | 'net';
 	const columns: { key: Key; name: string; icon: IconComponent }[] = [
@@ -166,12 +167,11 @@
 				>
 					<td>
 						<span class="name">
-							<Tooltip text={stateName(unit)}>
-								<span class="dot"><StatusDot {state} /></span>
-							</Tooltip>
+							<UnitDot {unit} />
 							<Tooltip text={unit.description || undefined}>
 								<a class="text" href={detailPath(unit, live.units.values())}>{displayName(unit)}</a>
 							</Tooltip>
+							<Unmanaged name={unit.name} />
 						</span>
 					</td>
 					<td
@@ -353,10 +353,6 @@
 		gap: 0.5rem;
 		font-weight: 500;
 		white-space: nowrap;
-	}
-
-	.dot {
-		display: inline-flex;
 	}
 
 	.text {

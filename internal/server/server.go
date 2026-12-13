@@ -15,9 +15,10 @@ import (
 )
 
 // New returns the handler for the whole app: the services from units, their numbers from stats
-// (nil: not measured), their logs from logs (nil: none), the front end from ui. The API asks for a sign-in through gate (nil: it
-// asks for none).
-func New(ui fs.FS, units systemd.Manager, stats Stats, logs journal.Reader, gate *auth.Gate, proxies Proxies) http.Handler {
+// (nil: not measured), their logs from logs (nil: none), their files and the rebuild from nix
+// (zero: none), the front end from ui. The API asks for a sign-in through gate (nil: it asks for
+// none).
+func New(ui fs.FS, units systemd.Manager, stats Stats, logs journal.Reader, gate *auth.Gate, proxies Proxies, nix Nix) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", health)
 	mux.HandleFunc("GET /api/session", session(gate))
@@ -35,6 +36,11 @@ func New(ui fs.FS, units systemd.Manager, stats Stats, logs journal.Reader, gate
 	mux.HandleFunc("POST /api/units/{name}/{action}", act(units))
 	mux.HandleFunc("GET /api/units/{name}/logs", logsOf(units, logs))
 	mux.HandleFunc("GET /api/units/{name}/logs/older", olderLogs(units, logs))
+	mux.HandleFunc("GET /api/files", listFiles(nix))
+	mux.HandleFunc("GET /api/units/{name}/file", readFile(nix))
+	mux.HandleFunc("PUT /api/units/{name}/file", writeFile(nix))
+	mux.HandleFunc("POST /api/rebuild", startRebuild(nix))
+	mux.HandleFunc("GET /api/rebuild", followRebuild(nix))
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not found"})
 	})

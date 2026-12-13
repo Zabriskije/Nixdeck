@@ -3,6 +3,9 @@
 	import { pending, refused, run } from '#lib/actions.svelte.ts';
 	import type { Action, Unit } from '#lib/api.ts';
 	import { copy } from '#lib/clipboard.ts';
+	import { files } from '#lib/files.svelte.ts';
+	import { detailPath } from '#lib/units.ts';
+	import { live } from '#lib/live.svelte.ts';
 	import {
 		AlertsIcon,
 		CopyIcon,
@@ -21,6 +24,7 @@
 	import Tooltip from './Tooltip.svelte';
 
 	let { unit }: { unit: Unit } = $props();
+	files.load();
 </script>
 
 <!-- Without what, a button still to come. -->
@@ -51,9 +55,13 @@
 	{@render action('Alerts', AlertsIcon)}
 	<Menu label="Open menu">
 		{#snippet trigger()}<MenuIcon />{/snippet}
+		{#if files.of(unit.name)}
+			<MenuItem icon={EditIcon} href="{detailPath(unit, live.units.values())}/edit">Edit</MenuItem>
+		{/if}
 		<MenuItem icon={CopyIcon} onclick={() => copy(unit.name)}>Copy name</MenuItem>
-		<MenuItem icon={EditIcon} disabled>Edit</MenuItem>
-		<MenuItem icon={DeleteIcon} disabled>Delete</MenuItem>
+		{#if files.of(unit.name)}
+			<MenuItem icon={DeleteIcon} disabled>Delete</MenuItem>
+		{/if}
 	</Menu>
 </div>
 

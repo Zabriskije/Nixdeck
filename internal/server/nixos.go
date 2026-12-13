@@ -1,0 +1,207 @@
+package server
+
+import (
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/zabriskije/sysdeck/internal/journal"
+	"github.com/zabriskije/sysdeck/internal/nixos"
+	"github.com/zabriskije/sysdeck/internal/systemd"
+)
+
+// Nix is the editing of the containers' files and the rebuild; zero when the app has no folder.
+type Nix struct {
+	Files   nixos.Files
+	Rebuild nixos.Rebuilder
+}
+
+func (n Nix) on() bool {
+	return n.Files != nil && n.Rebuild != nil
+}
+
+// maxFile is the largest file the app takes to write.
+const maxFile = 1 << 20
+
+// run is a rebuild as the API gives it: its state and when it started, in milliseconds since
+// 1970 (0: never).
+type run struct {
+	State   systemd.RunState `json:"state"`
+	Started int64            `json:"started"`
+}
+
+func toRun(r systemd.Run) run {
+	out := run{State: r.State}
+	if !r.Started.IsZero() {
+		out.Started = r.Started.UnixMilli()
+	}
+	return out
+}
+
+// nixOff answers when the app has no folder, and reports whether it did.
+func nixOff(w http.ResponseWriter, n Nix) bool {
+	if n.on() {
+		return false
+	}
+	writeJSON(w, http.StatusNotFound, map[string]string{"error": "no containers' folder"})
+	return true
+}
+
+// listFiles answers which containers' files the app may edit, by service.
+func listFiles(n Nix) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if nixOff(w, n) {
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"files": n.Files.Paths()})
+	}
+}
+
+func readFile(n Nix) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if nixOff(w, n) {
+			return
+		}
+		name := r.PathValue("name")
+		content, err := n.Files.Read(name)
+		if !fileDone(w, name, err) {
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]string{"path": n.Files.Paths()[name], "content": content})
+	}
+}
+
+func writeFile(n Nix) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if nixOff(w, n) {
+			return
+		}
+		var body struct {
+			Content *string `json:"content"`
+		}
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxFile)).Decode(&body); err != nil || body.Content == nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "content: the file's text, up to 1 MiB"})
+			return
+		}
+		name := r.PathValue("name")
+		if fileDone(w, name, n.Files.Write(name, *body.Content)) {
+			w.WriteHeader(http.StatusNoContent)
+		}
+	}
+}
+
+// fileDone answers a failed read or write of a file, and reports whether it succeeded.
+func fileDone(w http.ResponseWriter, name string, err error) bool {
+	switch {
+	case err == nil:
+		return true
+	case errors.Is(err, nixos.ErrNotManaged):
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not in the containers' folder"})
+	default:
+		slog.Error("the container's file", "unit", name, "error", err)
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "could not read or write the file"})
+	}
+	return false
+}
+
+func startRebuild(n Nix) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if nixOff(w, n) {
+			return
+		}
+		started, err := n.Rebuild.Start(r.Context())
+		switch {
+		case err == nil:
+			slog.Info("rebuild started")
+			writeJSON(w, http.StatusOK, toRun(started))
+		case errors.Is(err, nixos.ErrRunning):
+			writeJSON(w, http.StatusConflict, map[string]string{"error": "a rebuild is already running"})
+		case errors.Is(err, systemd.ErrDenied):
+			writeJSON(w, http.StatusForbidden, map[string]string{"error": "not allowed to rebuild"})
+		default:
+			slog.Error("start the rebuild", "error", err)
+			writeJSON(w, http.StatusBadGateway, map[string]string{"error": "systemd did not start the rebuild"})
+		}
+	}
+}
+
+// rebuildCheck is how often a running rebuild's state is read.
+const rebuildCheck = time.Second
+
+// followRebuild streams the last rebuild as Server-Sent Events: run, its state; past, its output
+// so far, and lines, the new output as it comes, unless it never ran; run again when it ends,
+// and then the stream ends too.
+func followRebuild(n Nix) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if nixOff(w, n) {
+			return
+		}
+		ctx := r.Context()
+		last, err := n.Rebuild.Last(ctx)
+		if err != nil {
+			slog.Error("read the rebuild", "error", err)
+			writeJSON(w, http.StatusBadGateway, map[string]string{"error": "systemd did not answer"})
+			return
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		w.Header().Set("Cache-Control", "no-cache")
+		send, done := sender(w, strings.Contains(r.Header.Get("Accept-Encoding"), "gzip"))
+		defer done()
+		if !send("run", toRun(last)) || last.State == systemd.Idle {
+			return
+		}
+		past, lines, err := n.Rebuild.Follow(ctx, last.Started, logLines)
+		if err != nil {
+			slog.Error("read the rebuild's output", "error", err)
+			return
+		}
+		if !send("past", past) {
+			return
+		}
+		check := time.NewTicker(rebuildCheck)
+		defer check.Stop()
+		for last.State == systemd.Running {
+			select {
+			case <-ctx.Done():
+				return
+			case batch, ok := <-lines:
+				if !ok {
+					return
+				}
+				if !send("lines", batch) {
+					return
+				}
+			case <-check.C:
+				now, err := n.Rebuild.Last(ctx)
+				if err != nil {
+					slog.Error("read the rebuild", "error", err)
+					return
+				}
+				if now.State != systemd.Running {
+					// What the journal has not handed over yet.
+					drain(lines, send, rebuildCheck)
+					last = now
+				}
+			}
+		}
+		send("run", toRun(last))
+	}
+}
+
+// drain sends what comes on lines within wait.
+func drain(lines <-chan []journal.Entry, send func(string, any) bool, wait time.Duration) {
+	stop := time.After(wait)
+	for {
+		select {
+		case batch, ok := <-lines:
+			if !ok || !send("lines", batch) {
+				return
+			}
+		case <-stop:
+			return
+		}
+	}
+}

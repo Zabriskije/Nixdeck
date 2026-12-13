@@ -4,15 +4,16 @@
 	import Card from '#lib/components/Card.svelte';
 	import InfoCard from '#lib/components/InfoCard.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
-	import StatusDot from '#lib/components/StatusDot.svelte';
-	import Tooltip from '#lib/components/Tooltip.svelte';
 	import UnitActions from '#lib/components/UnitActions.svelte';
+	import UnitDot from '#lib/components/UnitDot.svelte';
+	import Unmanaged from '#lib/components/Unmanaged.svelte';
+	import { files } from '#lib/files.svelte.ts';
 	import UsageCard, { type Stat } from '#lib/components/UsageCard.svelte';
 	import { bytes, orNone, percent, rate } from '#lib/format.ts';
-	import { ContainerIcon, CpuIcon, DiskIoIcon, MemoryIcon, NetIcon } from '#lib/icons.ts';
+	import { ContainerIcon, CpuIcon, DiskIoIcon, FileIcon, MemoryIcon, NetIcon } from '#lib/icons.ts';
 	import { live } from '#lib/live.svelte.ts';
 	import { meta } from '#lib/meta.ts';
-	import { displayName, stateName, unitAt, unitState } from '#lib/units.ts';
+	import { displayName, unitAt } from '#lib/units.ts';
 	import LogView from './LogView.svelte';
 
 	$effect(() => {
@@ -23,6 +24,15 @@
 	const unit = $derived(unitAt(page.params.name ?? '', live.units.values()));
 	const color = (n: number) => `var(--color-chart-${n})`;
 	const times = $derived(live.history.map((p) => p.t));
+
+	const facts = $derived.by(() => {
+		if (!unit) return [];
+		const file = files.of(unit.name);
+		return [
+			{ icon: ContainerIcon, value: unit.name, label: unit.description || 'Service' },
+			...(file ? [{ icon: FileIcon, value: file.split('/').pop() ?? file, label: file }] : [])
+		];
+	});
 
 	const stats = $derived.by((): Stat[] => {
 		if (!unit) return [];
@@ -86,15 +96,9 @@
 
 <main>
 	{#if unit}
-		<InfoCard
-			title={displayName(unit)}
-			facts={[{ icon: ContainerIcon, value: unit.name, label: unit.description || 'Service' }]}
-		>
-			{#snippet lead()}
-				<Tooltip text={stateName(unit)}>
-					<span class="dot"><StatusDot state={unitState(unit)} size="0.625rem" /></span>
-				</Tooltip>
-			{/snippet}
+		<InfoCard title={displayName(unit)} {facts}>
+			{#snippet after()}<Unmanaged name={unit.name} />{/snippet}
+			{#snippet lead()}<UnitDot {unit} size="0.625rem" />{/snippet}
 			{#snippet end()}<UnitActions {unit} />{/snippet}
 		</InfoCard>
 		{#if stats.length}<UsageCard label="Usage" {stats} {times} />{/if}
@@ -115,10 +119,6 @@
 		display: grid;
 		gap: 1rem;
 		margin-bottom: 3.5rem;
-	}
-
-	.dot {
-		display: inline-flex;
 	}
 
 	main :global(.missing) {

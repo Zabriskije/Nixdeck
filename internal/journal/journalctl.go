@@ -77,7 +77,17 @@ func nonNil(e []Entry) []Entry {
 
 // run calls journalctl for unit with args and hands over each entry.
 func run(ctx context.Context, args []string, unit string, each func(Entry)) error {
-	args = append([]string{"--unit=" + unit, "--output=json", "--output-fields=MESSAGE", "--no-pager", "--quiet"}, args...)
+	args = append([]string{"--unit=" + unit, "--output=json", "--output-fields=MESSAGE"}, args...)
+	return journalctl(ctx, args, func(line []byte) {
+		if e, ok := parse(line); ok {
+			each(e)
+		}
+	})
+}
+
+// journalctl runs journalctl with args and hands over each line it writes.
+func journalctl(ctx context.Context, args []string, each func([]byte)) error {
+	args = append([]string{"--no-pager", "--quiet"}, args...)
 	cmd := exec.CommandContext(ctx, "journalctl", args...)
 	var stderr strings.Builder
 	cmd.Stderr = &stderr
@@ -92,9 +102,7 @@ func run(ctx context.Context, args []string, unit string, each func(Entry)) erro
 	for {
 		line, err := read.ReadBytes('\n')
 		if len(line) > 0 {
-			if e, ok := parse(line); ok {
-				each(e)
-			}
+			each(line)
 		}
 		if err == io.EOF {
 			break
@@ -137,4 +145,56 @@ func parse(line []byte) (Entry, bool) {
 		msg = strings.ToValidUTF8(string(b), "�")
 	}
 	return Entry{Time: time.UnixMicro(us), Message: strings.TrimRight(msg, "\r\n"), Cursor: raw.Cursor}, true
+}
+
+// Job is systemd's last start of a unit, as the journal tells it: when it began, and how it
+// ended ("" while it runs, "done" when it succeeded, else why not). The journal keeps it after
+// systemd lets the unit go, which it does with a stopped one nothing else needs.
+type Job struct {
+	Started time.Time
+	Result  string
+}
+
+// What systemd writes when a job starts, and when it ends: well or not.
+const (
+	jobStarting  = "7d4958e842da4a758f6c1cdc7b36dcc5"
+	jobDone      = "39f53479d3a045ac8e11786248231fbf"
+	jobFailed    = "be02cf6855d2428ba40df7e9d022f03d"
+	jobsReadBack = 20
+)
+
+// LastStart finds the unit's last start job among systemd's own lines about it, since the
+// machine started: one cut short by a restart never ends. False when there is none.
+func (Journalctl) LastStart(ctx context.Context, unit string) (Job, bool, error) {
+	var job Job
+	found := false
+	ended := false
+	args := []string{"UNIT=" + unit, "_PID=1", "--boot", "--reverse", "--lines=" + strconv.Itoa(jobsReadBack),
+		"--output=json", "--output-fields=MESSAGE_ID,JOB_TYPE,JOB_RESULT"}
+	err := journalctl(ctx, args, func(line []byte) {
+		if found {
+			return
+		}
+		var raw struct {
+			ID       string `json:"MESSAGE_ID"`
+			Type     string `json:"JOB_TYPE"`
+			Result   string `json:"JOB_RESULT"`
+			Realtime string `json:"__REALTIME_TIMESTAMP"`
+		}
+		if json.Unmarshal(line, &raw) != nil || raw.Type != "start" {
+			return
+		}
+		switch raw.ID {
+		case jobDone, jobFailed:
+			if !ended {
+				job.Result, ended = raw.Result, true
+			}
+		case jobStarting:
+			us, err := strconv.ParseInt(raw.Realtime, 10, 64)
+			if err == nil {
+				job.Started, found = time.UnixMicro(us), true
+			}
+		}
+	})
+	return job, found, err
 }

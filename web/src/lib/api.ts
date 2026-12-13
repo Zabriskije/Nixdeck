@@ -173,3 +173,48 @@ export async function endSession(id: string): Promise<string | null> {
 		return 'the server did not answer';
 	}
 }
+
+/** The containers' files the app may edit, by service; null when it has no folder for them. */
+export async function files(): Promise<Record<string, string> | null> {
+	const res = await request('/api/files');
+	return res.ok ? (await res.json()).files : null;
+}
+
+export type NixFile = { path: string; content: string };
+
+/** A container's file, or what went wrong. */
+export async function readFile(name: string): Promise<NixFile | string> {
+	try {
+		const res = await request(`/api/units/${encodeURIComponent(name)}/file`);
+		return res.ok ? res.json() : failure(res);
+	} catch {
+		return 'the server did not answer';
+	}
+}
+
+/** Replaces a container's file; null once written, or what went wrong. */
+export async function writeFile(name: string, content: string): Promise<string | null> {
+	try {
+		const res = await request(`/api/units/${encodeURIComponent(name)}/file`, {
+			method: 'PUT',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ content })
+		});
+		return res.ok ? null : failure(res);
+	} catch {
+		return 'the server did not answer';
+	}
+}
+
+/** A rebuild of the system: how it went and when it started (ms since 1970, 0: never). */
+export type Run = { state: 'idle' | 'running' | 'succeeded' | 'failed'; started: number };
+
+/** Starts a rebuild; the run once it is going, or what went wrong. */
+export async function startRebuild(): Promise<Run | string> {
+	try {
+		const res = await request('/api/rebuild', { method: 'POST' });
+		return res.ok ? res.json() : failure(res);
+	} catch {
+		return 'the server did not answer';
+	}
+}

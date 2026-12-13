@@ -1,0 +1,151 @@
+<script lang="ts">
+	import { beforeNavigate, goto } from '$app/navigation';
+	import { page } from '$app/state';
+	import { readFile, startRebuild, writeFile, type Run } from '#lib/api.ts';
+	import Button from '#lib/components/Button.svelte';
+	import Card from '#lib/components/Card.svelte';
+	import InfoCard from '#lib/components/InfoCard.svelte';
+	import Spinner from '#lib/components/Spinner.svelte';
+	import UnitDot from '#lib/components/UnitDot.svelte';
+	import { FileIcon } from '#lib/icons.ts';
+	import { live } from '#lib/live.svelte.ts';
+	import { meta } from '#lib/meta.ts';
+	import { detailPath, displayName, unitAt } from '#lib/units.ts';
+	import Leave from './Leave.svelte';
+	import NixEditor from './NixEditor.svelte';
+	import Rebuild from './Rebuild.svelte';
+
+	$effect(() => {
+		live.connect();
+		return () => live.disconnect();
+	});
+
+	const unit = $derived(unitAt(page.params.name ?? '', live.units.values()));
+	const title = $derived(unit ? displayName(unit) : (page.params.name ?? ''));
+
+	let path = $state('');
+	let saved = $state<string | null>(null);
+	let text = $state('');
+	let problem = $state<string | null>(null);
+	let busy = $state(false);
+	/** The rebuild this page follows. */
+	let run = $state<Run | null>(null);
+
+	const changed = $derived(saved !== null && text !== saved);
+
+	// The file is read once the container is known, and again only for another one.
+	let loaded = '';
+	$effect(() => {
+		const name = unit?.name;
+		if (!name || name === loaded) return;
+		loaded = name;
+		readFile(name).then((file) => {
+			if (typeof file === 'string') {
+				problem = file;
+				return;
+			}
+			path = file.path;
+			saved = text = file.content;
+		});
+	});
+
+	async function save(): Promise<boolean> {
+		if (!unit || busy) return false;
+		if (!changed) return true;
+		busy = true;
+		problem = await writeFile(unit.name, text);
+		if (!problem) saved = text;
+		busy = false;
+		return !problem;
+	}
+
+	async function apply() {
+		if (!(await save())) return;
+		busy = true;
+		const started = await startRebuild();
+		busy = false;
+		if (typeof started === 'string') problem = `Could not start the rebuild: ${started}`;
+		else run = started;
+	}
+
+	// Within the app the page asks in its own dialog; closing or reloading the tab can only be
+	// asked by the browser's.
+	let leaving = $state<URL | null>(null);
+	let left = false;
+	beforeNavigate((nav) => {
+		if (!changed || left) return;
+		nav.cancel();
+		if (nav.type !== 'leave' && nav.to) leaving = nav.to.url;
+	});
+
+	function leave() {
+		if (!leaving) return;
+		left = true;
+		goto(leaving);
+	}
+</script>
+
+<svelte:head><title>Edit {title} · {meta.name}</title></svelte:head>
+
+<main>
+	<InfoCard
+		{title}
+		href={unit && detailPath(unit, live.units.values())}
+		facts={path ? [{ icon: FileIcon, value: path }] : []}
+	>
+		{#snippet lead()}{#if unit}<UnitDot {unit} size="0.625rem" />{/if}{/snippet}
+		{#snippet end()}
+			<div class="buttons">
+				<Button variant="outline" disabled={!changed || busy} onclick={save}>Save</Button>
+				<Button
+					variant="primary"
+					disabled={saved === null || busy || run?.state === 'running'}
+					onclick={apply}
+				>
+					Save and rebuild
+				</Button>
+			</div>
+		{/snippet}
+	</InfoCard>
+	{#if problem}<p class="problem">{problem}</p>{/if}
+	<Card class="edit-file">
+		{#if saved === null}
+			{#if !problem}<span class="loading"><Spinner /></span>{/if}
+		{:else}
+			<NixEditor bind:value={text} onsave={save} />
+		{/if}
+	</Card>
+	<Rebuild bind:run />
+</main>
+
+<Leave bind:url={leaving} onleave={leave} />
+
+<style>
+	main {
+		display: grid;
+		gap: 1rem;
+		margin-bottom: 3.5rem;
+	}
+
+	.buttons {
+		display: flex;
+		gap: 0.5rem;
+	}
+
+	.problem {
+		color: var(--color-crit);
+		font-size: 0.875rem;
+	}
+
+	:global(.edit-file) {
+		display: grid;
+		height: 60vh;
+		min-height: 20rem;
+		overflow: hidden;
+	}
+
+	.loading {
+		place-self: center;
+		color: var(--color-muted);
+	}
+</style>

@@ -6,19 +6,29 @@
 		icon: Icon,
 		children,
 		onclick,
+		href,
 		disabled = false
 	}: {
 		icon: IconComponent;
 		children: Snippet;
 		onclick?: () => void;
+		/** A page to open instead of something to do. */
+		href?: string;
 		disabled?: boolean;
 	} = $props();
 </script>
 
-<button type="button" class="item popover-item" {disabled} {onclick}>
-	<Icon />
-	{@render children()}
-</button>
+{#if href && !disabled}
+	<a class="item popover-item" {href} {onclick}>
+		<Icon />
+		{@render children()}
+	</a>
+{:else}
+	<button type="button" class="item popover-item" {disabled} {onclick}>
+		<Icon />
+		{@render children()}
+	</button>
+{/if}
 
 <style>
 	.item {

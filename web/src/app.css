@@ -167,7 +167,9 @@ code {
 	border: 0;
 	border-radius: var(--radius-sm);
 	background: transparent;
+	color: inherit;
 	text-align: start;
+	text-decoration: none;
 
 	&:hover,
 	&:focus {
