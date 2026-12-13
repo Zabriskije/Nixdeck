@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
@@ -22,35 +23,58 @@ import (
 // browser.
 const PasswordFile = "password"
 
-// Lifetime is how long a sign-in lasts without being used.
-const Lifetime = 30 * 24 * time.Hour
+// Timeouts are how long a session may go unused before it ends, by the name the API gives
+// them. A request in progress, an open page's event stream included, keeps its session in use.
+var Timeouts = map[string]time.Duration{
+	TimeoutAccess: closeGrace,
+	"1h":          time.Hour,
+	"6h":          6 * time.Hour,
+	"12h":         12 * time.Hour,
+	"1d":          24 * time.Hour,
+	"1w":          7 * 24 * time.Hour,
+	"1m":          30 * 24 * time.Hour,
+}
 
-// renewAfter is how stale a session's last use may get before it is written down again: the
-// file changes at most this often per browser, not on every request.
-const renewAfter = time.Hour
+// TimeoutAccess ends a session once its browser has no page open: every visit asks again.
+const TimeoutAccess = "access"
+
+// DefaultTimeout is the timeout until one is chosen.
+const DefaultTimeout = "1m"
+
+// closeGrace is how long a session outlives its last open page with TimeoutAccess: room for a
+// reload.
+const closeGrace = 30 * time.Second
+
+// cookieLife is how long a browser keeps its cookie past its last use: the longest timeout, so
+// the gate alone decides when a session ends.
+const cookieLife = 30 * 24 * time.Hour
+
+// ErrTimeout is a timeout not among Timeouts.
+var ErrTimeout = errors.New("no such timeout")
 
 // Session is one signed-in browser.
 type Session struct {
 	// ID names the session to the user, to sign it out; it opens nothing.
-	ID       string    `json:"id"`
-	Browser  string    `json:"browser"`
+	ID      string `json:"id"`
+	Browser string `json:"browser"`
+	// IP is the address it was last used from.
+	IP       string    `json:"ip"`
 	Created  time.Time `json:"created"`
 	LastSeen time.Time `json:"lastSeen"`
 	// Token is the hash of what the browser's cookie holds: the file alone lets no one in.
 	Token string `json:"token"`
 }
 
-// Expires is when the session ends if not used again.
-func (s Session) Expires() time.Time { return s.LastSeen.Add(Lifetime) }
-
-// saved is the sessions file: the sessions, and which password they were opened with.
+// saved is the sessions file: the sessions, which password they were opened with, and how long
+// they last unused.
 type saved struct {
 	Password string    `json:"password"`
+	Timeout  string    `json:"timeout,omitempty"`
 	Sessions []Session `json:"sessions"`
 }
 
 // Gate signs a browser in with the password, and keeps its session until it signs out, is
-// signed out from another, goes unused for Lifetime or the password changes.
+// signed out from another, goes unused for the chosen timeout or the password changes.
 //
 // The password is declared (set by the configuration, never changed here) or chosen in the
 // browser: until it is, the gate holds a one-time code, which the first visit needs to choose it.
@@ -70,13 +94,25 @@ type Gate struct {
 	chosen string // where a password chosen in the browser is kept; empty: in memory only
 	file   string // where the sessions are kept; empty: they last until the app stops
 	saved  saved
+	// written is when the sessions file was last written: last uses are noted in memory, and in
+	// the file only now and then.
+	written time.Time
+	// held is the requests in progress, by session.
+	held map[string]*holding
+}
+
+// holding is a session's requests in progress, and what ends them with the session.
+type holding struct {
+	n      int
+	ctx    context.Context
+	cancel context.CancelFunc
 }
 
 // NewGate returns a gate that keeps its sessions, and a password chosen in the browser, in dir
 // (empty: in memory only). With declared nil the password is the one chosen in the browser, if
 // any yet.
 func NewGate(declared *Password, dir string) (*Gate, error) {
-	g := &Gate{FailDelay: time.Second, now: time.Now, declared: declared != nil, password: declared}
+	g := &Gate{FailDelay: time.Second, now: time.Now, declared: declared != nil, password: declared, held: map[string]*holding{}}
 	if dir != "" {
 		g.chosen = filepath.Join(dir, PasswordFile)
 		g.file = filepath.Join(dir, "sessions.json")
@@ -112,6 +148,9 @@ func NewGate(declared *Password, dir string) (*Gate, error) {
 	var s saved
 	if err := json.Unmarshal(b, &s); err != nil {
 		return nil, err
+	}
+	if _, ok := Timeouts[s.Timeout]; ok {
+		g.saved.Timeout = s.Timeout
 	}
 	// A new password signs every browser out.
 	if g.password != nil && s.Password == g.saved.Password {
@@ -161,8 +200,8 @@ func CheckLength(password string) error {
 }
 
 // SignIn checks password and, when right, opens a session for the browser that userAgent
-// describes and returns the token for its cookie.
-func (g *Gate) SignIn(password, userAgent string) (token string, s Session, err error) {
+// describes, at ip, and returns the token for its cookie.
+func (g *Gate) SignIn(password, userAgent, ip string) (token string, s Session, err error) {
 	g.attempt.Lock()
 	defer g.attempt.Unlock()
 	p := g.current()
@@ -175,11 +214,11 @@ func (g *Gate) SignIn(password, userAgent string) (token string, s Session, err 
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	return g.open(userAgent)
+	return g.open(userAgent, ip)
 }
 
 // Choose sets the first password, with the one-time code, and signs the browser in.
-func (g *Gate) Choose(code, password, userAgent string) (token string, s Session, err error) {
+func (g *Gate) Choose(code, password, userAgent, ip string) (token string, s Session, err error) {
 	g.attempt.Lock()
 	defer g.attempt.Unlock()
 	g.mu.Lock()
@@ -203,7 +242,7 @@ func (g *Gate) Choose(code, password, userAgent string) (token string, s Session
 	g.password = p
 	g.saved.Password = fingerprint(p.encoded)
 	g.saved.Sessions = nil
-	return g.open(userAgent)
+	return g.open(userAgent, ip)
 }
 
 // Change replaces a password chosen in the browser, checking the current one. The browser
@@ -258,18 +297,58 @@ func (g *Gate) keep(password string) (*Password, error) {
 	return p, nil
 }
 
-// open starts a session for the browser that userAgent describes. The caller holds mu.
-func (g *Gate) open(userAgent string) (token string, s Session, err error) {
+// open starts a session for the browser that userAgent describes, at ip. The caller holds mu.
+func (g *Gate) open(userAgent, ip string) (token string, s Session, err error) {
 	token = random(32)
 	now := g.now().Truncate(time.Second)
-	s = Session{ID: random(8), Browser: Browser(userAgent), Created: now, LastSeen: now, Token: fingerprint(token)}
+	s = Session{ID: random(8), Browser: Browser(userAgent), IP: ip, Created: now, LastSeen: now, Token: fingerprint(token)}
 	g.saved.Sessions = append(g.saved.Sessions, s)
 	return token, s, g.save()
 }
 
-// Check returns the session token opens, noting it is in use. renewed tells that its expiry
-// moved, so the cookie can follow.
-func (g *Gate) Check(token string) (s Session, renewed, ok bool) {
+// Timeout is the name of how long a session lasts unused.
+func (g *Gate) Timeout() string {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.timeout()
+}
+
+func (g *Gate) timeout() string {
+	if g.saved.Timeout == "" {
+		return DefaultTimeout
+	}
+	return g.saved.Timeout
+}
+
+// SetTimeout chooses how long a session lasts unused, one of Timeouts. It applies to the open
+// sessions too.
+func (g *Gate) SetTimeout(name string) error {
+	if _, ok := Timeouts[name]; !ok {
+		return ErrTimeout
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.saved.Timeout = name
+	return g.save()
+}
+
+// alive tells that s has not timed out: in use, or used recently enough. The caller holds mu.
+func (g *Gate) alive(s Session, now time.Time) bool {
+	return g.held[s.ID] != nil || now.Before(s.LastSeen.Add(Timeouts[g.timeout()]))
+}
+
+// CookieExpires is when the browser should drop the cookie of a session used at now: never with
+// TimeoutAccess, so it goes when the browser closes.
+func (g *Gate) CookieExpires(now time.Time) time.Time {
+	if g.Timeout() == TimeoutAccess {
+		return time.Time{}
+	}
+	return now.Add(cookieLife)
+}
+
+// Check returns the session token opens and notes it in use, from ip. renewed tells that the
+// cookie should be given again, so that the browser keeps it.
+func (g *Gate) Check(token, ip string) (s Session, renewed, ok bool) {
 	if token == "" {
 		return Session{}, false, false
 	}
@@ -278,26 +357,70 @@ func (g *Gate) Check(token string) (s Session, renewed, ok bool) {
 	defer g.mu.Unlock()
 	now := g.now()
 	i := slices.IndexFunc(g.saved.Sessions, func(s Session) bool { return s.Token == hash })
-	if i < 0 || !now.Before(g.saved.Sessions[i].Expires()) {
+	if i < 0 || !g.alive(g.saved.Sessions[i], now) {
 		return Session{}, false, false
 	}
-	if now.Sub(g.saved.Sessions[i].LastSeen) >= renewAfter {
-		g.saved.Sessions[i].LastSeen = now.Truncate(time.Second)
-		renewed = g.save() == nil
-	}
+	g.saved.Sessions[i].IP = ip
+	renewed = g.touch(i, now)
 	return g.saved.Sessions[i], renewed, true
 }
 
-// Sessions lists the sessions still open, the most recently used first.
+// Hold keeps the session with id in use until release is called, for a request that lasts, as
+// an open page's event stream does. The returned context, from parent, is canceled when the
+// session ends, so the request stops with it.
+func (g *Gate) Hold(parent context.Context, id string) (ctx context.Context, release func()) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	h := g.held[id]
+	if h == nil {
+		h = &holding{}
+		h.ctx, h.cancel = context.WithCancel(context.Background())
+		g.held[id] = h
+	}
+	h.n++
+	ctx, stop := context.WithCancel(parent)
+	unhook := context.AfterFunc(h.ctx, stop)
+	return ctx, func() {
+		unhook()
+		stop()
+		g.mu.Lock()
+		defer g.mu.Unlock()
+		if h.n--; h.n == 0 && g.held[id] == h {
+			h.cancel()
+			delete(g.held, id)
+		}
+		if i := slices.IndexFunc(g.saved.Sessions, func(s Session) bool { return s.ID == id }); i >= 0 {
+			g.touch(i, g.now())
+		}
+	}
+}
+
+// touch notes session i used at now, writing the file down when it is stale enough that a
+// restart would end sessions early. It tells whether it wrote. The caller holds mu.
+func (g *Gate) touch(i int, now time.Time) bool {
+	g.saved.Sessions[i].LastSeen = now.Truncate(time.Second)
+	every := min(time.Hour, max(time.Minute, Timeouts[g.timeout()]/12))
+	if now.Sub(g.written) < every {
+		return false
+	}
+	return g.save() == nil
+}
+
+// Sessions lists the sessions still open, the most recently used first; one in use was last
+// seen now.
 func (g *Gate) Sessions() []Session {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	now := g.now()
 	var list []Session
 	for _, s := range g.saved.Sessions {
-		if now.Before(s.Expires()) {
-			list = append(list, s)
+		if !g.alive(s, now) {
+			continue
 		}
+		if g.held[s.ID] != nil {
+			s.LastSeen = now.Truncate(time.Second)
+		}
+		list = append(list, s)
 	}
 	slices.SortFunc(list, func(a, b Session) int { return b.LastSeen.Compare(a.LastSeen) })
 	return list
@@ -318,7 +441,14 @@ func (g *Gate) SignOut(id string) (bool, error) {
 // save writes the sessions down, dropping the expired ones. The caller holds mu.
 func (g *Gate) save() error {
 	now := g.now()
-	g.saved.Sessions = slices.DeleteFunc(g.saved.Sessions, func(s Session) bool { return !now.Before(s.Expires()) })
+	g.saved.Sessions = slices.DeleteFunc(g.saved.Sessions, func(s Session) bool { return !g.alive(s, now) })
+	for id, h := range g.held {
+		if !slices.ContainsFunc(g.saved.Sessions, func(s Session) bool { return s.ID == id }) {
+			h.cancel()
+			delete(g.held, id)
+		}
+	}
+	g.written = now
 	if g.file == "" {
 		return nil
 	}

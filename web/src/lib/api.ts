@@ -81,6 +81,8 @@ export async function act(name: string, action: Action): Promise<string | null> 
 export type SessionView = {
 	id: string;
 	browser: string;
+	/** Where it was last used from. */
+	ip: string;
 	created: string;
 	lastSeen: string;
 	/** The browser asking. */
@@ -94,6 +96,33 @@ export async function sessions(): Promise<SessionView[] | null> {
 		return res.ok ? res.json() : null;
 	} catch {
 		return null;
+	}
+}
+
+/** How long a session may go unused: access ends it when the browser has no page open. */
+export type Timeout = 'access' | '1h' | '6h' | '12h' | '1d' | '1w' | '1m';
+
+/** The chosen timeout; null if the server did not say. */
+export async function sessionTimeout(): Promise<Timeout | null> {
+	try {
+		const res = await request('/api/sessions/timeout');
+		return res.ok ? (await res.json()).timeout : null;
+	} catch {
+		return null;
+	}
+}
+
+/** Chooses the timeout. Resolves with null once done, or with what went wrong. */
+export async function setSessionTimeout(timeout: Timeout): Promise<string | null> {
+	try {
+		const res = await request('/api/sessions/timeout', {
+			method: 'PUT',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ timeout })
+		});
+		return res.ok ? null : failure(res);
+	} catch {
+		return 'the server did not answer';
 	}
 }
 

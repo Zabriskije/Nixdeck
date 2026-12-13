@@ -1,11 +1,19 @@
 <script lang="ts">
-	import { endSession, sessions, type SessionView } from '#lib/api.ts';
+	import {
+		endSession,
+		sessions,
+		sessionTimeout,
+		setSessionTimeout,
+		type SessionView,
+		type Timeout
+	} from '#lib/api.ts';
 	import Button from '#lib/components/Button.svelte';
 	import Input from '#lib/components/Input.svelte';
-	import NewPassword from '#lib/components/NewPassword.svelte';
+	import NewPassword, { newPasswordReady } from '#lib/components/NewPassword.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
 	import Table from '#lib/components/Table.svelte';
 	import Tooltip from '#lib/components/Tooltip.svelte';
+	import Select from './Select.svelte';
 	import { duration } from '#lib/format.ts';
 	import { LockIcon, SignOutIcon } from '#lib/icons.ts';
 	import { now } from '#lib/now.svelte.ts';
@@ -17,7 +25,29 @@
 	async function load() {
 		list = await sessions();
 	}
-	if (session.auth !== 'none') load();
+	let timeout = $state<Timeout | null>(null);
+	let timeoutError = $state<string | null>(null);
+
+	const timeouts: [Timeout, string][] = [
+		['access', 'At every access'],
+		['1h', 'After 1 hour of inactivity'],
+		['6h', 'After 6 hours of inactivity'],
+		['12h', 'After 12 hours of inactivity'],
+		['1d', 'After 1 day of inactivity'],
+		['1w', 'After 1 week of inactivity'],
+		['1m', 'After 1 month of inactivity']
+	];
+
+	async function saveTimeout() {
+		if (!timeout) return;
+		timeoutError = await setSessionTimeout(timeout);
+		load();
+	}
+
+	if (session.auth !== 'none') {
+		load();
+		sessionTimeout().then((t) => (timeout = t));
+	}
 
 	let current = $state('');
 	let password = $state('');
@@ -50,11 +80,10 @@
 			year: 'numeric'
 		});
 
-	/** Last use is noted once an hour, so anything closer reads as this hour. */
+	/** A browser with a page open was last seen now. */
 	function seen(s: SessionView) {
-		if (s.current) return 'Now';
 		const seconds = (now.current - Date.parse(s.lastSeen)) / 1000;
-		return seconds < 3600 ? 'Within the hour' : `${duration(seconds)} ago`;
+		return s.current || seconds < 60 ? 'Now' : `${duration(seconds)} ago`;
 	}
 </script>
 
@@ -73,7 +102,7 @@
 		</p>
 	{:else}
 		<p>Changing it signs out all other browsers.</p>
-		<form class="change" onsubmit={change}>
+		<form class="change" novalidate onsubmit={change}>
 			<div class="field">
 				<label class="sr-only" for="current-password">Current password</label>
 				<Input
@@ -91,7 +120,10 @@
 			</div>
 			<NewPassword bind:value={password} bind:again />
 			<div class="submit">
-				<Button type="submit" disabled={changing || password !== again}>
+				<Button
+					type="submit"
+					disabled={changing || current === '' || !newPasswordReady(password, again)}
+				>
 					{#if changing}<Spinner />{/if}
 					Change password
 				</Button>
@@ -109,12 +141,25 @@
 		<Button onclick={() => session.signOut()}><SignOutIcon />Sign out</Button>
 	</div>
 
+	<div class="timeout">
+		<label for="timeout">Require password</label>
+		<Select
+			id="timeout"
+			bind:value={timeout}
+			options={timeouts}
+			disabled={!timeout}
+			onchange={saveTimeout}
+		/>
+	</div>
+	{#if timeoutError}<p class="error">Could not save it: {timeoutError}.</p>{/if}
+
 	{#if failed}<p class="error">Could not sign it out: {failed}.</p>{/if}
 
 	<Table class="sessions">
 		<thead>
 			<tr>
 				<th>Browser</th>
+				<th>IP address</th>
 				<th>Signed in</th>
 				<th>Last seen</th>
 				<th><span class="sr-only">Actions</span></th>
@@ -127,6 +172,7 @@
 						{s.browser}
 						{#if s.current}<span class="badge">This browser</span>{/if}
 					</td>
+					<td class="tabular">{s.ip}</td>
 					<td>{day(s.created)}</td>
 					<td>{seen(s)}</td>
 					<td class="actions">
@@ -144,7 +190,7 @@
 				</tr>
 			{:else}
 				<tr>
-					<td colspan="4" class="empty">
+					<td colspan="5" class="empty">
 						{#if list}No browsers signed in.{:else}<Spinner />{/if}
 					</td>
 				</tr>
@@ -213,6 +259,18 @@
 		}
 		:global(.icon) {
 			font-size: 1rem;
+		}
+	}
+
+	.timeout {
+		display: grid;
+		gap: 0.5rem;
+		max-width: 21.5em;
+		margin-bottom: 1rem;
+
+		label {
+			font-size: 0.875rem;
+			font-weight: 500;
 		}
 	}
 

@@ -21,7 +21,7 @@ func gated(t *testing.T) http.Handler {
 		t.Fatal(err)
 	}
 	gate.FailDelay = 0
-	return New(builtUI, &fakeUnits{}, nil, gate)
+	return New(builtUI, &fakeUnits{}, nil, gate, nil)
 }
 
 func request(h http.Handler, method, target, body string, cookies ...*http.Cookie) *httptest.ResponseRecorder {
@@ -118,6 +118,9 @@ func TestSessions(t *testing.T) {
 	}
 	var workID string
 	for _, s := range list {
+		if s.IP != "192.0.2.1" {
+			t.Errorf("ip: %+v", s)
+		}
 		if s.Current != (s.Browser == "Safari on macOS") {
 			t.Errorf("current wrong: %+v", s)
 		}
@@ -144,6 +147,31 @@ func TestSessions(t *testing.T) {
 	}
 }
 
+func TestTimeout(t *testing.T) {
+	h := gated(t)
+	c := signIn(t, h, "")
+
+	if rec := request(h, http.MethodGet, "/api/sessions/timeout", ""); rec.Code != http.StatusUnauthorized {
+		t.Errorf("without a sign-in: %d", rec.Code)
+	}
+	if rec := request(h, http.MethodGet, "/api/sessions/timeout", "", c); rec.Body.String() != `{"timeout":"1m"}`+"\n" {
+		t.Errorf("default: %s", rec.Body.String())
+	}
+	if rec := request(h, http.MethodPut, "/api/sessions/timeout", `{"timeout":"2h"}`, c); rec.Code != http.StatusBadRequest {
+		t.Errorf("unknown: %d", rec.Code)
+	}
+	if rec := request(h, http.MethodPut, "/api/sessions/timeout", `{"timeout":"access"}`, c); rec.Code != http.StatusNoContent {
+		t.Fatalf("set: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := request(h, http.MethodGet, "/api/sessions/timeout", "", c); rec.Body.String() != `{"timeout":"access"}`+"\n" {
+		t.Errorf("after set: %s", rec.Body.String())
+	}
+	// Signed in now, the cookie goes when the browser closes.
+	if c := signIn(t, h, ""); !c.Expires.IsZero() || c.MaxAge != 0 {
+		t.Errorf("cookie outlives the browser: %+v", c)
+	}
+}
+
 func TestCookieIsSecureBehindHTTPS(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/api/login", strings.NewReader(`{"password":"hunter22"}`))
 	req.Header.Set("X-Forwarded-Proto", "https")
@@ -155,7 +183,7 @@ func TestCookieIsSecureBehindHTTPS(t *testing.T) {
 }
 
 func TestNoLogin(t *testing.T) {
-	h := New(builtUI, &fakeUnits{}, nil, nil)
+	h := New(builtUI, &fakeUnits{}, nil, nil, nil)
 	if rec := request(h, http.MethodGet, "/api/session", ""); !strings.Contains(rec.Body.String(), `{"auth":"none","setup":false,"signedIn":true}`) {
 		t.Errorf("session: %s", rec.Body.String())
 	}
@@ -173,7 +201,7 @@ func TestChooseThePasswordInTheBrowser(t *testing.T) {
 		t.Fatal(err)
 	}
 	gate.FailDelay = 0
-	h := New(builtUI, &fakeUnits{}, nil, gate)
+	h := New(builtUI, &fakeUnits{}, nil, gate, nil)
 
 	if rec := request(h, http.MethodGet, "/api/session", ""); !strings.Contains(rec.Body.String(), `{"auth":"browser","setup":true,"signedIn":false}`) {
 		t.Errorf("session: %s", rec.Body.String())

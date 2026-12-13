@@ -54,6 +54,20 @@ in
       '';
     };
 
+    trustedProxies = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [
+        "127.0.0.1"
+        "::1"
+      ];
+      example = [ "172.17.0.0/16" ];
+      description = ''
+        Addresses and networks of the proxies in front of the app. Only from them does the app
+        believe the visitor's address they pass on (`X-Forwarded-For`), since anyone else could
+        write it. For a proxy in a Docker container, add Docker's network.
+      '';
+    };
+
     passwordHash = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
       default = null;
@@ -128,6 +142,8 @@ in
                 (lib.concatStringsSep "," units)
                 "-auth"
                 cfg.auth
+                "-trusted-proxies"
+                (lib.concatStringsSep "," cfg.trustedProxies)
                 "-state-dir"
                 "%S/sysdeck"
               ]

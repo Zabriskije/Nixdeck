@@ -17,15 +17,17 @@ import (
 // New returns the handler for the whole app: the services from units, their numbers from stats
 // (nil: not measured), the front end from ui. The API asks for a sign-in through gate (nil: it
 // asks for none).
-func New(ui fs.FS, units systemd.Manager, stats metrics.Source, gate *auth.Gate) http.Handler {
+func New(ui fs.FS, units systemd.Manager, stats metrics.Source, gate *auth.Gate, proxies Proxies) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", health)
 	mux.HandleFunc("GET /api/session", session(gate))
-	mux.HandleFunc("POST /api/login", login(gate))
+	mux.HandleFunc("POST /api/login", login(gate, proxies))
 	mux.HandleFunc("POST /api/logout", logout(gate))
-	mux.HandleFunc("POST /api/setup", setup(gate))
+	mux.HandleFunc("POST /api/setup", setup(gate, proxies))
 	mux.HandleFunc("POST /api/password", changePassword(gate))
 	mux.HandleFunc("GET /api/sessions", listSessions(gate))
+	mux.HandleFunc("GET /api/sessions/timeout", getTimeout(gate))
+	mux.HandleFunc("PUT /api/sessions/timeout", setTimeout(gate))
 	mux.HandleFunc("DELETE /api/sessions/{id}", endSession(gate))
 	mux.HandleFunc("GET /api/system", system(stats))
 	mux.HandleFunc("GET /api/units", listUnits(units))
@@ -35,7 +37,7 @@ func New(ui fs.FS, units systemd.Manager, stats metrics.Source, gate *auth.Gate)
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not found"})
 	})
 	mux.Handle("/", frontEnd(ui))
-	return http.NewCrossOriginProtection().Handler(guard(gate, mux))
+	return http.NewCrossOriginProtection().Handler(guard(gate, proxies, mux))
 }
 
 func health(w http.ResponseWriter, r *http.Request) {

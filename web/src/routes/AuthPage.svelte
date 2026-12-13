@@ -25,7 +25,8 @@
 			<h1>{meta.name}</h1>
 			<p>{lead}</p>
 		</header>
-		<form {onsubmit}>
+		<!-- The fields say what is wrong themselves, not the browser. -->
+		<form novalidate {onsubmit}>
 			{@render children()}
 		</form>
 	</div>

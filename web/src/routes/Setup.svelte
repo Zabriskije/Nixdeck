@@ -1,7 +1,7 @@
 <script lang="ts">
 	import Button from '#lib/components/Button.svelte';
 	import Input from '#lib/components/Input.svelte';
-	import NewPassword from '#lib/components/NewPassword.svelte';
+	import NewPassword, { newPasswordReady } from '#lib/components/NewPassword.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
 	import { KeyIcon, SignInIcon } from '#lib/icons.ts';
 	import { session } from '#lib/session.svelte.ts';
@@ -43,7 +43,11 @@
 		{/if}
 	</div>
 	<NewPassword bind:value={password} bind:again />
-	<Button variant="primary" type="submit" disabled={busy || password !== again}>
+	<Button
+		variant="primary"
+		type="submit"
+		disabled={busy || code === '' || !newPasswordReady(password, again)}
+	>
 		{#if busy}<Spinner />{:else}<SignInIcon />{/if}
 		Set password
 	</Button>

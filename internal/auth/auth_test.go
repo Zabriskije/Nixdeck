@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -85,19 +86,19 @@ func TestSignInAndOut(t *testing.T) {
 	now := time.Unix(1_000_000, 0)
 	g.now = func() time.Time { return now }
 
-	if _, _, err := g.SignIn("wrong", firefox); err != ErrWrongPassword {
+	if _, _, err := g.SignIn("wrong", firefox, ""); err != ErrWrongPassword {
 		t.Fatalf("wrong password: %v", err)
 	}
-	work, s, err := g.SignIn("hunter2", firefox)
-	if err != nil || s.Browser != "Firefox on Linux" || !s.Expires().Equal(now.Add(Lifetime)) {
+	work, s, err := g.SignIn("hunter2", firefox, "")
+	if err != nil || s.Browser != "Firefox on Linux" || !s.LastSeen.Equal(now) {
 		t.Fatalf("got %+v %v", s, err)
 	}
-	home, _, _ := g.SignIn("hunter2", "")
-	if got, _, ok := g.Check(work); !ok || got.ID != s.ID {
+	home, _, _ := g.SignIn("hunter2", "", "")
+	if got, _, ok := g.Check(work, ""); !ok || got.ID != s.ID {
 		t.Fatal("own token refused")
 	}
 	for _, bad := range []string{"", "x", s.ID, s.Token, work + "x"} {
-		if _, _, ok := g.Check(bad); ok {
+		if _, _, ok := g.Check(bad, ""); ok {
 			t.Errorf("%q accepted", bad)
 		}
 	}
@@ -108,10 +109,10 @@ func TestSignInAndOut(t *testing.T) {
 	if found, err := g.SignOut(s.ID); !found || err != nil {
 		t.Fatalf("sign out: %v %v", found, err)
 	}
-	if _, _, ok := g.Check(work); ok {
+	if _, _, ok := g.Check(work, ""); ok {
 		t.Fatal("signed out, still in")
 	}
-	if _, _, ok := g.Check(home); !ok {
+	if _, _, ok := g.Check(home, ""); !ok {
 		t.Fatal("signing one browser out signed the other out too")
 	}
 	if found, _ := g.SignOut(s.ID); found {
@@ -123,33 +124,125 @@ func TestSessionsExpireUnlessUsed(t *testing.T) {
 	g := newGate(t, "hunter2", "")
 	now := time.Unix(1_000_000, 0)
 	g.now = func() time.Time { return now }
-	token, s, _ := g.SignIn("hunter2", "")
+	month := Timeouts[DefaultTimeout]
+	token, _, _ := g.SignIn("hunter2", "", "")
 
-	now = now.Add(renewAfter / 2)
-	if _, renewed, ok := g.Check(token); !ok || renewed {
-		t.Fatalf("soon after: ok %v, renewed %v", ok, renewed)
+	now = now.Add(month - time.Minute)
+	if _, _, ok := g.Check(token, ""); !ok {
+		t.Fatal("ended before its time")
 	}
-	now = now.Add(renewAfter)
-	got, renewed, ok := g.Check(token)
-	if !ok || !renewed || !got.Expires().After(s.Expires()) {
-		t.Fatalf("later: %+v renewed %v", got, renewed)
+	now = now.Add(month - time.Minute)
+	if _, _, ok := g.Check(token, ""); !ok {
+		t.Fatal("use did not keep it")
+	}
+	now = now.Add(month)
+	if _, _, ok := g.Check(token, ""); ok || len(g.Sessions()) != 0 {
+		t.Fatal("unused for a month, still in")
+	}
+}
+
+func TestTimeout(t *testing.T) {
+	dir := t.TempDir()
+	g := newGate(t, "hunter2", dir)
+	now := time.Unix(1_000_000, 0)
+	g.now = func() time.Time { return now }
+	token, s, _ := g.SignIn("hunter2", "", "")
+
+	if g.Timeout() != DefaultTimeout {
+		t.Fatalf("default %q", g.Timeout())
+	}
+	if err := g.SetTimeout("2h"); err != ErrTimeout {
+		t.Fatalf("unknown timeout: %v", err)
+	}
+	if err := g.SetTimeout("1h"); err != nil {
+		t.Fatal(err)
+	}
+	if g := gateFor(t, g.password, dir); g.Timeout() != "1h" {
+		t.Fatalf("lost through a restart: %q", g.Timeout())
 	}
 
-	now = got.Expires()
-	if _, _, ok := g.Check(token); ok || len(g.Sessions()) != 0 {
-		t.Fatal("unused for a lifetime, still in")
+	_, release := g.Hold(context.Background(), s.ID)
+	now = now.Add(3 * time.Hour)
+	if _, _, ok := g.Check(token, ""); !ok {
+		t.Fatal("ended while in use")
+	}
+	release()
+	now = now.Add(time.Hour - time.Second)
+	if _, _, ok := g.Check(token, ""); !ok {
+		t.Fatal("ended before its time")
+	}
+	now = now.Add(2 * time.Hour)
+	if _, _, ok := g.Check(token, ""); ok {
+		t.Fatal("unused for two hours, still in")
+	}
+}
+
+func TestTimeoutAccess(t *testing.T) {
+	g := newGate(t, "hunter2", "")
+	now := time.Unix(1_000_000, 0)
+	g.now = func() time.Time { return now }
+	if err := g.SetTimeout(TimeoutAccess); err != nil {
+		t.Fatal(err)
+	}
+	if !g.CookieExpires(now).IsZero() {
+		t.Fatal("the cookie outlives the browser")
+	}
+	token, s, _ := g.SignIn("hunter2", "", "")
+
+	// A page open, then reloaded.
+	_, release := g.Hold(context.Background(), s.ID)
+	now = now.Add(time.Hour)
+	release()
+	now = now.Add(closeGrace / 2)
+	if _, _, ok := g.Check(token, ""); !ok {
+		t.Fatal("ended on a reload")
+	}
+	now = now.Add(closeGrace)
+	if _, _, ok := g.Check(token, ""); ok {
+		t.Fatal("page closed, still in")
+	}
+}
+
+func TestSigningOutEndsItsRequests(t *testing.T) {
+	g := newGate(t, "hunter2", "")
+	_, s, _ := g.SignIn("hunter2", "", "")
+	_, other, _ := g.SignIn("hunter2", "", "")
+	ctx, release := g.Hold(context.Background(), s.ID)
+	defer release()
+	otherCtx, releaseOther := g.Hold(context.Background(), other.ID)
+	defer releaseOther()
+
+	if _, err := g.SignOut(s.ID); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-ctx.Done():
+	case <-time.After(time.Second):
+		t.Fatal("signed out, its request goes on")
+	}
+	if otherCtx.Err() != nil {
+		t.Fatal("another browser's request ended")
+	}
+	release()
+	if _, release := g.Hold(context.Background(), other.ID); release == nil {
+		t.Fatal("no release")
+	} else {
+		release()
+	}
+	if otherCtx.Err() != nil {
+		t.Fatal("a second request on the same session ended the first")
 	}
 }
 
 func TestSessionsAreKept(t *testing.T) {
 	dir := t.TempDir()
 	p, _ := ParsePassword(Hash("hunter2"))
-	token, _, err := gateFor(t, p, dir).SignIn("hunter2", firefox)
+	token, _, err := gateFor(t, p, dir).SignIn("hunter2", firefox, "")
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if _, _, ok := gateFor(t, p, dir).Check(token); !ok {
+	if _, _, ok := gateFor(t, p, dir).Check(token, ""); !ok {
 		t.Fatal("lost through a restart")
 	}
 	info, err := os.Stat(filepath.Join(dir, "sessions.json"))
@@ -162,7 +255,7 @@ func TestSessionsAreKept(t *testing.T) {
 	}
 
 	// The same password hashed again is a new hash: a new password, as far as anyone can tell.
-	if _, _, ok := newGate(t, "hunter2", dir).Check(token); ok {
+	if _, _, ok := newGate(t, "hunter2", dir).Check(token, ""); ok {
 		t.Fatal("still in with a new password")
 	}
 }
@@ -174,24 +267,24 @@ func TestChooseInTheBrowser(t *testing.T) {
 	if len(code) != 14 || g.Declared() {
 		t.Fatalf("code %q, declared %v", code, g.Declared())
 	}
-	if _, _, err := g.SignIn("hunter22", firefox); !errors.Is(err, ErrNoPassword) {
+	if _, _, err := g.SignIn("hunter22", firefox, ""); !errors.Is(err, ErrNoPassword) {
 		t.Fatalf("sign-in before a password: %v", err)
 	}
-	if _, _, err := g.Choose("AAAA-AAAA-AAAA", "hunter22", firefox); !errors.Is(err, ErrWrongCode) {
+	if _, _, err := g.Choose("AAAA-AAAA-AAAA", "hunter22", firefox, ""); !errors.Is(err, ErrWrongCode) {
 		t.Fatalf("wrong code: %v", err)
 	}
-	if _, _, err := g.Choose(code, "short", firefox); !errors.Is(err, ErrShortPassword) {
+	if _, _, err := g.Choose(code, "short", firefox, ""); !errors.Is(err, ErrShortPassword) {
 		t.Fatalf("short password: %v", err)
 	}
 	// Typed without dashes and in lower case, as someone copying it by hand might.
-	token, _, err := g.Choose(strings.ToLower(strings.ReplaceAll(code, "-", "")), "hunter22", firefox)
+	token, _, err := g.Choose(strings.ToLower(strings.ReplaceAll(code, "-", "")), "hunter22", firefox, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, ok := g.Check(token); !ok || g.Code() != "" {
+	if _, _, ok := g.Check(token, ""); !ok || g.Code() != "" {
 		t.Fatalf("after choosing: signed in %v, code %q", ok, g.Code())
 	}
-	if _, _, err := g.Choose(code, "other", firefox); !errors.Is(err, ErrPasswordChosen) {
+	if _, _, err := g.Choose(code, "other", firefox, ""); !errors.Is(err, ErrPasswordChosen) {
 		t.Fatalf("choosing twice: %v", err)
 	}
 
@@ -200,10 +293,10 @@ func TestChooseInTheBrowser(t *testing.T) {
 		t.Fatalf("password file: %v %v", info, err)
 	}
 	again := gateFor(t, nil, dir)
-	if _, _, ok := again.Check(token); !ok || again.Code() != "" {
+	if _, _, ok := again.Check(token, ""); !ok || again.Code() != "" {
 		t.Fatal("a restart forgot the chosen password")
 	}
-	if _, _, err := again.SignIn("hunter22", firefox); err != nil {
+	if _, _, err := again.SignIn("hunter22", firefox, ""); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -211,11 +304,11 @@ func TestChooseInTheBrowser(t *testing.T) {
 func TestChangeInTheBrowser(t *testing.T) {
 	dir := t.TempDir()
 	g := gateFor(t, nil, dir)
-	mine, me, err := g.Choose(g.Code(), "hunter22", firefox)
+	mine, me, err := g.Choose(g.Code(), "hunter22", firefox, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	other, _, err := g.SignIn("hunter22", firefox)
+	other, _, err := g.SignIn("hunter22", firefox, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -228,16 +321,16 @@ func TestChangeInTheBrowser(t *testing.T) {
 	if err := g.Change(me.ID, "hunter22", "swordfish"); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, ok := g.Check(mine); !ok {
+	if _, _, ok := g.Check(mine, ""); !ok {
 		t.Error("the browser that changed it was signed out")
 	}
-	if _, _, ok := g.Check(other); ok {
+	if _, _, ok := g.Check(other, ""); ok {
 		t.Error("another browser kept its session")
 	}
-	if _, _, err := gateFor(t, nil, dir).SignIn("swordfish", firefox); err != nil {
+	if _, _, err := gateFor(t, nil, dir).SignIn("swordfish", firefox, ""); err != nil {
 		t.Errorf("the new password after a restart: %v", err)
 	}
-	if _, _, err := g.SignIn("hunter22", firefox); !errors.Is(err, ErrWrongPassword) {
+	if _, _, err := g.SignIn("hunter22", firefox, ""); !errors.Is(err, ErrWrongPassword) {
 		t.Errorf("the old password: %v", err)
 	}
 }
@@ -245,24 +338,24 @@ func TestChangeInTheBrowser(t *testing.T) {
 func TestDeclaredWins(t *testing.T) {
 	dir := t.TempDir()
 	chosen := gateFor(t, nil, dir)
-	if _, _, err := chosen.Choose(chosen.Code(), "hunter22", firefox); err != nil {
+	if _, _, err := chosen.Choose(chosen.Code(), "hunter22", firefox, ""); err != nil {
 		t.Fatal(err)
 	}
 	g := newGate(t, "swordfish", dir)
 	if !g.Declared() || g.Code() != "" {
 		t.Fatal("not declared")
 	}
-	if _, _, err := g.SignIn("hunter22", firefox); !errors.Is(err, ErrWrongPassword) {
+	if _, _, err := g.SignIn("hunter22", firefox, ""); !errors.Is(err, ErrWrongPassword) {
 		t.Errorf("the password chosen in the browser: %v", err)
 	}
-	token, s, err := g.SignIn("swordfish", firefox)
+	token, s, err := g.SignIn("swordfish", firefox, "")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := g.Change(s.ID, "swordfish", "other"); !errors.Is(err, ErrDeclared) {
 		t.Errorf("changing a declared password: %v", err)
 	}
-	if _, _, ok := g.Check(token); !ok {
+	if _, _, ok := g.Check(token, ""); !ok {
 		t.Error("signed out")
 	}
 }

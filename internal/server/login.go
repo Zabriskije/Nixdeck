@@ -35,17 +35,19 @@ func current(r *http.Request) (auth.Session, bool) {
 
 // guard finds the request's session and lets an /api/ request through only with one; gate nil
 // asks for none.
-func guard(gate *auth.Gate, next http.Handler) http.Handler {
+func guard(gate *auth.Gate, proxies Proxies, next http.Handler) http.Handler {
 	if gate == nil {
 		return next
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if c, err := r.Cookie(cookieName); err == nil {
-			if s, renewed, ok := gate.Check(c.Value); ok {
+			if s, renewed, ok := gate.Check(c.Value, proxies.ClientIP(r)); ok {
 				if renewed {
-					setCookie(w, r, c.Value, s.Expires())
+					setCookie(w, r, c.Value, gate.CookieExpires(s.LastSeen))
 				}
-				r = r.WithContext(context.WithValue(r.Context(), sessionKey{}, s))
+				ctx, release := gate.Hold(r.Context(), s.ID)
+				defer release()
+				r = r.WithContext(context.WithValue(ctx, sessionKey{}, s))
 			}
 		}
 		if _, ok := current(r); !ok && strings.HasPrefix(r.URL.Path, "/api/") && !open[r.URL.Path] {
@@ -92,6 +94,7 @@ var authErrors = []struct {
 	{auth.ErrPasswordChosen, http.StatusConflict},
 	{auth.ErrDeclared, http.StatusConflict},
 	{auth.ErrShortPassword, http.StatusBadRequest},
+	{auth.ErrTimeout, http.StatusBadRequest},
 }
 
 // writeAuthError answers err; what names the change that, when err is none of authErrors, could
@@ -116,7 +119,7 @@ func readJSON(w http.ResponseWriter, r *http.Request, v any) bool {
 	return true
 }
 
-func login(gate *auth.Gate) http.HandlerFunc {
+func login(gate *auth.Gate, proxies Proxies) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if gate == nil {
 			writeJSON(w, http.StatusNotFound, errNoLogin)
@@ -128,18 +131,18 @@ func login(gate *auth.Gate) http.HandlerFunc {
 		if !readJSON(w, r, &body) {
 			return
 		}
-		token, s, err := gate.SignIn(body.Password, r.UserAgent())
+		token, s, err := gate.SignIn(body.Password, r.UserAgent(), proxies.ClientIP(r))
 		if err != nil {
 			writeAuthError(w, err, "sign-in")
 			return
 		}
-		setCookie(w, r, token, s.Expires())
+		setCookie(w, r, token, gate.CookieExpires(s.LastSeen))
 		w.WriteHeader(http.StatusNoContent)
 	}
 }
 
 // setup chooses the first password, with the one-time code from the log, and signs in.
-func setup(gate *auth.Gate) http.HandlerFunc {
+func setup(gate *auth.Gate, proxies Proxies) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if gate == nil {
 			writeJSON(w, http.StatusNotFound, errNoLogin)
@@ -152,12 +155,12 @@ func setup(gate *auth.Gate) http.HandlerFunc {
 		if !readJSON(w, r, &body) {
 			return
 		}
-		token, s, err := gate.Choose(body.Code, body.Password, r.UserAgent())
+		token, s, err := gate.Choose(body.Code, body.Password, r.UserAgent(), proxies.ClientIP(r))
 		if err != nil {
 			writeAuthError(w, err, "password")
 			return
 		}
-		setCookie(w, r, token, s.Expires())
+		setCookie(w, r, token, gate.CookieExpires(s.LastSeen))
 		w.WriteHeader(http.StatusNoContent)
 	}
 }
@@ -203,10 +206,43 @@ func logout(gate *auth.Gate) http.HandlerFunc {
 	}
 }
 
+type timeoutBody struct {
+	Timeout string `json:"timeout"`
+}
+
+func getTimeout(gate *auth.Gate) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if gate == nil {
+			writeJSON(w, http.StatusNotFound, errNoLogin)
+			return
+		}
+		writeJSON(w, http.StatusOK, timeoutBody{gate.Timeout()})
+	}
+}
+
+func setTimeout(gate *auth.Gate) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if gate == nil {
+			writeJSON(w, http.StatusNotFound, errNoLogin)
+			return
+		}
+		var body timeoutBody
+		if !readJSON(w, r, &body) {
+			return
+		}
+		if err := gate.SetTimeout(body.Timeout); err != nil {
+			writeAuthError(w, err, "timeout")
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
 // sessionView is a session as the API shows it: without its token's hash.
 type sessionView struct {
 	ID       string    `json:"id"`
 	Browser  string    `json:"browser"`
+	IP       string    `json:"ip"`
 	Created  time.Time `json:"created"`
 	LastSeen time.Time `json:"lastSeen"`
 	Current  bool      `json:"current"`
@@ -221,7 +257,7 @@ func listSessions(gate *auth.Gate) http.HandlerFunc {
 		me, _ := current(r)
 		list := []sessionView{}
 		for _, s := range gate.Sessions() {
-			list = append(list, sessionView{s.ID, s.Browser, s.Created, s.LastSeen, s.ID == me.ID})
+			list = append(list, sessionView{s.ID, s.Browser, s.IP, s.Created, s.LastSeen, s.ID == me.ID})
 		}
 		writeJSON(w, http.StatusOK, list)
 	}

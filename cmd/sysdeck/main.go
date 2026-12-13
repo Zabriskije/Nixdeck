@@ -38,6 +38,7 @@ func main() {
 	units := flag.String("containers", "", "the containers' services, comma separated (docker-caddy.service,...); the NixOS module sets it")
 	authMode := flag.String("auth", "password", "`password` to sign in with one, or none: anyone who reaches the app has full control of the containers")
 	passwordFile := flag.String("password-file", "", "`file` with the password's hash, as hash-password prints it; empty: chosen in the browser")
+	trusted := flag.String("trusted-proxies", "127.0.0.1,::1", "the proxies in front, comma separated addresses and networks (172.17.0.0/16): only from them is X-Forwarded-For believed")
 	stateDir := flag.String("state-dir", "", "`folder` the app keeps its data in, so sign-ins and a password chosen in the browser outlive a restart")
 	flag.Usage = func() {
 		out := flag.CommandLine.Output()
@@ -46,6 +47,11 @@ func main() {
 	}
 	flag.Parse()
 
+	proxies, err := server.ParseProxies(*trusted)
+	if err != nil {
+		slog.Error(meta.Name+" stopped", "error", err)
+		os.Exit(1)
+	}
 	gate, err := loadGate(*authMode, *passwordFile, *stateDir)
 	if err != nil {
 		slog.Error(meta.Name+" stopped", "error", err)
@@ -58,13 +64,13 @@ func main() {
 		slog.Warn("no password set: open http://" + *listen + " and enter code " + gate.Code())
 	}
 
-	if err := run(*listen, *demo, strings.FieldsFunc(*units, func(r rune) bool { return r == ',' }), gate); err != nil {
+	if err := run(*listen, *demo, strings.FieldsFunc(*units, func(r rune) bool { return r == ',' }), gate, proxies); err != nil {
 		slog.Error(meta.Name+" stopped", "error", err)
 		os.Exit(1)
 	}
 }
 
-func run(listen string, demo bool, containerUnits []string, gate *auth.Gate) error {
+func run(listen string, demo bool, containerUnits []string, gate *auth.Gate, proxies server.Proxies) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
@@ -88,7 +94,7 @@ func run(listen string, demo bool, containerUnits []string, gate *auth.Gate) err
 
 	srv := &http.Server{
 		Addr:              listen,
-		Handler:           server.New(ui.Files(), units, stats, gate),
+		Handler:           server.New(ui.Files(), units, stats, gate, proxies),
 		ReadHeaderTimeout: 10 * time.Second,
 		// Requests end with the app, so the live streams close and Shutdown need not wait them out.
 		BaseContext: func(net.Listener) context.Context { return ctx },

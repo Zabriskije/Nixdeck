@@ -1,0 +1,144 @@
+<!-- A button that opens a list of choices below it and shows the one chosen. -->
+<script lang="ts" generics="T extends string">
+	import { SelectedIcon, SelectIcon } from '#lib/icons.ts';
+
+	type Props = {
+		value: T | null;
+		options: [T, string][];
+		id?: string;
+		disabled?: boolean;
+		onchange?: (value: T) => void;
+	};
+	let { value = $bindable(), options, id, disabled = false, onchange }: Props = $props();
+
+	const uid = $props.id();
+	let trigger = $state<HTMLButtonElement>();
+	let list = $state<HTMLDivElement>();
+	let open = $state(false);
+
+	const label = $derived(options.find(([v]) => v === value)?.[1] ?? '');
+
+	function items() {
+		return [...(list?.querySelectorAll<HTMLButtonElement>('[role="option"]') ?? [])];
+	}
+
+	function ontoggle(e: ToggleEvent) {
+		open = e.newState === 'open';
+		if (open) (items().find((b) => b.ariaSelected === 'true') ?? items()[0])?.focus();
+	}
+
+	function pick(v: T) {
+		list?.hidePopover();
+		trigger?.focus();
+		if (v === value) return;
+		value = v;
+		onchange?.(v);
+	}
+
+	/** Arrows, Home and End move between the choices. */
+	function onkeydown(e: KeyboardEvent) {
+		const all = items();
+		const at = all.indexOf(document.activeElement as HTMLButtonElement);
+		const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: all.length - 1 }[e.key];
+		if (to === undefined) return;
+		e.preventDefault();
+		all[Math.max(0, Math.min(all.length - 1, to))]?.focus();
+	}
+</script>
+
+<button
+	bind:this={trigger}
+	type="button"
+	class="trigger"
+	{id}
+	{disabled}
+	aria-haspopup="listbox"
+	aria-expanded={open}
+	popovertarget="select-{uid}"
+	style:anchor-name="--select-{uid}"
+>
+	<span>{label}</span>
+	<SelectIcon />
+</button>
+<div
+	bind:this={list}
+	class="list popover"
+	id="select-{uid}"
+	popover="auto"
+	role="listbox"
+	tabindex="-1"
+	style:position-anchor="--select-{uid}"
+	{ontoggle}
+	{onkeydown}
+>
+	{#each options as [v, text] (v)}
+		<button
+			type="button"
+			class="item popover-item"
+			role="option"
+			aria-selected={v === value}
+			onclick={() => pick(v)}
+		>
+			<span class="check"
+				>{#if v === value}<SelectedIcon />{/if}</span
+			>
+			{text}
+		</button>
+	{/each}
+</div>
+
+<style>
+	.trigger {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+		width: 100%;
+		height: 2.5rem;
+		padding: 0.5rem 0.75rem;
+		border: 1px solid var(--color-border);
+		border-radius: var(--radius-md);
+		background: var(--color-bg);
+		color: var(--color-text);
+		font-size: 0.875rem;
+		text-align: start;
+
+		&:focus-visible {
+			outline: 2px solid var(--color-ring);
+			outline-offset: 2px;
+		}
+		&:disabled {
+			cursor: not-allowed;
+			opacity: 0.5;
+		}
+		:global(.icon) {
+			flex: none;
+			font-size: 1rem;
+			opacity: 0.5;
+		}
+	}
+
+	.list {
+		inset: auto;
+		top: anchor(bottom);
+		left: anchor(left);
+		width: anchor-size(width);
+		margin-top: 0.25rem;
+		position-try-fallbacks: flip-block;
+	}
+
+	.item {
+		gap: 0.5rem;
+		padding: 0.375rem 0.5rem;
+		font-size: 0.875rem;
+	}
+
+	.check {
+		display: inline-flex;
+		width: 1rem;
+
+		:global(.icon) {
+			font-size: 1rem;
+		}
+	}
+</style>

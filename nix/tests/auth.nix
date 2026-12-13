@@ -74,6 +74,11 @@ in
         assert post(chosen, "login", {"password": "testtest"}, "/tmp/third") == "401"
         assert post(chosen, "login", {"password": "newpassword"}, "/tmp/third") == "204"
 
+    with subtest("shows where each browser comes from, past a trusted proxy"):
+        chosen.succeed(f"curl -sf -b /tmp/third -H 'X-Forwarded-For: 203.0.113.9' {api}/units")
+        ips = {s["current"]: s["ip"] for s in json.loads(chosen.succeed(f"curl -sf -b /tmp/jar {api}/sessions"))}
+        assert ips == {True: "127.0.0.1", False: "203.0.113.9"}, ips
+
     with subtest("asks again once its file is gone"):
         chosen.succeed("rm /var/lib/private/sysdeck/password && systemctl restart sysdeck.service")
         chosen.wait_for_open_port(9898)

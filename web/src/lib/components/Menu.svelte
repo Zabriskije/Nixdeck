@@ -17,7 +17,7 @@
 >
 	{@render trigger()}
 </button>
-<div class="menu" id="menu-{id}" popover="auto" style:position-anchor="--menu-{id}">
+<div class="menu popover" id="menu-{id}" popover="auto" style:position-anchor="--menu-{id}">
 	{@render children()}
 </div>
 
@@ -48,16 +48,8 @@
 		inset: auto;
 		top: anchor(bottom);
 		right: anchor(right);
-		margin: 0.25rem 0 0;
+		margin-top: 0.25rem;
 		min-width: 9.5rem;
-		padding: 0.25rem;
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-md);
-		background: var(--color-popover);
-		color: var(--color-text);
-		box-shadow:
-			0 4px 6px -1px rgb(0 0 0 / 0.1),
-			0 2px 4px -2px rgb(0 0 0 / 0.1);
 		position-try-fallbacks: flip-block;
 	}
 </style>
