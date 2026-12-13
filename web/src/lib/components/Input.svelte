@@ -10,9 +10,12 @@
 		end?: Snippet;
 		/** Marks the field wrong. */
 		invalid?: boolean;
+		/** The input element itself. */
+		ref?: HTMLInputElement;
 	};
 	let {
 		value = $bindable(),
+		ref = $bindable(),
 		icon: Icon,
 		end,
 		invalid = false,
@@ -23,7 +26,7 @@
 
 <div class="input {className}" class:with-icon={Icon} class:with-end={end}>
 	{#if Icon}<span class="start"><Icon /></span>{/if}
-	<input bind:value aria-invalid={invalid || undefined} {...rest} />
+	<input bind:value bind:this={ref} aria-invalid={invalid || undefined} {...rest} />
 	{#if end}<span class="end">{@render end()}</span>{/if}
 </div>
 

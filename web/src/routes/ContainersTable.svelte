@@ -32,7 +32,6 @@
 	import { live } from '#lib/live.svelte.ts';
 	import { displayName, unitState } from '#lib/units.ts';
 	import { SvelteMap } from 'svelte/reactivity';
-	import { filterId } from './filter.ts';
 
 	type Key = 'name' | 'cpu' | 'memory' | 'disk' | 'net';
 	const columns: { key: Key; name: string; icon: IconComponent }[] = [
@@ -44,6 +43,27 @@
 	];
 
 	let filter = $state('');
+	let filterField = $state<HTMLInputElement>();
+	let filterFocused = $state(false);
+
+	const isMac = navigator.platform.toUpperCase().includes('MAC');
+
+	function editing(target: EventTarget | null) {
+		return (
+			target instanceof HTMLElement &&
+			(target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))
+		);
+	}
+
+	// ⌘K / Ctrl+K anywhere, or / outside a field, goes to the filter.
+	function onkeydown(e: KeyboardEvent) {
+		const k = e.key.toLowerCase() === 'k' && (isMac ? e.metaKey : e.ctrlKey);
+		const slash = e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey && !editing(e.target);
+		if (k || slash) {
+			e.preventDefault();
+			filterField?.focus();
+		}
+	}
 
 	// The action waiting for systemd to take it, and the last one refused, per service.
 	const pending = new SvelteMap<string, Action>();
@@ -133,6 +153,8 @@
 	</Tooltip>
 {/snippet}
 
+<svelte:window {onkeydown} />
+
 <Card class="containers">
 	<div class="head">
 		<div class="title">
@@ -141,14 +163,20 @@
 		</div>
 		<Input
 			class="filter"
-			id={filterId}
 			placeholder="Filter..."
 			autocomplete="off"
+			aria-keyshortcuts={isMac ? 'Meta+K /' : 'Control+K /'}
 			bind:value={filter}
-			end={filter ? clear : undefined}
+			bind:ref={filterField}
+			onfocus={() => (filterFocused = true)}
+			onblur={() => (filterFocused = false)}
+			end={filter ? clear : filterFocused ? undefined : keys}
 		/>
 		{#snippet clear()}
 			<button class="clear" aria-label="Clear" onclick={() => (filter = '')}><ClearIcon /></button>
+		{/snippet}
+		{#snippet keys()}
+			<span class="keys" aria-hidden="true"><kbd>{isMac ? '⌘' : 'Ctrl'}</kbd><kbd>K</kbd></span>
 		{/snippet}
 	</div>
 
@@ -282,6 +310,27 @@
 	.head :global(.filter) {
 		width: 20rem;
 		margin-inline-start: auto;
+	}
+
+	.keys {
+		display: flex;
+		gap: 0.25rem;
+		margin-inline-end: 0.5rem;
+		pointer-events: none;
+	}
+
+	kbd {
+		display: inline-flex;
+		align-items: center;
+		height: 1.25rem;
+		padding: 0 0.375rem;
+		border: 1px solid var(--color-border);
+		border-radius: 0.25rem;
+		background: var(--color-muted-bg);
+		color: var(--color-muted);
+		font-family: var(--font-mono);
+		font-size: 10px;
+		font-weight: 500;
 	}
 
 	.clear {

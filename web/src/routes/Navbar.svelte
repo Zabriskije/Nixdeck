@@ -2,30 +2,12 @@
 	import Button from '#lib/components/Button.svelte';
 	import ThemeButton from '#lib/components/ThemeButton.svelte';
 	import Tooltip from '#lib/components/Tooltip.svelte';
-	import { AddIcon, SearchIcon, SettingsIcon } from '#lib/icons.ts';
+	import { AddIcon, SettingsIcon } from '#lib/icons.ts';
 	import { meta } from '#lib/meta.ts';
-	import { focusFilter } from './filter.ts';
-
-	const isMac = navigator.platform.toUpperCase().includes('MAC');
-
-	function onkeydown(e: KeyboardEvent) {
-		if (e.key === 'k' && (isMac ? e.metaKey : e.ctrlKey)) {
-			e.preventDefault();
-			focusFilter();
-		}
-	}
 </script>
-
-<svelte:window {onkeydown} />
 
 <header class="navbar">
 	<a href="/" class="logo" aria-label="Home">{meta.name}</a>
-	<Button class="search" onclick={focusFilter}>
-		<SearchIcon />
-		Search
-		<span class="keys"><kbd>{isMac ? '⌘' : 'Ctrl'}</kbd><kbd>K</kbd></span>
-	</Button>
-
 	<div class="end">
 		<ThemeButton />
 		<Tooltip text="Settings">
@@ -64,37 +46,6 @@
 		text-decoration: none;
 	}
 
-	.navbar :global(.search) {
-		padding: 0 1rem;
-		color: var(--color-muted);
-		gap: 0;
-
-		:global(.icon) {
-			margin-inline-end: 0.375rem;
-			font-size: 1rem;
-		}
-	}
-
-	.keys {
-		display: flex;
-		gap: 0.25rem;
-		margin-inline-start: 0.875rem;
-	}
-
-	kbd {
-		display: inline-flex;
-		align-items: center;
-		height: 1.25rem;
-		padding: 0 0.375rem;
-		border: 1px solid var(--color-border);
-		border-radius: 0.25rem;
-		background: var(--color-muted-bg);
-		color: var(--color-muted);
-		font-family: var(--font-mono);
-		font-size: 10px;
-		font-weight: 500;
-	}
-
 	.end {
 		display: flex;
 		align-items: center;
@@ -110,11 +61,5 @@
 	.navbar :global(.add .icon) {
 		margin-inline-start: -0.25rem;
 		font-size: 1rem;
-	}
-
-	@media (width < 48rem) {
-		.navbar :global(.search) {
-			display: none;
-		}
 	}
 </style>
