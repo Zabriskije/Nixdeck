@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { flow, type Usage } from '#lib/api.ts';
-	import Button from '#lib/components/Button.svelte';
 	import Card from '#lib/components/Card.svelte';
 	import InfoCard from '#lib/components/InfoCard.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
@@ -10,7 +9,7 @@
 	import UnitActions from '#lib/components/UnitActions.svelte';
 	import UsageCard, { type Stat } from '#lib/components/UsageCard.svelte';
 	import { bytes, orNone, percent, rate } from '#lib/format.ts';
-	import { BackIcon, ContainerIcon, CpuIcon, DiskIoIcon, MemoryIcon, NetIcon } from '#lib/icons.ts';
+	import { ContainerIcon, CpuIcon, DiskIoIcon, MemoryIcon, NetIcon } from '#lib/icons.ts';
 	import { live } from '#lib/live.svelte.ts';
 	import { meta } from '#lib/meta.ts';
 	import { displayName, stateName, unitAt, unitState } from '#lib/units.ts';
@@ -86,7 +85,6 @@
 >
 
 <main>
-	<div><Button variant="ghost" href="/" class="back"><BackIcon />All containers</Button></div>
 	{#if unit}
 		<InfoCard
 			title={displayName(unit)}
@@ -117,11 +115,6 @@
 		display: grid;
 		gap: 1rem;
 		margin-bottom: 3.5rem;
-	}
-
-	main :global(.back) {
-		margin-inline-start: -0.75rem;
-		color: var(--color-muted);
 	}
 
 	.dot {

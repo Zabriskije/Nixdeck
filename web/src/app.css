@@ -77,8 +77,9 @@
 *,
 *::before,
 *::after {
-	box-sizing: border-box;
 	border-color: var(--color-border);
+	box-sizing: border-box;
+	scrollbar-width: thin;
 }
 
 /* An app, not a page to read: text shows the arrow, the fields still the text cursor. */
