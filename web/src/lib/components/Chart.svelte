@@ -18,6 +18,7 @@
 		times,
 		series,
 		stack = [],
+		stackColor,
 		rest,
 		span,
 		format,
@@ -30,6 +31,8 @@
 		series: Series[];
 		/** Parts of the first series, drawn stacked from the bottom. */
 		stack?: Series[];
+		/** Draws the parts as one area of this color; the tooltip still lists each. */
+		stackColor?: string;
 		/** Names, in the tooltip, what the first series has beyond the stacked parts. */
 		rest?: string;
 		/** How much time the chart spans, in milliseconds, ending at the last time. */
@@ -46,6 +49,8 @@
 	const id = $props.id();
 	const width = 1000;
 	const height = 100;
+	/** Room under the lowest value, so a line along the bottom is not half outside the box. */
+	const inset = 2;
 	/** Points further apart than this are a gap: the server missed readings, or was off. */
 	const gap = 20_000;
 
@@ -80,7 +85,7 @@
 	const x = (t: number) => ((t - start) / span) * width;
 	// A little room above the highest value, so the line never runs along the top edge.
 	const y = (v: number) =>
-		height - ((v - range.bottom) / (range.top - range.bottom)) * height * 0.9;
+		height - inset - ((v - range.bottom) / (range.top - range.bottom)) * height * 0.9;
 
 	const point = (px: number, py: number) => `${px.toFixed(1)},${py.toFixed(1)}`;
 
@@ -111,7 +116,11 @@
 
 	const drawn = $derived([
 		...series.map((s) => ({ ...s, ...paths(s.values) })),
-		...stack.map((s, n) => ({ ...s, ...paths(tops[n], tops[n - 1]) }))
+		...(stackColor
+			? tops.length
+				? [{ color: stackColor, ...paths(tops[tops.length - 1]) }]
+				: []
+			: stack.map((s, n) => ({ ...s, ...paths(tops[n], tops[n - 1]) })))
 	]);
 
 	/** The index of the time nearest to t. */
@@ -162,7 +171,7 @@
 		if (index === undefined) return [];
 		const i = index;
 		return stack
-			.map((s) => ({ ...s, value: s.values[i] }))
+			.map((s) => ({ ...s, color: stackColor ?? s.color, value: s.values[i] }))
 			.filter((p): p is Series & { value: number } => p.value !== undefined)
 			.toSorted((a, b) => b.value - a.value);
 	});
@@ -196,6 +205,15 @@
 				></span>
 			{/if}
 		{/each}
+		{@const top = stackColor ? tops.at(-1)?.[index] : undefined}
+		{#if top !== undefined}
+			<span
+				class="dot"
+				style:left={pct(times[index])}
+				style:top="{(y(top) / height) * 100}%"
+				style:background={stackColor}
+			></span>
+		{/if}
 	{/if}
 	<div bind:this={tip} class="popover tip" popover="manual" style:position-anchor="--chart-{id}">
 		{#if index !== undefined}
@@ -203,7 +221,7 @@
 			{#each series as s (s.label)}
 				{@const v = s.values[index]}
 				<span class="row">
-					<span class="swatch" style:background={s.color}></span>
+					<span class="swatch area" style:--swatch={s.color}></span>
 					<span class="label">{s.label}</span>
 					<span class="value tabular">{v === undefined ? '–' : format(v)}</span>
 				</span>
@@ -212,7 +230,7 @@
 				<span class="parts">
 					{#each parts as p (p.label)}
 						<span class="row">
-							<span class="swatch" style:background={p.color}></span>
+							<span class="swatch" class:part={stackColor} style:--swatch={p.color}></span>
 							<span class="label">{p.label}</span>
 							<span class="value tabular">{format(p.value)}</span>
 						</span>
@@ -312,10 +330,25 @@
 		line-height: 1;
 	}
 
+	/* Like the chart: the area's fill with its line around it; separate parts are solid. */
 	.swatch {
 		width: 0.625rem;
 		height: 0.625rem;
 		border-radius: 2px;
+		background: var(--swatch);
+
+		&.area,
+		&.part {
+			border: 1px solid var(--swatch);
+		}
+
+		&.area {
+			background: color-mix(in oklch, var(--swatch) 30%, transparent);
+		}
+
+		&.part {
+			background: color-mix(in oklch, var(--swatch) 55%, transparent);
+		}
 
 		&.rest {
 			border: 1px dashed var(--color-muted);

@@ -15,13 +15,12 @@
 	};
 
 	let {
-		title,
-		icon: Icon,
+		label,
 		stats,
 		times
 	}: {
-		title: string;
-		icon: IconComponent;
+		/** Names the card for screen readers. */
+		label: string;
 		stats: Stat[];
 		/** When each chart value was read, oldest first. */
 		times: number[];
@@ -31,8 +30,7 @@
 	let hover = $state<number | null>(null);
 </script>
 
-<Card class="usage-card">
-	<h2><Icon />{title}</h2>
+<Card class="usage-card" aria-label={label}>
 	<div class="stats">
 		{#each stats as stat (stat.label)}
 			<div class="stat">
@@ -50,20 +48,6 @@
 <style>
 	:global(.usage-card) {
 		padding: 1rem 1.5rem 1.25rem;
-	}
-
-	h2 {
-		display: flex;
-		align-items: center;
-		gap: 0.5rem;
-		margin-bottom: 1rem;
-		color: var(--color-muted);
-		font-size: 0.875rem;
-		font-weight: 500;
-
-		:global(.icon) {
-			font-size: 1rem;
-		}
 	}
 
 	/* Each stat spans four rows of the same grid, so the charts line up even where a detail is

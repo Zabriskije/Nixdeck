@@ -40,7 +40,6 @@ export { default as SignOutIcon } from '~icons/lucide/log-out';
 export { default as SortIcon } from '~icons/lucide/arrow-up-down';
 export { default as StartIcon } from '~icons/lucide/play';
 export { default as StopIcon } from '~icons/lucide/square';
-export { default as SystemIcon } from '~icons/lucide/server';
 export { default as SystemThemeIcon } from '~icons/lucide/sun-moon';
 export { default as TempIcon } from '~icons/lucide/thermometer';
 export { default as UptimeIcon } from '~icons/lucide/clock-arrow-up';

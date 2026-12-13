@@ -2,18 +2,10 @@
 	import { systemInfo, type Point, type Usage } from '#lib/api.ts';
 	import type { Series } from '#lib/components/Chart.svelte';
 	import { bytes, decimal, percent, rate } from '#lib/format.ts';
-	import {
-		CpuIcon,
-		DiskIoIcon,
-		LoadIcon,
-		MemoryIcon,
-		NetIcon,
-		SystemIcon,
-		TempIcon
-	} from '#lib/icons.ts';
+	import { CpuIcon, DiskIoIcon, LoadIcon, MemoryIcon, NetIcon, TempIcon } from '#lib/icons.ts';
 	import { live } from '#lib/live.svelte.ts';
 	import { meta } from '#lib/meta.ts';
-	import { displayName, unitColor } from '#lib/units.ts';
+	import { displayName } from '#lib/units.ts';
 	import ContainersTable from './ContainersTable.svelte';
 	import InfoBar from './InfoBar.svelte';
 	import UsageCard, { type Stat } from './UsageCard.svelte';
@@ -29,23 +21,22 @@
 	const dash = (v: number | undefined, format: (v: number) => string) =>
 		v === undefined ? '–' : format(v);
 	const color = (n: number) => `var(--color-chart-${n})`;
-	const totalColor = 'var(--color-muted)';
 
 	const times = $derived(live.history.map((p) => p.t));
-	const names = $derived([...live.units.keys()]);
 	/** Every container that has a number in the last hour. */
 	const seen = $derived([...new Set(live.history.flatMap((p) => Object.keys(p.units ?? {})))]);
 
-	/** The machine's total of a number over the last hour, with each container's part stacked under it. */
+	/** The machine's total of a number over the last hour, with the containers' part under it. */
 	function chart(
 		get: (u: Usage, unknown: Point['unknown']) => number | undefined,
 		format: (v: number) => string,
+		n: number,
 		floor?: number
 	) {
 		const h = live.history;
 		return {
 			series: [
-				{ label: 'System', values: h.map((p) => get(p.system, p.unknown)), color: totalColor }
+				{ label: 'System', values: h.map((p) => get(p.system, p.unknown)), color: color(n) }
 			],
 			stack: seen.map((name): Series => ({
 				label: displayName({ name }),
@@ -53,8 +44,9 @@
 					const u = p.units?.[name];
 					return u && get(u, undefined);
 				}),
-				color: unitColor(name, names)
+				color: color(n)
 			})),
+			stackColor: color(n),
 			rest: 'Other',
 			format,
 			floor
@@ -73,21 +65,21 @@
 				label: 'CPU',
 				value: unknown('cpu') ? '–' : percent(s.cpu),
 				detail: `Containers ${percent(c.cpu)}`,
-				chart: chart((u, x) => (x?.includes('cpu') ? undefined : u.cpu), percent, 10)
+				chart: chart((u, x) => (x?.includes('cpu') ? undefined : u.cpu), percent, 1, 10)
 			},
 			{
 				icon: MemoryIcon,
 				label: 'Memory',
 				value: unknown('memory') ? '–' : bytes(s.memory),
 				detail: `Containers ${bytes(c.memory)}`,
-				chart: chart((u, x) => (x?.includes('memory') ? undefined : u.memory), bytes)
+				chart: chart((u, x) => (x?.includes('memory') ? undefined : u.memory), bytes, 2)
 			},
 			{
 				icon: DiskIoIcon,
 				label: 'Disk',
 				value: dash(sum(s.disk), rate),
 				detail: `Containers ${dash(sum(c.disk), rate)}`,
-				chart: chart((u) => sum(u.disk), rate)
+				chart: chart((u) => sum(u.disk), rate, 3)
 			},
 			{
 				icon: NetIcon,
@@ -141,7 +133,7 @@
 	{#await info then info}
 		{#if info}<InfoBar {info} />{/if}
 	{/await}
-	{#if system.length}<UsageCard title="System" icon={SystemIcon} stats={system} {times} />{/if}
+	{#if system.length}<UsageCard label="System" stats={system} {times} />{/if}
 	<ContainersTable />
 </main>
 
