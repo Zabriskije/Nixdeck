@@ -16,21 +16,21 @@
 
 /* Color tokens: the light value first, the dark one beside it. Neutrals lean a touch warm (hue 30). */
 :root {
-	--color-bg: light-dark(hsl(30 8% 98%), hsl(30 3.5% 9%));
-	--color-card: light-dark(hsl(30 0% 100%), hsl(30 3.5% 10.5%));
-	--color-popover: light-dark(hsl(30 0% 100%), hsl(30 3.5% 9%));
-	--color-text: light-dark(hsl(30 0% 10%), hsl(30 2% 97%));
-	--color-primary: light-dark(hsl(30 6% 10%), hsl(30 2% 96%));
-	--color-muted: light-dark(hsl(24 2.8% 35%), hsl(30 3% 67%));
-	--color-muted-bg: light-dark(hsl(26 6% 94%), hsl(30 4% 16%));
-	--color-accent: light-dark(hsl(20 23% 94%), hsl(30 3.5% 15.5%));
-	--color-border: light-dark(hsl(30 8% 85.5%), hsl(30 2.5% 17%));
-	--color-input: light-dark(hsl(30 4.3% 72.5%), hsl(30 3% 22%));
-	--color-ring: light-dark(hsl(30 4% 49%), hsl(30 3% 80%));
-	--color-table-header: light-dark(hsl(30 8% 97%), hsl(30 4% 13%));
+	--color-bg: light-dark(oklch(98.5% 0.0007 67.81), oklch(20.499% 0.002 67.71));
+	--color-card: light-dark(oklch(100% 0 0), oklch(22.183% 0.0023 67.71));
+	--color-popover: light-dark(oklch(100% 0 0), oklch(20.499% 0.002 67.71));
+	--color-text: light-dark(oklch(21.561% 0 0), oklch(97.726% 0.0003 67.82));
+	--color-primary: light-dark(oklch(21.674% 0.0038 67.63), oklch(96.965% 0.0003 67.82));
+	--color-muted: light-dark(oklch(46.523% 0.005 56.28), oklch(74.207% 0.0046 67.75));
+	--color-muted-bg: light-dark(oklch(95.444% 0.0015 60.26), oklch(28.124% 0.0038 67.67));
+	--color-accent: light-dark(oklch(95.368% 0.006 48.67), oklch(27.585% 0.0032 67.69));
+	--color-border: light-dark(oklch(88.993% 0.0052 67.76), oklch(29.122% 0.0025 67.73));
+	--color-input: light-dark(oklch(78.693% 0.0054 67.75), oklch(34.217% 0.0037 67.7));
+	--color-ring: light-dark(oklch(59.241% 0.0097 67.64), oklch(84.599% 0.0027 67.79));
+	--color-table-header: light-dark(oklch(97.748% 0.001 67.81), oklch(24.932% 0.0032 67.68));
 
 	/* States: running or fine, on the way or high, failed or critical, stopped or idle. */
-	--color-good: hsl(140 50% 48%);
+	--color-good: oklch(69.425% 0.1601 150.74);
 	--color-warn: oklch(79.5% 0.184 86.047);
 	--color-crit: oklch(63.7% 0.237 25.331);
 	--color-idle: color-mix(in srgb, var(--color-primary) 40%, transparent);
@@ -38,7 +38,7 @@
 	--radius: 0.8rem;
 	--radius-md: calc(var(--radius) - 2px);
 	--radius-sm: calc(var(--radius) - 4px);
-	--shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+	--shadow-xs: 0 1px 2px 0 oklch(0% 0 0 / 0.05);
 	--container: 1600px;
 
 	--font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
@@ -137,8 +137,8 @@ code {
 	background: var(--color-popover);
 	color: var(--color-text);
 	box-shadow:
-		0 4px 6px -1px rgb(0 0 0 / 0.1),
-		0 2px 4px -2px rgb(0 0 0 / 0.1);
+		0 4px 6px -1px oklch(0% 0 0 / 0.1),
+		0 2px 4px -2px oklch(0% 0 0 / 0.1);
 }
 
 .popover-item {
