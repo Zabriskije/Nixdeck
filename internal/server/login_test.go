@@ -12,7 +12,7 @@ import (
 
 func gated(t *testing.T) http.Handler {
 	t.Helper()
-	p, err := auth.ParsePassword(auth.Hash("hunter2"))
+	p, err := auth.ParsePassword(auth.Hash("hunter22"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,7 +50,7 @@ func TestSignInOpensTheAPI(t *testing.T) {
 			t.Errorf("%s should need no sign-in: %d", path, rec.Code)
 		}
 	}
-	if rec := request(h, http.MethodGet, "/api/session", ""); !strings.Contains(rec.Body.String(), `{"login":true,"signedIn":false}`) {
+	if rec := request(h, http.MethodGet, "/api/session", ""); !strings.Contains(rec.Body.String(), `{"auth":"declared","setup":false,"signedIn":false}`) {
 		t.Errorf("session: %s", rec.Body.String())
 	}
 
@@ -61,7 +61,7 @@ func TestSignInOpensTheAPI(t *testing.T) {
 		t.Fatalf("not JSON: %d", rec.Code)
 	}
 
-	rec := request(h, http.MethodPost, "/api/login", `{"password":"hunter2"}`)
+	rec := request(h, http.MethodPost, "/api/login", `{"password":"hunter22"}`)
 	cookies := rec.Result().Cookies()
 	if rec.Code != http.StatusNoContent || len(cookies) != 1 {
 		t.Fatalf("right password: %d %v", rec.Code, cookies)
@@ -93,7 +93,7 @@ func TestSignInOpensTheAPI(t *testing.T) {
 
 func signIn(t *testing.T, h http.Handler, userAgent string) *http.Cookie {
 	t.Helper()
-	req := httptest.NewRequest(http.MethodPost, "/api/login", strings.NewReader(`{"password":"hunter2"}`))
+	req := httptest.NewRequest(http.MethodPost, "/api/login", strings.NewReader(`{"password":"hunter22"}`))
 	req.Header.Set("User-Agent", userAgent)
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
@@ -145,7 +145,7 @@ func TestSessions(t *testing.T) {
 }
 
 func TestCookieIsSecureBehindHTTPS(t *testing.T) {
-	req := httptest.NewRequest(http.MethodPost, "/api/login", strings.NewReader(`{"password":"hunter2"}`))
+	req := httptest.NewRequest(http.MethodPost, "/api/login", strings.NewReader(`{"password":"hunter22"}`))
 	req.Header.Set("X-Forwarded-Proto", "https")
 	rec := httptest.NewRecorder()
 	gated(t).ServeHTTP(rec, req)
@@ -156,7 +156,7 @@ func TestCookieIsSecureBehindHTTPS(t *testing.T) {
 
 func TestNoLogin(t *testing.T) {
 	h := New(builtUI, &fakeUnits{}, nil, nil)
-	if rec := request(h, http.MethodGet, "/api/session", ""); !strings.Contains(rec.Body.String(), `{"login":false,"signedIn":true}`) {
+	if rec := request(h, http.MethodGet, "/api/session", ""); !strings.Contains(rec.Body.String(), `{"auth":"none","setup":false,"signedIn":true}`) {
 		t.Errorf("session: %s", rec.Body.String())
 	}
 	if rec := request(h, http.MethodGet, "/api/units", ""); rec.Code != http.StatusOK {
@@ -164,5 +164,67 @@ func TestNoLogin(t *testing.T) {
 	}
 	if rec := request(h, http.MethodPost, "/api/login", `{"password":"x"}`); rec.Code != http.StatusNotFound {
 		t.Errorf("login: %d", rec.Code)
+	}
+}
+
+func TestChooseThePasswordInTheBrowser(t *testing.T) {
+	gate, err := auth.NewGate(nil, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	gate.FailDelay = 0
+	h := New(builtUI, &fakeUnits{}, nil, gate)
+
+	if rec := request(h, http.MethodGet, "/api/session", ""); !strings.Contains(rec.Body.String(), `{"auth":"browser","setup":true,"signedIn":false}`) {
+		t.Errorf("session: %s", rec.Body.String())
+	}
+	if rec := request(h, http.MethodGet, "/api/units", ""); rec.Code != http.StatusUnauthorized {
+		t.Errorf("units before a password: %d", rec.Code)
+	}
+	if rec := request(h, http.MethodPost, "/api/login", `{"password":"hunter22"}`); rec.Code != http.StatusConflict {
+		t.Errorf("sign-in before a password: %d", rec.Code)
+	}
+	if rec := request(h, http.MethodPost, "/api/setup", `{"code":"AAAA-AAAA-AAAA","password":"hunter22"}`); rec.Code != http.StatusUnauthorized {
+		t.Errorf("wrong code: %d", rec.Code)
+	}
+	body := `{"code":"` + gate.Code() + `","password":"hunter22"}`
+	rec := request(h, http.MethodPost, "/api/setup", body)
+	if rec.Code != http.StatusNoContent || len(rec.Result().Cookies()) != 1 {
+		t.Fatalf("setup: %d %s", rec.Code, rec.Body.String())
+	}
+	me := rec.Result().Cookies()[0]
+	if rec := request(h, http.MethodGet, "/api/units", "", me); rec.Code != http.StatusOK {
+		t.Errorf("units after setup: %d", rec.Code)
+	}
+	if rec := request(h, http.MethodPost, "/api/setup", body); rec.Code != http.StatusConflict {
+		t.Errorf("setup twice: %d", rec.Code)
+	}
+
+	other := signIn(t, h, "Mozilla/5.0 (Windows NT 10.0) Firefox/140.0")
+	if rec := request(h, http.MethodPost, "/api/password", `{"current":"nope","password":"swordfish"}`, me); rec.Code != http.StatusForbidden {
+		t.Errorf("wrong current password: %d", rec.Code)
+	}
+	if rec := request(h, http.MethodPost, "/api/password", `{"current":"hunter22","password":"swordfish"}`); rec.Code != http.StatusUnauthorized {
+		t.Errorf("change without a sign-in: %d", rec.Code)
+	}
+	if rec := request(h, http.MethodPost, "/api/password", `{"current":"hunter22","password":"swordfish"}`, me); rec.Code != http.StatusNoContent {
+		t.Fatalf("change: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := request(h, http.MethodGet, "/api/units", "", me); rec.Code != http.StatusOK {
+		t.Errorf("this browser after the change: %d", rec.Code)
+	}
+	if rec := request(h, http.MethodGet, "/api/units", "", other); rec.Code != http.StatusUnauthorized {
+		t.Errorf("another browser after the change: %d", rec.Code)
+	}
+}
+
+func TestDeclaredPasswordStays(t *testing.T) {
+	h := gated(t)
+	me := signIn(t, h, "")
+	if rec := request(h, http.MethodPost, "/api/password", `{"current":"hunter22","password":"swordfish"}`, me); rec.Code != http.StatusConflict {
+		t.Errorf("change: %d", rec.Code)
+	}
+	if rec := request(h, http.MethodPost, "/api/setup", `{"code":"x","password":"swordfish"}`); rec.Code != http.StatusConflict {
+		t.Errorf("setup: %d", rec.Code)
 	}
 }

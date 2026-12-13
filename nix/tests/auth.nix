@@ -1,0 +1,83 @@
+# The ways to sign in that the other tests do not use: a password chosen in the browser, with the
+# code from the log, and none at all.
+self:
+{ pkgs, ... }:
+let
+  common = {
+    imports = [ self.nixosModules.default ];
+    services.sysdeck.enable = true;
+    environment.systemPackages = [ pkgs.curl ];
+  };
+in
+{
+  name = "sysdeck-auth";
+
+  nodes.chosen = common;
+  nodes.nologin = {
+    imports = [ common ];
+    services.sysdeck.auth = "none";
+  };
+
+  testScript = ''
+    import json
+
+    start_all()
+    for m in (chosen, nologin):
+        m.wait_for_unit("sysdeck.service")
+        m.wait_for_open_port(9898)
+
+    api = "http://127.0.0.1:9898/api"
+
+    def code(m, args):
+        return m.succeed(f"curl -s -o /dev/null -w '%{{http_code}}' {args}")
+
+    def post(m, path, body, jar="/tmp/jar"):
+        return code(m, f"-b {jar} -c {jar} -H 'Content-Type: application/json' -d '{json.dumps(body)}' {api}/{path}")
+
+    def setup_code():
+        return chosen.succeed(
+            "journalctl -u sysdeck -o cat | grep -o 'enter code [A-Z0-9-]*' | tail -1 | cut -d' ' -f3"
+        ).strip()
+
+    def session(m, jar="/tmp/jar"):
+        return json.loads(m.succeed(f"curl -sf -b {jar} {api}/session"))
+
+    with subtest("asks for none when told so"):
+        assert code(nologin, f"{api}/units") == "200"
+        assert session(nologin) == {"auth": "none", "setup": False, "signedIn": True}
+        nologin.succeed("journalctl -u sysdeck -o cat | grep -q 'authentication disabled'")
+
+    with subtest("has the password chosen with the code from the log"):
+        assert session(chosen) == {"auth": "browser", "setup": True, "signedIn": False}
+        assert code(chosen, f"{api}/units") == "401"
+        first = setup_code()
+        assert len(first) == 14, first
+        assert post(chosen, "setup", {"code": "AAAA-AAAA-AAAA", "password": "testtest"}) == "401"
+        assert post(chosen, "setup", {"code": first, "password": "short"}) == "400"
+        assert post(chosen, "setup", {"code": first, "password": "testtest"}) == "204"
+        assert code(chosen, f"-b /tmp/jar {api}/units") == "200"
+        assert post(chosen, "setup", {"code": first, "password": "other"}) == "409"
+        mode = chosen.succeed("stat -c '%a' /var/lib/private/sysdeck/password").strip()
+        assert mode == "600", mode
+
+    with subtest("keeps it through a restart"):
+        chosen.succeed("systemctl restart sysdeck.service")
+        chosen.wait_for_open_port(9898)
+        assert session(chosen) == {"auth": "browser", "setup": False, "signedIn": True}
+        assert post(chosen, "login", {"password": "testtest"}, "/tmp/other") == "204"
+
+    with subtest("changes it, signing the other browsers out"):
+        assert post(chosen, "password", {"current": "nope", "password": "newpassword"}) == "403"
+        assert post(chosen, "password", {"current": "testtest", "password": "newpassword"}) == "204"
+        assert code(chosen, f"-b /tmp/jar {api}/units") == "200"
+        assert code(chosen, f"-b /tmp/other {api}/units") == "401"
+        assert post(chosen, "login", {"password": "testtest"}, "/tmp/third") == "401"
+        assert post(chosen, "login", {"password": "newpassword"}, "/tmp/third") == "204"
+
+    with subtest("asks again once its file is gone"):
+        chosen.succeed("rm /var/lib/private/sysdeck/password && systemctl restart sysdeck.service")
+        chosen.wait_for_open_port(9898)
+        assert session(chosen)["setup"]
+        assert setup_code() != first
+  '';
+}

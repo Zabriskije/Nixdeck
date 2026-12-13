@@ -22,6 +22,7 @@ var open = map[string]bool{
 	"/api/session": true,
 	"/api/login":   true,
 	"/api/logout":  true,
+	"/api/setup":   true,
 }
 
 type sessionKey struct{}
@@ -55,14 +56,65 @@ func guard(gate *auth.Gate, next http.Handler) http.Handler {
 	})
 }
 
+// sessionState tells the front end what to show: how one signs in here, whether a password is
+// still to be chosen, and whether this browser is signed in.
+type sessionState struct {
+	// none, declared (by the configuration) or browser (chosen there).
+	Auth     string `json:"auth"`
+	Setup    bool   `json:"setup"`
+	SignedIn bool   `json:"signedIn"`
+}
+
 func session(gate *auth.Gate) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		_, in := current(r)
-		writeJSON(w, http.StatusOK, map[string]bool{"login": gate != nil, "signedIn": gate == nil || in})
+		state := sessionState{Auth: "none", SignedIn: true}
+		if gate != nil {
+			state = sessionState{Auth: "browser", Setup: gate.Code() != "", SignedIn: in}
+			if gate.Declared() {
+				state.Auth = "declared"
+			}
+		}
+		writeJSON(w, http.StatusOK, state)
 	}
 }
 
 var errNoLogin = map[string]string{"error": "no login on this machine"}
+
+// authErrors are the answers to a password or code that did not do.
+var authErrors = []struct {
+	err    error
+	status int
+}{
+	{auth.ErrWrongPassword, http.StatusUnauthorized},
+	{auth.ErrWrongCode, http.StatusUnauthorized},
+	{auth.ErrNoPassword, http.StatusConflict},
+	{auth.ErrPasswordChosen, http.StatusConflict},
+	{auth.ErrDeclared, http.StatusConflict},
+	{auth.ErrShortPassword, http.StatusBadRequest},
+}
+
+// writeAuthError answers err; what names the change that, when err is none of authErrors, could
+// not be saved.
+func writeAuthError(w http.ResponseWriter, err error, what string) {
+	for _, e := range authErrors {
+		if errors.Is(err, e.err) {
+			writeJSON(w, e.status, map[string]string{"error": e.err.Error()})
+			return
+		}
+	}
+	slog.Error(what+" not saved", "error", err)
+	writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "the " + what + " could not be saved"})
+}
+
+// readJSON decodes a small JSON body into v, answering 400 when it cannot.
+func readJSON(w http.ResponseWriter, r *http.Request, v any) bool {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(v); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "send the fields as JSON"})
+		return false
+	}
+	return true
+}
 
 func login(gate *auth.Gate) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -73,21 +125,68 @@ func login(gate *auth.Gate) http.HandlerFunc {
 		var body struct {
 			Password string `json:"password"`
 		}
-		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil {
-			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "send the password as JSON"})
+		if !readJSON(w, r, &body) {
 			return
 		}
 		token, s, err := gate.SignIn(body.Password, r.UserAgent())
-		if errors.Is(err, auth.ErrWrongPassword) {
-			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "wrong password"})
-			return
-		}
 		if err != nil {
-			slog.Error("sign-in not saved", "error", err)
-			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "the sign-in could not be saved"})
+			writeAuthError(w, err, "sign-in")
 			return
 		}
 		setCookie(w, r, token, s.Expires())
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+// setup chooses the first password, with the one-time code from the log, and signs in.
+func setup(gate *auth.Gate) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if gate == nil {
+			writeJSON(w, http.StatusNotFound, errNoLogin)
+			return
+		}
+		var body struct {
+			Code     string `json:"code"`
+			Password string `json:"password"`
+		}
+		if !readJSON(w, r, &body) {
+			return
+		}
+		token, s, err := gate.Choose(body.Code, body.Password, r.UserAgent())
+		if err != nil {
+			writeAuthError(w, err, "password")
+			return
+		}
+		setCookie(w, r, token, s.Expires())
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+// changePassword replaces a password chosen in the browser; the other browsers are signed out.
+func changePassword(gate *auth.Gate) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if gate == nil {
+			writeJSON(w, http.StatusNotFound, errNoLogin)
+			return
+		}
+		var body struct {
+			Current  string `json:"current"`
+			Password string `json:"password"`
+		}
+		if !readJSON(w, r, &body) {
+			return
+		}
+		me, _ := current(r)
+		err := gate.Change(me.ID, body.Current, body.Password)
+		// Not 401: that means signed out, and this browser is still signed in.
+		if errors.Is(err, auth.ErrWrongPassword) {
+			writeJSON(w, http.StatusForbidden, map[string]string{"error": err.Error()})
+			return
+		}
+		if err != nil {
+			writeAuthError(w, err, "password")
+			return
+		}
 		w.WriteHeader(http.StatusNoContent)
 	}
 }

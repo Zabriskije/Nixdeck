@@ -1,11 +1,13 @@
 <script lang="ts">
 	import { endSession, sessions, type SessionView } from '#lib/api.ts';
 	import Button from '#lib/components/Button.svelte';
+	import Input from '#lib/components/Input.svelte';
+	import NewPassword from '#lib/components/NewPassword.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
 	import Table from '#lib/components/Table.svelte';
 	import Tooltip from '#lib/components/Tooltip.svelte';
 	import { duration } from '#lib/format.ts';
-	import { SignOutIcon } from '#lib/icons.ts';
+	import { LockIcon, SignOutIcon } from '#lib/icons.ts';
 	import { now } from '#lib/now.svelte.ts';
 	import { session } from '#lib/session.svelte.ts';
 
@@ -15,7 +17,25 @@
 	async function load() {
 		list = await sessions();
 	}
-	if (session.login) load();
+	if (session.auth !== 'none') load();
+
+	let current = $state('');
+	let password = $state('');
+	let again = $state('');
+	let changing = $state(false);
+	let changeError = $state<string | null>(null);
+	let changed = $state(false);
+
+	async function change(e: SubmitEvent) {
+		e.preventDefault();
+		changing = true;
+		changeError = await session.changePassword(current, password);
+		changing = false;
+		if (changeError) return;
+		changed = true;
+		current = password = again = '';
+		load();
+	}
 
 	async function end(s: SessionView) {
 		if (s.current) return session.signOut();
@@ -39,16 +59,52 @@
 </script>
 
 <h3>Account</h3>
-<p>Where you are signed in.</p>
+<p>Password and signed-in browsers.</p>
 <hr />
 
-{#if !session.login}
-	<p>This machine asks for no password, so there is nothing to sign in to.</p>
+{#if session.auth === 'none'}
+	<p>Authentication is disabled in the NixOS configuration.</p>
 {:else}
+	<h4>Password</h4>
+	{#if session.auth === 'declared'}
+		<p>The password is managed in the NixOS configuration.</p>
+		<p class="small">
+			To change it, run <code>sysdeck hash-password</code> and update the configuration.
+		</p>
+	{:else}
+		<p>Changing it signs out all other browsers.</p>
+		<form class="change" onsubmit={change}>
+			<div class="field">
+				<label class="sr-only" for="current-password">Current password</label>
+				<Input
+					id="current-password"
+					type="password"
+					icon={LockIcon}
+					placeholder="Current password"
+					autocomplete="current-password"
+					required
+					invalid={!!changeError}
+					bind:value={current}
+					oninput={() => ((changeError = null), (changed = false))}
+				/>
+				{#if changeError}<p class="field-error">{changeError}</p>{/if}
+			</div>
+			<NewPassword bind:value={password} bind:again />
+			<div class="submit">
+				<Button type="submit" disabled={changing || password !== again}>
+					{#if changing}<Spinner />{/if}
+					Change password
+				</Button>
+				{#if changed}<span class="small">Password changed.</span>{/if}
+			</div>
+		</form>
+	{/if}
+	<hr />
+
 	<div class="head">
 		<div>
 			<h4>Sessions</h4>
-			<p>Every browser signed in. One signed out needs the password again.</p>
+			<p>Browsers where you are signed in.</p>
 		</div>
 		<Button onclick={() => session.signOut()}><SignOutIcon />Sign out</Button>
 	</div>
@@ -118,6 +174,31 @@
 
 	hr {
 		margin: 1rem 0;
+	}
+
+	.small {
+		font-size: 0.75rem;
+	}
+
+	.change {
+		display: grid;
+		gap: 0.625rem;
+		max-width: 21.5em;
+		margin-top: 1rem;
+
+		:global(.icon) {
+			font-size: 1rem;
+		}
+	}
+
+	.submit {
+		display: flex;
+		align-items: center;
+		gap: 1rem;
+
+		:global(.button) {
+			gap: 0.5rem;
+		}
 	}
 
 	.head {

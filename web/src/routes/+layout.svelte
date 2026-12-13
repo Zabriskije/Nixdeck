@@ -4,6 +4,7 @@
 	import { session } from '#lib/session.svelte.ts';
 	import Login from './Login.svelte';
 	import Navbar from './Navbar.svelte';
+	import Setup from './Setup.svelte';
 
 	let { children }: { children: Snippet } = $props();
 
@@ -16,7 +17,7 @@
 		{@render children()}
 	</div>
 {:else if session.signedIn === false}
-	<Login />
+	{#if session.setup}<Setup />{:else}<Login />{/if}
 {/if}
 
 <style>

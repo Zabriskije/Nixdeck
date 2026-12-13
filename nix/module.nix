@@ -11,6 +11,7 @@ let
   oci = config.virtualisation.oci-containers;
   # The services oci-containers makes, one per container: the only ones the app shows and runs.
   units = map (name: "${oci.backend}-${name}.service") (lib.attrNames oci.containers);
+  declared = cfg.passwordHash != null || cfg.passwordHashFile != null;
   passwordFile =
     if cfg.passwordHash != null then
       pkgs.writeText "sysdeck-password-hash" cfg.passwordHash
@@ -34,6 +35,25 @@ in
       description = "Address and port to listen on.";
     };
 
+    auth = lib.mkOption {
+      type = lib.types.enum [
+        "password"
+        "none"
+      ];
+      default = "password";
+      description = ''
+        How to sign in.
+
+        `password`: with the one `passwordHash` or `passwordHashFile` sets. With neither, it is
+        chosen in the browser on the first visit, with a one-time code the app writes to its log
+        (`journalctl -u sysdeck`), and changed later in Settings. To choose it again from the
+        start, delete `/var/lib/private/sysdeck/password` and restart the service.
+
+        `none`: no sign-in, for a machine where something in front already asks for one (a VPN,
+        an authenticating proxy). Anyone who reaches the app has full control of the containers.
+      '';
+    };
+
     passwordHash = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
       default = null;
@@ -41,7 +61,8 @@ in
       description = ''
         The hash of the password to sign in with, as `sysdeck hash-password` prints it. It ends
         up in the Nix store, which every user of the machine can read: to keep it out, use
-        `passwordHashFile`.
+        `passwordHashFile`. Unset, with `auth = "password"`, the password is chosen in the
+        browser.
       '';
     };
 
@@ -68,8 +89,12 @@ in
   config = lib.mkIf cfg.enable {
     assertions = [
       {
-        assertion = (cfg.passwordHash == null) != (cfg.passwordHashFile == null);
-        message = "services.sysdeck: set one of passwordHash and passwordHashFile.";
+        assertion = cfg.passwordHash == null || cfg.passwordHashFile == null;
+        message = "services.sysdeck: set passwordHash or passwordHashFile, not both.";
+      }
+      {
+        assertion = cfg.auth == "password" || !declared;
+        message = ''services.sysdeck: auth = "none" takes no passwordHash or passwordHashFile.'';
       }
     ];
 
@@ -94,21 +119,27 @@ in
           wantedBy = [ "multi-user.target" ];
           after = [ "network.target" ];
           serviceConfig = {
-            ExecStart = lib.escapeShellArgs [
-              (lib.getExe cfg.package)
-              "-listen"
-              cfg.listen
-              "-containers"
-              (lib.concatStringsSep "," units)
-              "-password-file"
-              "%d/password"
-              "-state-dir"
-              "%S/sysdeck"
-            ];
+            ExecStart = lib.escapeShellArgs (
+              [
+                (lib.getExe cfg.package)
+                "-listen"
+                cfg.listen
+                "-containers"
+                (lib.concatStringsSep "," units)
+                "-auth"
+                cfg.auth
+                "-state-dir"
+                "%S/sysdeck"
+              ]
+              ++ lib.optionals declared [
+                "-password-file"
+                "%d/password"
+              ]
+            );
             DynamicUser = true;
             # systemd copies the file where the app can read it, even if only root can read the
             # original.
-            LoadCredential = "password:${passwordFile}";
+            LoadCredential = lib.mkIf declared "password:${passwordFile}";
             StateDirectory = "sysdeck";
             # The container engines' sockets, to tell which container is whose. Like Docker's and
             # Podman's own groups, this gives a way to act as root.

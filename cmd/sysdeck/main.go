@@ -36,8 +36,9 @@ func main() {
 	listen := flag.String("listen", "127.0.0.1:9898", "address to listen on")
 	demo := flag.Bool("demo", false, "show made-up containers instead of the system's (no systemd needed)")
 	units := flag.String("containers", "", "the containers' services, comma separated (docker-caddy.service,...); the NixOS module sets it")
-	passwordFile := flag.String("password-file", "", "`file` with the password's hash, as hash-password prints it; empty: no login")
-	stateDir := flag.String("state-dir", "", "`folder` the app keeps its data in, so sign-ins outlive a restart")
+	authMode := flag.String("auth", "password", "`password` to sign in with one, or none: anyone who reaches the app has full control of the containers")
+	passwordFile := flag.String("password-file", "", "`file` with the password's hash, as hash-password prints it; empty: chosen in the browser")
+	stateDir := flag.String("state-dir", "", "`folder` the app keeps its data in, so sign-ins and a password chosen in the browser outlive a restart")
 	flag.Usage = func() {
 		out := flag.CommandLine.Output()
 		_, _ = fmt.Fprintf(out, "Usage:\n  %[1]s [flags]\n  %[1]s hash-password    print the hash of a password, for -password-file\n\nFlags:\n", os.Args[0])
@@ -45,13 +46,16 @@ func main() {
 	}
 	flag.Parse()
 
-	gate, err := loadGate(*passwordFile, *stateDir)
+	gate, err := loadGate(*authMode, *passwordFile, *stateDir)
 	if err != nil {
 		slog.Error(meta.Name+" stopped", "error", err)
 		os.Exit(1)
 	}
-	if gate == nil && !*demo {
-		slog.Warn("no password set: anyone who reaches " + *listen + " can stop the containers")
+	switch {
+	case gate == nil:
+		slog.Warn("authentication disabled: anyone who reaches " + *listen + " has full control of the containers")
+	case gate.Code() != "":
+		slog.Warn("no password set: open http://" + *listen + " and enter code " + gate.Code())
 	}
 
 	if err := run(*listen, *demo, strings.FieldsFunc(*units, func(r rune) bool { return r == ',' }), gate); err != nil {
@@ -92,7 +96,7 @@ func run(listen string, demo bool, containerUnits []string, gate *auth.Gate) err
 
 	failed := make(chan error, 1)
 	go func() {
-		slog.Info(meta.Name+" listening", "address", listen)
+		slog.Info(meta.Name + " running at http://" + listen)
 		if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
 			failed <- err
 		}

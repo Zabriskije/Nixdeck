@@ -4,7 +4,9 @@ import (
 	"bufio"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"golang.org/x/term"
@@ -42,17 +44,28 @@ func hashPassword() error {
 		}
 		password = strings.TrimRight(line, "\r\n")
 	}
-	if password == "" {
-		return errors.New("the password is empty")
+	if err := auth.CheckLength(password); err != nil {
+		return err
 	}
 	fmt.Println(auth.Hash(password))
 	return nil
 }
 
-// loadGate reads the password's hash from file; no file, no login.
-func loadGate(file, stateDir string) (*auth.Gate, error) {
-	if file == "" {
+// loadGate returns the gate for mode: none for no sign-in, else the password from file, or the
+// one chosen in the browser when file is empty.
+func loadGate(mode, file, stateDir string) (*auth.Gate, error) {
+	switch mode {
+	case "none":
+		if file != "" {
+			return nil, errors.New("-auth none takes no -password-file")
+		}
 		return nil, nil
+	case "password":
+	default:
+		return nil, fmt.Errorf("-auth %q: password or none", mode)
+	}
+	if file == "" {
+		return auth.NewGate(nil, stateDir)
 	}
 	b, err := os.ReadFile(file)
 	if err != nil {
@@ -61,6 +74,12 @@ func loadGate(file, stateDir string) (*auth.Gate, error) {
 	p, err := auth.ParsePassword(string(b))
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w (make one with `sysdeck hash-password`)", file, err)
+	}
+	if stateDir != "" {
+		chosen := filepath.Join(stateDir, auth.PasswordFile)
+		if _, err := os.Stat(chosen); err == nil {
+			slog.Warn("ignoring the password set in the browser: the configuration sets one", "file", chosen)
+		}
 	}
 	return auth.NewGate(p, stateDir)
 }

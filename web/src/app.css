@@ -102,6 +102,25 @@ hr {
 	white-space: nowrap;
 }
 
+code {
+	font-family: var(--font-mono);
+	font-size: 0.95em;
+}
+
+/* A form field with what goes under it. */
+.field {
+	display: grid;
+	gap: 0.25rem;
+}
+
+/* What is wrong with the field just above. */
+.field-error {
+	margin: 0;
+	padding: 0 0.25rem;
+	color: var(--color-crit);
+	font-size: 0.75rem;
+}
+
 .tabular {
 	font-variant-numeric: tabular-nums;
 }
