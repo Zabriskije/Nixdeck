@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Unit } from './api.ts';
-import { displayName, unitState } from './units.ts';
+import { displayName, stateName, unitState } from './units.ts';
 
 const unit = (active: string): Unit => ({
 	name: 'docker-plex-server.service',
@@ -22,5 +22,13 @@ describe('unitState', () => {
 describe('displayName', () => {
 	it('keeps only the container', () => {
 		expect(displayName(unit('active'))).toBe('plex-server');
+	});
+});
+
+describe('stateName', () => {
+	it("says systemd's states in plain words", () => {
+		expect(stateName({ active: 'inactive' })).toBe('Stopped');
+		expect(stateName({ active: 'deactivating' })).toBe('Stopping');
+		expect(stateName({ active: 'maintenance' })).toBe('Maintenance');
 	});
 });

@@ -210,6 +210,10 @@ func (l *Linux) step(ctx context.Context, now time.Time) {
 		s.Units[u.Name] = use
 		add(&s.Containers.Usage, use)
 	}
+	if s.Containers.Running == 0 {
+		// Nothing running moves nothing: known to be 0, not unknown.
+		s.Containers.Disk, s.Containers.Net = &IO{}, &IO{}
+	}
 
 	l.sample = s
 	l.last = snap

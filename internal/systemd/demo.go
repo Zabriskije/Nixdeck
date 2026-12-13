@@ -2,43 +2,32 @@ package systemd
 
 import (
 	"context"
-	"math/rand/v2"
 	"sync"
 	"time"
 )
 
-// Demo is a made-up set of containers' services that change by themselves, for working where
-// there is no systemd (a Mac): `sysdeck -demo`.
+// Demo is a made-up set of containers' services, for working where there is no systemd (a Mac):
+// `sysdeck -demo`. They change only when acted on, through the states systemd goes through.
 type Demo struct {
+	ctx      context.Context
+	settle   time.Duration
 	mu       sync.Mutex
 	units    map[string]Unit
 	watchers map[chan Change]struct{}
 }
 
-// NewDemo makes the services and, until ctx ends, changes one of them every interval.
-func NewDemo(ctx context.Context, interval time.Duration) *Demo {
-	d := &Demo{units: map[string]Unit{}, watchers: map[chan Change]struct{}{}}
-	for _, u := range []struct{ name, description string }{
-		{"docker-caddy.service", "Container caddy"},
-		{"docker-glance.service", "Container glance"},
-		{"docker-grafana.service", "Container grafana"},
-		{"docker-immich.service", "Container immich"},
-		{"docker-jellyfin.service", "Container jellyfin"},
+// NewDemo makes the services: all running but one that failed. A start or stop takes settle.
+func NewDemo(ctx context.Context, settle time.Duration) *Demo {
+	d := &Demo{ctx: ctx, settle: settle, units: map[string]Unit{}, watchers: map[chan Change]struct{}{}}
+	for _, u := range []struct{ name, description, active, sub string }{
+		{"docker-caddy.service", "Container caddy", "active", "running"},
+		{"docker-glance.service", "Container glance", "active", "running"},
+		{"docker-grafana.service", "Container grafana", "active", "running"},
+		{"docker-immich.service", "Container immich", "active", "running"},
+		{"docker-jellyfin.service", "Container jellyfin", "failed", "failed"},
 	} {
-		d.units[u.name] = Unit{u.name, u.description, "loaded", "active", "running"}
+		d.units[u.name] = Unit{u.name, u.description, "loaded", u.active, u.sub}
 	}
-	go func() {
-		tick := time.NewTicker(interval)
-		defer tick.Stop()
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-tick.C:
-				d.step()
-			}
-		}
-	}()
 	return d
 }
 
@@ -68,37 +57,6 @@ func (d *Demo) Watch(ctx context.Context) (<-chan Change, error) {
 	return ch, nil
 }
 
-// step finishes the stops and starts under way, a start failing now and then, and begins one
-// more on a service picked at random.
-func (d *Demo) step() {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	var settled []string
-	for name, u := range d.units {
-		switch u.ActiveState {
-		case "deactivating":
-			d.set(u, "inactive", "dead")
-		case "activating":
-			if rand.IntN(5) == 0 {
-				d.set(u, "failed", "failed")
-			} else {
-				d.set(u, "active", "running")
-			}
-		default:
-			settled = append(settled, name)
-		}
-	}
-	if len(settled) == 0 {
-		return
-	}
-	u := d.units[settled[rand.IntN(len(settled))]]
-	if u.ActiveState == "active" {
-		d.set(u, "deactivating", "stop-sigterm")
-	} else {
-		d.set(u, "activating", "start")
-	}
-}
-
 // set changes a service's state and tells the watchers. d.mu is held.
 func (d *Demo) set(u Unit, active, sub string) {
 	u.ActiveState, u.SubState = active, sub
@@ -123,5 +81,17 @@ func (d *Demo) Act(_ context.Context, name string, a Action) error {
 	} else {
 		d.set(u, "activating", "start")
 	}
+	time.AfterFunc(d.settle, func() {
+		d.mu.Lock()
+		defer d.mu.Unlock()
+		if d.ctx.Err() != nil {
+			return
+		}
+		if a == Stop {
+			d.set(d.units[name], "inactive", "dead")
+		} else {
+			d.set(d.units[name], "active", "running")
+		}
+	})
 	return nil
 }

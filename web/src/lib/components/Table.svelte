@@ -40,7 +40,7 @@
 		}
 
 		tbody tr {
-			border-bottom: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent);
+			border-bottom: 1px solid var(--color-divider);
 
 			&:last-child {
 				border-bottom: 0;

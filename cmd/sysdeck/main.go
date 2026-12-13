@@ -83,7 +83,7 @@ func run(listen string, demo bool, containerUnits []string, gate *auth.Gate, pro
 	var units systemd.Manager
 	var stats *metrics.Recorder
 	if demo {
-		units = systemd.NewDemo(ctx, 3*time.Second)
+		units = systemd.NewDemo(ctx, time.Second)
 		d := metrics.NewDemo(ctx, units, 2*time.Second)
 		stats = metrics.NewRecorder(ctx, d, recordEvery, recordSpan, d.Past(ctx, recordSpan, recordEvery))
 	} else {

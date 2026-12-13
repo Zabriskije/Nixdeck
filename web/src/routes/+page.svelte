@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { systemInfo, type Point, type Usage } from '#lib/api.ts';
 	import type { Series } from '#lib/components/Chart.svelte';
-	import { bytes, decimal, percent, rate } from '#lib/format.ts';
+	import { bytes, decimal, none, percent, rate } from '#lib/format.ts';
 	import { CpuIcon, DiskIoIcon, LoadIcon, MemoryIcon, NetIcon, TempIcon } from '#lib/icons.ts';
 	import { live } from '#lib/live.svelte.ts';
 	import { meta } from '#lib/meta.ts';
@@ -19,7 +19,7 @@
 	type Flow = { in: number; out: number } | undefined;
 	const sum = (flow: Flow) => (flow ? flow.in + flow.out : undefined);
 	const dash = (v: number | undefined, format: (v: number) => string) =>
-		v === undefined ? '–' : format(v);
+		v === undefined ? none : format(v);
 	const color = (n: number) => `var(--color-chart-${n})`;
 
 	const times = $derived(live.history.map((p) => p.t));
@@ -46,7 +46,11 @@
 				}),
 				color: color(n)
 			})),
-			stackColor: color(n),
+			whole: {
+				label: 'Containers',
+				values: h.map((p) => get(p.containers, undefined)),
+				color: color(n)
+			},
 			rest: 'Other',
 			format,
 			floor
@@ -63,14 +67,14 @@
 			{
 				icon: CpuIcon,
 				label: 'CPU',
-				value: unknown('cpu') ? '–' : percent(s.cpu),
+				value: unknown('cpu') ? none : percent(s.cpu),
 				detail: `Containers ${percent(c.cpu)}`,
 				chart: chart((u, x) => (x?.includes('cpu') ? undefined : u.cpu), percent, 1, 10)
 			},
 			{
 				icon: MemoryIcon,
 				label: 'Memory',
-				value: unknown('memory') ? '–' : bytes(s.memory),
+				value: unknown('memory') ? none : bytes(s.memory),
 				detail: `Containers ${bytes(c.memory)}`,
 				chart: chart((u, x) => (x?.includes('memory') ? undefined : u.memory), bytes, 2)
 			},

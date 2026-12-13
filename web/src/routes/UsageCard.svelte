@@ -64,7 +64,7 @@
 		grid-template-rows: subgrid;
 		row-gap: 0.375rem;
 		padding: 0 1.25rem;
-		border-inline-start: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent);
+		border-inline-start: 1px solid var(--color-divider);
 
 		&:first-child {
 			padding-inline-start: 0;

@@ -9,11 +9,11 @@ import (
 	"time"
 )
 
-// never keeps the demo's own clock out of the tests, which step it by hand.
-const never = time.Hour
+// settle is how long the tests' demo takes to start or stop a service.
+const settle = time.Millisecond
 
 func TestDemoUnitsAreSorted(t *testing.T) {
-	units, _ := NewDemo(t.Context(), never).Units(t.Context())
+	units, _ := NewDemo(t.Context(), settle).Units(t.Context())
 	if len(units) == 0 || !slices.IsSortedFunc(units, func(a, b Unit) int {
 		return strings.Compare(a.Name, b.Name)
 	}) {
@@ -21,31 +21,29 @@ func TestDemoUnitsAreSorted(t *testing.T) {
 	}
 }
 
-func TestDemoStopsAndStartsThroughSystemdStates(t *testing.T) {
-	d := NewDemo(t.Context(), never)
+func TestDemoChangesOnlyWhenActedOn(t *testing.T) {
+	d := NewDemo(t.Context(), settle)
 	changes, _ := d.Watch(t.Context())
-
-	d.step() // one running service starts to stop
-	first := <-changes
-	if first.Unit.ActiveState != "deactivating" {
-		t.Fatalf("first step: %+v", first)
+	select {
+	case c := <-changes:
+		t.Fatalf("changed by itself: %+v", c)
+	case <-time.After(50 * time.Millisecond):
 	}
-	d.step() // it stops, and another starts to stop
-	var stopped bool
-	for range 2 {
-		c := <-changes
-		if c.Unit.Name == first.Unit.Name && c.Unit.ActiveState == "inactive" {
-			stopped = true
+	units, _ := d.Units(t.Context())
+	var failed int
+	for _, u := range units {
+		if u.ActiveState == "failed" {
+			failed++
 		}
 	}
-	if !stopped {
-		t.Fatalf("%s did not stop", first.Unit.Name)
+	if failed != 1 {
+		t.Errorf("%d failed, want one to show the state", failed)
 	}
 }
 
 func TestDemoWatchEndsWithContext(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
-	changes, _ := NewDemo(t.Context(), never).Watch(ctx)
+	changes, _ := NewDemo(t.Context(), settle).Watch(ctx)
 	cancel()
 	select {
 	case _, open := <-changes:
@@ -58,13 +56,23 @@ func TestDemoWatchEndsWithContext(t *testing.T) {
 }
 
 func TestDemoActs(t *testing.T) {
-	d := NewDemo(t.Context(), never)
+	d := NewDemo(t.Context(), settle)
 	changes, _ := d.Watch(t.Context())
 	if err := d.Act(t.Context(), "docker-caddy.service", Stop); err != nil {
 		t.Fatal(err)
 	}
-	if c := <-changes; c.Unit.Name != "docker-caddy.service" || c.Unit.ActiveState != "deactivating" {
-		t.Fatalf("got %+v", c)
+	for _, want := range []string{"deactivating", "inactive"} {
+		if c := <-changes; c.Unit.Name != "docker-caddy.service" || c.Unit.ActiveState != want {
+			t.Fatalf("got %+v, want %s", c, want)
+		}
+	}
+	if err := d.Act(t.Context(), "docker-jellyfin.service", Start); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"activating", "active"} {
+		if c := <-changes; c.Unit.Name != "docker-jellyfin.service" || c.Unit.ActiveState != want {
+			t.Fatalf("got %+v, want %s", c, want)
+		}
 	}
 	if err := d.Act(t.Context(), "nope.service", Start); !errors.Is(err, ErrNoUnit) {
 		t.Fatalf("got %v", err)

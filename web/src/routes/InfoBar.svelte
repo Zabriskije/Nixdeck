@@ -101,8 +101,8 @@
 		margin-top: 0.25rem;
 		font-size: 0.875rem;
 		line-height: 1.25rem;
+		color: var(--color-muted);
 		white-space: nowrap;
-		opacity: 0.9;
 	}
 
 	.item {
@@ -118,6 +118,6 @@
 	.separator {
 		width: 1px;
 		height: 1rem;
-		background: color-mix(in srgb, var(--color-primary) 30%, transparent);
+		background: var(--color-divider);
 	}
 </style>

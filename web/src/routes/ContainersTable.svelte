@@ -10,7 +10,7 @@
 	import StatusDot from '#lib/components/StatusDot.svelte';
 	import Table from '#lib/components/Table.svelte';
 	import Tooltip from '#lib/components/Tooltip.svelte';
-	import { bytes, percent, rate } from '#lib/format.ts';
+	import { bytes, none, percent, rate } from '#lib/format.ts';
 	import {
 		AlertsIcon,
 		ClearIcon,
@@ -30,7 +30,7 @@
 		type IconComponent
 	} from '#lib/icons.ts';
 	import { live } from '#lib/live.svelte.ts';
-	import { displayName, unitState } from '#lib/units.ts';
+	import { displayName, stateName, unitState } from '#lib/units.ts';
 	import { SvelteMap } from 'svelte/reactivity';
 
 	type Key = 'name' | 'cpu' | 'memory' | 'disk' | 'net';
@@ -140,11 +140,16 @@
 	}
 </script>
 
-<!-- A number a running container has not got, and why. -->
-{#snippet missing(unit: Unit)}
+<!-- A number a container has not got: why, when it runs; with an empty bar where the column has
+     bars, when it does not. -->
+{#snippet missing(unit: Unit, widest?: string)}
 	{@const reason = live.stats?.unmeasured?.[unit.name]}
 	{#if reason}
-		<Tooltip text={why[reason]}><span class="missing">–</span></Tooltip>
+		<Tooltip text={why[reason]}><span class="missing">{none}</span></Tooltip>
+	{:else if widest !== undefined}
+		<Meter value={0} label={none} {widest} idle />
+	{:else}
+		<span class="missing">{none}</span>
 	{/if}
 {/snippet}
 
@@ -234,7 +239,7 @@
 				<tr class:idle={state === 'idle'} style:height="{rowHeight}px">
 					<td>
 						<span class="name">
-							<Tooltip text="{unit.active} ({unit.sub})">
+							<Tooltip text={stateName(unit)}>
 								<span class="dot"><StatusDot {state} /></span>
 							</Tooltip>
 							<Tooltip text={unit.description || undefined}>
@@ -244,7 +249,8 @@
 					</td>
 					<td
 						>{#if use}<Meter value={use.cpu} widest={widest.cpu} />{:else}{@render missing(
-								unit
+								unit,
+								widest.cpu
 							)}{/if}</td
 					>
 					<td>
@@ -255,7 +261,7 @@
 								widest={widest.memory}
 							/>
 						{:else}
-							{@render missing(unit)}
+							{@render missing(unit, widest.memory)}
 						{/if}
 					</td>
 					<td class="tabular">

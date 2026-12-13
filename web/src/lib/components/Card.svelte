@@ -15,7 +15,7 @@
 
 <style>
 	.card {
-		border: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent);
+		border: 1px solid var(--color-divider);
 		border-radius: var(--radius);
 		background: var(--color-card);
 		box-shadow: var(--shadow-xs);

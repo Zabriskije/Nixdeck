@@ -25,6 +25,8 @@
 	--color-muted-bg: light-dark(oklch(95.444% 0.0015 60.26), oklch(28.124% 0.0038 67.67));
 	--color-accent: light-dark(oklch(95.368% 0.006 48.67), oklch(27.585% 0.0032 67.69));
 	--color-border: light-dark(oklch(88.993% 0.0052 67.76), oklch(29.122% 0.0025 67.73));
+	/* Lines inside and around cards, softer than the field borders. */
+	--color-divider: color-mix(in srgb, var(--color-border) 60%, transparent);
 	--color-input: light-dark(oklch(78.693% 0.0054 67.75), oklch(34.217% 0.0037 67.7));
 	--color-ring: light-dark(oklch(59.241% 0.0097 67.64), oklch(84.599% 0.0027 67.79));
 	--color-table-header: light-dark(oklch(97.748% 0.001 67.81), oklch(24.932% 0.0032 67.68));

@@ -219,6 +219,15 @@ func TestLinuxUnreadable(t *testing.T) {
 	}
 }
 
+func TestLinuxNothingRunning(t *testing.T) {
+	l := newLinux(machine(), units{{Name: "docker-off.service", ActiveState: "inactive"}}, engine{})
+	l.step(context.Background(), time.Unix(5000, 0))
+	s, _ := l.Sample(context.Background())
+	if c := s.Containers; c.Disk == nil || c.Net == nil || *c.Disk != (IO{}) || *c.Net != (IO{}) {
+		t.Errorf("containers' flows %+v %+v, want 0 with nothing running", c.Disk, c.Net)
+	}
+}
+
 func TestLinuxInfo(t *testing.T) {
 	l := newLinux(machine(), services, engine{})
 	i, _ := l.Info(context.Background())

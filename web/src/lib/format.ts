@@ -1,5 +1,8 @@
 // How numbers read on screen.
 
+/** In place of a number there is not. */
+export const none = '—';
+
 /** Three digits: two decimals under 10, one under 100, none from 100. */
 export function decimal(value: number): string {
 	return value.toFixed(value >= 100 ? 0 : value >= 10 ? 1 : 2);

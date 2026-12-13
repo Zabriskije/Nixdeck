@@ -31,7 +31,7 @@
 		height: 4rem;
 		margin: 1rem 0;
 		padding: 0 0.75rem 0 1.5rem;
-		border: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent);
+		border: 1px solid var(--color-divider);
 		border-radius: var(--radius-md);
 		background: var(--color-card);
 	}

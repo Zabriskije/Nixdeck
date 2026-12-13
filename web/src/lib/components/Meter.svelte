@@ -14,7 +14,7 @@
 	}: { value: number; label?: string; widest?: string; idle?: boolean } = $props();
 </script>
 
-<div class="meter tabular">
+<div class="meter tabular" class:idle>
 	<span class="label">
 		<span>{label ?? percent(value)}</span>
 		{#if widest}<span class="sizer" aria-hidden="true">{widest}</span>{/if}
@@ -41,6 +41,10 @@
 		> * {
 			grid-area: 1 / 1;
 		}
+	}
+
+	.idle .label {
+		color: var(--color-muted);
 	}
 
 	.sizer {

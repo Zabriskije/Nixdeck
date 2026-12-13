@@ -17,6 +17,21 @@ export function unitState(u: Unit): 'good' | 'warn' | 'crit' | 'idle' {
 	}
 }
 
+const stateNames: Record<string, string> = {
+	active: 'Running',
+	inactive: 'Stopped',
+	failed: 'Failed',
+	activating: 'Starting',
+	deactivating: 'Stopping',
+	reloading: 'Reloading',
+	refreshing: 'Refreshing'
+};
+
+/** The service's state in plain words, not systemd's. */
+export function stateName(u: Pick<Unit, 'active'>): string {
+	return stateNames[u.active] ?? u.active.charAt(0).toUpperCase() + u.active.slice(1);
+}
+
 /** The container's name: its service's, without the engine before it and the .service after. */
 export function displayName(u: Pick<Unit, 'name'>): string {
 	return u.name.replace(/^(docker|podman)-/, '').replace(/\.service$/, '');

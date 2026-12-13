@@ -18,8 +18,14 @@ func TestDemoAddsUpTheServices(t *testing.T) {
 	}
 
 	list, _ := units.Units(ctx)
-	if len(s.Units) != len(list) {
-		t.Fatalf("%d services measured, want all %d running ones", len(s.Units), len(list))
+	var running int
+	for _, u := range list {
+		if u.ActiveState == "active" {
+			running++
+		}
+	}
+	if len(s.Units) != running {
+		t.Fatalf("%d services measured, want all %d running ones", len(s.Units), running)
 	}
 	var cpu float64
 	for _, u := range list {
@@ -28,8 +34,8 @@ func TestDemoAddsUpTheServices(t *testing.T) {
 	if s.System.CPU < cpu {
 		t.Errorf("system CPU %.2f is below the services' %.2f", s.System.CPU, cpu)
 	}
-	if s.Containers.Total != len(list) || s.Containers.Running != len(list) {
-		t.Errorf("containers %d/%d, want %d/%d", s.Containers.Running, s.Containers.Total, len(list), len(list))
+	if s.Containers.Total != len(list) || s.Containers.Running != running {
+		t.Errorf("containers %d/%d, want %d/%d", s.Containers.Running, s.Containers.Total, running, len(list))
 	}
 	if s.System.Memory > s.System.MemoryTotal {
 		t.Errorf("memory %d above the total %d", s.System.Memory, s.System.MemoryTotal)

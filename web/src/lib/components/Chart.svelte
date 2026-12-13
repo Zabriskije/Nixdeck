@@ -9,6 +9,8 @@
 </script>
 
 <script lang="ts">
+	import { none } from '#lib/format.ts';
+
 	/**
 	 * A small area chart of one or more series over the last span, and of parts stacked one on
 	 * another under them. Hovering shows the moment under the pointer with its values; charts bound
@@ -18,7 +20,7 @@
 		times,
 		series,
 		stack = [],
-		stackColor,
+		whole,
 		rest,
 		span,
 		format,
@@ -31,8 +33,9 @@
 		series: Series[];
 		/** Parts of the first series, drawn stacked from the bottom. */
 		stack?: Series[];
-		/** Draws the parts as one area of this color; the tooltip still lists each. */
-		stackColor?: string;
+		/** The parts' total, drawn as one area in place of each part; the tooltip still lists each,
+		 * in its color. */
+		whole?: Series;
 		/** Names, in the tooltip, what the first series has beyond the stacked parts. */
 		rest?: string;
 		/** How much time the chart spans, in milliseconds, ending at the last time. */
@@ -72,7 +75,7 @@
 	const range = $derived.by(() => {
 		let low = Infinity;
 		let high = floor;
-		for (const values of [...series.map((s) => s.values), ...tops])
+		for (const values of [...series.map((s) => s.values), ...(whole ? [whole.values] : tops)])
 			for (const v of values) {
 				if (v === undefined) continue;
 				low = Math.min(low, v);
@@ -116,10 +119,8 @@
 
 	const drawn = $derived([
 		...series.map((s) => ({ ...s, ...paths(s.values) })),
-		...(stackColor
-			? tops.length
-				? [{ color: stackColor, ...paths(tops[tops.length - 1]) }]
-				: []
+		...(whole
+			? [{ ...whole, ...paths(whole.values) }]
 			: stack.map((s, n) => ({ ...s, ...paths(tops[n], tops[n - 1]) })))
 	]);
 
@@ -171,7 +172,7 @@
 		if (index === undefined) return [];
 		const i = index;
 		return stack
-			.map((s) => ({ ...s, color: stackColor ?? s.color, value: s.values[i] }))
+			.map((s) => ({ ...s, color: whole?.color ?? s.color, value: s.values[i] }))
 			.filter((p): p is Series & { value: number } => p.value !== undefined)
 			.toSorted((a, b) => b.value - a.value);
 	});
@@ -185,7 +186,14 @@
 	const pct = (v: number) => `${(x(v) / width) * 100}%`;
 </script>
 
-<div class="chart" bind:this={box} {onpointermove} {onpointerleave} role="presentation">
+<div
+	class="chart"
+	class:alone={!stack.length}
+	bind:this={box}
+	{onpointermove}
+	{onpointerleave}
+	role="presentation"
+>
 	<svg viewBox="0 0 {width} {height}" preserveAspectRatio="none" aria-hidden="true">
 		{#each drawn as s, n (n)}
 			<path class="area" class:part={n >= series.length} d={s.area} fill={s.color} />
@@ -205,13 +213,13 @@
 				></span>
 			{/if}
 		{/each}
-		{@const top = stackColor ? tops.at(-1)?.[index] : undefined}
+		{@const top = whole?.values[index]}
 		{#if top !== undefined}
 			<span
 				class="dot"
 				style:left={pct(times[index])}
 				style:top="{(y(top) / height) * 100}%"
-				style:background={stackColor}
+				style:background={whole?.color}
 			></span>
 		{/if}
 	{/if}
@@ -223,14 +231,14 @@
 				<span class="row">
 					<span class="swatch area" style:--swatch={s.color}></span>
 					<span class="label">{s.label}</span>
-					<span class="value tabular">{v === undefined ? '–' : format(v)}</span>
+					<span class="value tabular">{v === undefined ? none : format(v)}</span>
 				</span>
 			{/each}
 			{#if parts.length}
 				<span class="parts">
 					{#each parts as p (p.label)}
 						<span class="row">
-							<span class="swatch" class:part={stackColor} style:--swatch={p.color}></span>
+							<span class="swatch" class:part={whole} style:--swatch={p.color}></span>
 							<span class="label">{p.label}</span>
 							<span class="value tabular">{format(p.value)}</span>
 						</span>
@@ -250,8 +258,14 @@
 
 <style>
 	.chart {
+		--area: 30%;
 		position: relative;
 		height: 2.75rem;
+
+		/* Without the parts' fuller area inside, a light one alone looks fainter than the others. */
+		&.alone {
+			--area: 45%;
+		}
 	}
 
 	svg {
@@ -262,7 +276,7 @@
 	}
 
 	.area {
-		fill-opacity: 0.3;
+		fill-opacity: var(--area);
 
 		&.part {
 			fill-opacity: 0.55;
@@ -343,7 +357,7 @@
 		}
 
 		&.area {
-			background: color-mix(in oklch, var(--swatch) 30%, transparent);
+			background: color-mix(in oklch, var(--swatch) var(--area), transparent);
 		}
 
 		&.part {

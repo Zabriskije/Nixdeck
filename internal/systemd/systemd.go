@@ -1,5 +1,5 @@
 // Package systemd runs the containers' services: the real ones over D-Bus (Connect), or a made-up
-// set that changes by itself, for working on a machine without systemd (NewDemo).
+// set that changes only when acted on, for working on a machine without systemd (NewDemo).
 package systemd
 
 import (
