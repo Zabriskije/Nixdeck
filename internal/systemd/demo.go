@@ -7,8 +7,8 @@ import (
 	"time"
 )
 
-// Demo is a made-up set of services that change by themselves, for working where there is no
-// systemd (a Mac): `sysdeck -demo`.
+// Demo is a made-up set of containers' services that change by themselves, for working where
+// there is no systemd (a Mac): `sysdeck -demo`.
 type Demo struct {
 	mu       sync.Mutex
 	units    map[string]Unit
@@ -19,19 +19,13 @@ type Demo struct {
 func NewDemo(ctx context.Context, interval time.Duration) *Demo {
 	d := &Demo{units: map[string]Unit{}, watchers: map[chan Change]struct{}{}}
 	for _, u := range []struct{ name, description string }{
-		{"cockpit.service", "Cockpit Web Service"},
-		{"docker.service", "Docker Application Container Engine"},
 		{"docker-caddy.service", "Container caddy"},
 		{"docker-glance.service", "Container glance"},
-		{"docker-plex-server.service", "Container plex-server"},
-		{"docker-sillytavern.service", "Container sillytavern"},
-		{"docker-yapper.service", "Container yapper"},
-		{"minidlna.service", "MiniDLNA Server"},
-		{"nfs-server.service", "NFS server and services"},
-		{"nix-daemon.service", "Nix Daemon"},
-		{"sshd.service", "SSH Daemon"},
+		{"docker-grafana.service", "Container grafana"},
+		{"docker-immich.service", "Container immich"},
+		{"docker-jellyfin.service", "Container jellyfin"},
 	} {
-		d.units[u.name] = newUnit(u.name, u.description, "loaded", "active", "running")
+		d.units[u.name] = Unit{u.name, u.description, "loaded", "active", "running"}
 	}
 	go func() {
 		tick := time.NewTicker(interval)

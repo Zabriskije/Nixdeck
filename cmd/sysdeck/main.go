@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -24,16 +25,17 @@ import (
 
 func main() {
 	listen := flag.String("listen", "127.0.0.1:9898", "address to listen on")
-	demo := flag.Bool("demo", false, "show made-up services instead of the system's (no systemd needed)")
+	demo := flag.Bool("demo", false, "show made-up containers instead of the system's (no systemd needed)")
+	units := flag.String("containers", "", "the containers' services, comma separated (docker-caddy.service,...); the NixOS module sets it")
 	flag.Parse()
 
-	if err := run(*listen, *demo); err != nil {
+	if err := run(*listen, *demo, strings.FieldsFunc(*units, func(r rune) bool { return r == ',' })); err != nil {
 		slog.Error(meta.Name+" stopped", "error", err)
 		os.Exit(1)
 	}
 }
 
-func run(listen string, demo bool) error {
+func run(listen string, demo bool, containerUnits []string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
@@ -43,7 +45,10 @@ func run(listen string, demo bool) error {
 		units = systemd.NewDemo(ctx, 3*time.Second)
 		stats = metrics.NewDemo(ctx, units, 2*time.Second)
 	} else {
-		bus, err := systemd.Connect(ctx)
+		if len(containerUnits) == 0 {
+			slog.Warn("no containers given: set -containers, or enable the NixOS module")
+		}
+		bus, err := systemd.Connect(ctx, containerUnits)
 		if err != nil {
 			return fmt.Errorf("%w (no systemd here? run with -demo)", err)
 		}

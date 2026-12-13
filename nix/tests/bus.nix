@@ -1,27 +1,46 @@
-# The real Bus against a real systemd, as the module runs it: unprivileged, acting through polkit.
+# The real Bus against a real systemd, as the module runs it: unprivileged, showing only the
+# containers' services, acting on them through polkit.
 self:
 { pkgs, ... }:
+let
+  image = import ./image.nix pkgs;
+in
 {
   name = "sysdeck-bus";
 
   nodes.machine =
     { pkgs, ... }:
     {
+      imports = [ self.nixosModules.default ];
+      services.sysdeck.enable = true;
       environment.systemPackages = [ pkgs.curl ];
+      virtualisation.memorySize = 1536;
 
+      virtualisation.oci-containers = {
+        backend = "docker";
+        containers.ticker = {
+          image = "ticker:latest";
+          imageFile = image;
+        };
+        # Not started with the machine: systemd may let its service go, and it is still listed.
+        containers.idle = {
+          image = "ticker:latest";
+          imageFile = image;
+          autoStart = false;
+        };
+      };
+
+      # Not a container: never shown, never run.
       systemd.services.sample = {
-        description = "Sample service";
         wantedBy = [ "multi-user.target" ];
         serviceConfig.ExecStart = "${pkgs.coreutils}/bin/sleep infinity";
       };
-
-      imports = [ self.nixosModules.default ];
-      services.sysdeck.enable = true;
     };
 
   testScript = ''
     import json
 
+    machine.wait_for_unit("docker-ticker.service")
     machine.wait_for_unit("sample.service")
     machine.wait_for_unit("sysdeck.service")
     machine.wait_for_open_port(9898)
@@ -32,53 +51,60 @@ self:
             f"grep -A1 '^event: {event}$' /tmp/events | grep -qE '{pattern}'", timeout=30
         )
 
-    with subtest("lists the services"):
-        units = json.loads(machine.succeed("curl -sf http://127.0.0.1:9898/api/units"))
-        sample = next(u for u in units if u["name"] == "sample.service")
-        assert sample["active"] == "active", sample
-
-    machine.succeed("systemd-run --unit=watch curl -sN -o /tmp/events http://127.0.0.1:9898/api/events")
-
-    with subtest("sends the list first"):
-        wait_event("snapshot", "sample.service", "active")
-
-    with subtest("follows a stop and a start"):
-        machine.succeed("systemctl stop sample.service")
-        wait_event("unit", "sample.service", "inactive")
-        machine.succeed("systemctl start sample.service")
-        wait_event("unit", "sample.service", "active")
-
-    with subtest("sees a new service and its removal"):
-        machine.succeed("systemd-run --unit=fresh sleep 600")
-        wait_event("unit", "fresh.service", "active")
-        machine.succeed("systemctl stop fresh.service")
-        wait_event("removed", "fresh.service")
-
     def act(name, action):
         return machine.succeed(
             f"curl -s -o /dev/null -w '%{{http_code}}' -X POST http://127.0.0.1:9898/api/units/{name}/{action}"
         )
 
-    with subtest("stops, starts and restarts through polkit"):
-        assert act("sample.service", "stop") == "202"
-        machine.wait_until_fails("systemctl is-active sample.service", timeout=30)
-        assert act("sample.service", "start") == "202"
-        machine.wait_until_succeeds("systemctl is-active sample.service", timeout=30)
-        pid = machine.succeed("systemctl show -P MainPID sample.service")
-        assert act("sample.service", "restart") == "202"
-        machine.wait_until_succeeds(f"test $(systemctl show -P MainPID sample.service) != {pid}", timeout=30)
+    with subtest("lists the containers and nothing else"):
+        units = json.loads(machine.succeed("curl -sf http://127.0.0.1:9898/api/units"))
+        state = {u["name"]: u["active"] for u in units}
+        assert state == {"docker-idle.service": "inactive", "docker-ticker.service": "active"}, units
 
-    with subtest("answers what systemd says"):
+    machine.succeed("systemd-run --unit=watch curl -sN -o /tmp/events http://127.0.0.1:9898/api/events")
+
+    with subtest("sends the list first"):
+        wait_event("snapshot", "docker-ticker.service", "active")
+
+    with subtest("follows a stop and a start, and nothing else"):
+        machine.succeed("systemd-run --unit=fresh sleep 600")
+        machine.succeed("systemctl stop docker-ticker.service")
+        wait_event("unit", "docker-ticker.service", "inactive")
+        machine.succeed("systemctl start docker-ticker.service")
+        wait_event("unit", "docker-ticker.service", "active")
+        machine.succeed("systemctl stop fresh.service sample.service && systemctl start sample.service")
+        machine.fail("grep -qE 'fresh|sample' /tmp/events")
+
+    with subtest("stops, starts and restarts through polkit"):
+        assert act("docker-ticker.service", "stop") == "202"
+        machine.wait_until_fails("systemctl is-active docker-ticker.service", timeout=30)
+        assert act("docker-ticker.service", "start") == "202"
+        machine.wait_until_succeeds("systemctl is-active docker-ticker.service", timeout=30)
+        pid = machine.succeed("systemctl show -P MainPID docker-ticker.service")
+        assert act("docker-ticker.service", "restart") == "202"
+        machine.wait_until_succeeds(
+            f"test $(systemctl show -P MainPID docker-ticker.service) != {pid}", timeout=30
+        )
+        assert act("docker-idle.service", "start") == "202"
+        machine.wait_until_succeeds("systemctl is-active docker-idle.service", timeout=60)
+
+    with subtest("refuses what is not a container's service"):
+        assert act("sample.service", "stop") == "404"
         assert act("nope.service", "start") == "404"
-        assert act("sample.service", "mask") == "404"
+        assert act("docker-ticker.service", "mask") == "404"
+        machine.succeed("systemctl is-active sample.service")
 
     with subtest("polkit allows the app nothing more"):
         as_app = "systemd-run --wait --pipe -p DynamicUser=yes -p User=sysdeck systemctl --no-ask-password"
-        machine.succeed(f"{as_app} restart sample.service")
-        machine.fail(f"{as_app} kill sample.service")
+        machine.succeed(f"{as_app} restart docker-ticker.service")
+        machine.fail(f"{as_app} stop sample.service")
+        machine.fail(f"{as_app} kill docker-ticker.service")
+        machine.fail(f"{as_app} disable docker-ticker.service")
         machine.fail(f"{as_app} start sysinit.target")
-        machine.fail(f"{as_app} disable sample.service")
-        machine.fail("systemd-run --wait --pipe -p DynamicUser=yes -p User=other systemctl --no-ask-password stop sample.service")
+        machine.fail(
+            "systemd-run --wait --pipe -p DynamicUser=yes -p User=other systemctl --no-ask-password stop docker-ticker.service"
+        )
+        machine.succeed("systemctl is-active sample.service")
 
     with subtest("sends the list again after a reload"):
         machine.succeed("systemctl daemon-reload")

@@ -74,7 +74,6 @@ var statsEvery = 5 * time.Second
 // events streams the services as Server-Sent Events:
 //   - snapshot: the whole list, first and again after systemd reloads;
 //   - unit: one service's new state;
-//   - removed: {"name"} of a service that left the list;
 //   - stats: the numbers (metrics.Sample), first and then every statsEvery, when stats is not nil.
 //
 // When the stream ends the browser's EventSource reconnects and starts again from a snapshot.
@@ -140,12 +139,9 @@ func events(units systemd.Manager, stats metrics.Source) http.HandlerFunc {
 					return
 				}
 				var sent bool
-				switch {
-				case c.Reset:
+				if c.Reset {
 					sent = snapshot()
-				case c.Removed:
-					sent = send("removed", map[string]string{"name": c.Unit.Name})
-				default:
+				} else {
 					sent = send("unit", c.Unit)
 				}
 				if !sent {

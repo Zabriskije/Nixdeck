@@ -57,17 +57,17 @@ func machine() fstest.MapFS {
 		"nix/var/nix/profiles/system-11-link": link("/nix/store/a-system", time.Unix(1000, 0)),
 		"nix/var/nix/profiles/system-12-link": link("/nix/store/b-system", time.Unix(2000, 0)),
 
+		// A service not in the list: never measured.
 		cg + "system.slice/web.service/cpu.stat":       file("usage_usec 1000000\n"),
 		cg + "system.slice/web.service/memory.current": file("5000\n"),
-		cg + "system.slice/web.service/memory.stat":    file("anon 3000\ninactive_file 1000\n"),
-		cg + "system.slice/web.service/io.stat":        file("259:0 rbytes=100 wbytes=200 rios=1 wios=1\n"),
-		cg + "system.slice/web.service/cgroup.procs":   file("10\n"),
 
 		cg + "system.slice/docker-app.service/cpu.stat":       file("usage_usec 1000\n"),
 		cg + "system.slice/docker-app.service/memory.current": file("100\n"),
 		cg + "system.slice/docker-app.service/cgroup.procs":   file("20\n"),
 		cg + "system.slice/docker-abc.scope/cpu.stat":         file("usage_usec 2000000\n"),
-		cg + "system.slice/docker-abc.scope/memory.current":   file("9000\n"),
+		cg + "system.slice/docker-abc.scope/memory.current":   file("10000\n"),
+		cg + "system.slice/docker-abc.scope/memory.stat":      file("anon 8000\ninactive_file 1000\n"),
+		cg + "system.slice/docker-abc.scope/io.stat":          file("259:0 rbytes=100 wbytes=200 rios=1 wios=1\n"),
 		cg + "system.slice/docker-abc.scope/cgroup.procs":     file("30\n"),
 		"proc/30/net/dev": file("h\nh\n    lo: 7 0 0 0 0 0 0 0 7 0 0 0 0 0 0 0\n  eth0: 50 0 0 0 0 0 0 0 60 0 0 0 0 0 0 0\n"),
 
@@ -81,10 +81,9 @@ func machine() fstest.MapFS {
 }
 
 var services = units{
-	{Name: "web.service", ActiveState: "active"},
-	{Name: "docker-app.service", ActiveState: "active", Container: true},
-	{Name: "docker-lost.service", ActiveState: "active", Container: true},
-	{Name: "docker-off.service", ActiveState: "inactive", Container: true},
+	{Name: "docker-app.service", ActiveState: "active"},
+	{Name: "docker-lost.service", ActiveState: "active"},
+	{Name: "docker-off.service", ActiveState: "inactive"},
 }
 
 func near(t *testing.T, what string, got, want float64) {
@@ -107,9 +106,8 @@ func TestLinuxReadsTheMachine(t *testing.T) {
 	root["proc/stat"] = file("cpu  200 0 200 1500 100 0 0 0 0 0\n")
 	root["proc/diskstats"] = file("259 0 nvme0n1 1 0 30 0 1 0 60 0 0 0 0\n")
 	root["proc/net/dev"] = file("h\nh\n  eth0: 3000 0 0 0 0 0 0 0 6000 0 0 0 0 0 0 0\n")
-	root[cg+"web.service/cpu.stat"] = file("usage_usec 2000000\n")
-	root[cg+"web.service/io.stat"] = file("259:0 rbytes=300 wbytes=600\n")
 	root[cg+"docker-abc.scope/cpu.stat"] = file("usage_usec 3000000\n")
+	root[cg+"docker-abc.scope/io.stat"] = file("259:0 rbytes=300 wbytes=600\n")
 	root["proc/30/net/dev"] = file("h\nh\n  eth0: 250 0 0 0 0 0 0 0 460 0 0 0 0 0 0 0\n")
 	l.step(ctx, start.Add(2*time.Second))
 	s, _ := l.Sample(ctx)
@@ -130,22 +128,20 @@ func TestLinuxReadsTheMachine(t *testing.T) {
 		t.Errorf("disk space %d of %d", s.System.DiskUsed, s.System.DiskTotal)
 	}
 
-	web := s.Units["web.service"]
-	// 1 s of processor time in 2 s on 2 processors.
-	near(t, "web CPU", web.CPU, 25)
-	if web.Memory != 4000 {
-		t.Errorf("web memory %d, want 4000 without the page cache", web.Memory)
-	}
-	near(t, "web disk read", web.Disk.In, 100)
-	if web.Net != nil {
-		t.Errorf("web network %+v: a plain service shares the machine's", web.Net)
+	if _, ok := s.Units["web.service"]; ok {
+		t.Error("a service not in the list has numbers")
 	}
 
 	app := s.Units["docker-app.service"]
+	// 1 s of processor time in 2 s on 2 processors.
 	near(t, "app CPU", app.CPU, 25)
 	if app.Memory != 9000 {
-		t.Errorf("app memory %d, want the container's 9000 without its client's", app.Memory)
+		t.Errorf("app memory %d, want the container's 9000, without its client's or the page cache", app.Memory)
 	}
+	if app.Disk == nil {
+		t.Fatal("app disk not measured")
+	}
+	near(t, "app disk read", app.Disk.In, 100)
 	if app.Net == nil {
 		t.Fatal("app network not measured")
 	}

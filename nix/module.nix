@@ -8,10 +8,13 @@ self:
 }:
 let
   cfg = config.services.sysdeck;
+  oci = config.virtualisation.oci-containers;
+  # The services oci-containers makes, one per container: the only ones the app shows and runs.
+  units = map (name: "${oci.backend}-${name}.service") (lib.attrNames oci.containers);
 in
 {
   options.services.sysdeck = {
-    enable = lib.mkEnableOption "Sysdeck, a web app to see and run the systemd services";
+    enable = lib.mkEnableOption "Sysdeck, a web app to see and run the oci-containers containers";
 
     package = lib.mkOption {
       type = lib.types.package;
@@ -28,14 +31,14 @@ in
   };
 
   config = lib.mkIf cfg.enable {
-    # Start, stop and restart services, nothing more. The user is the service's DynamicUser,
-    # named after it.
+    # Start, stop and restart the containers' services, nothing more. The user is the service's
+    # DynamicUser, named after it.
     security.polkit.enable = true;
     security.polkit.extraConfig = ''
       polkit.addRule(function (action, subject) {
         if (action.id == "org.freedesktop.systemd1.manage-units" &&
             subject.user == "sysdeck" &&
-            /\.service$/.test(action.lookup("unit")) &&
+            ${builtins.toJSON units}.indexOf(action.lookup("unit")) >= 0 &&
             ["start", "stop", "restart"].indexOf(action.lookup("verb")) >= 0) {
           return polkit.Result.YES;
         }
@@ -51,6 +54,8 @@ in
           (lib.getExe cfg.package)
           "-listen"
           cfg.listen
+          "-containers"
+          (lib.concatStringsSep "," units)
         ];
         DynamicUser = true;
         # The container engines' sockets, to tell which container is whose. Like Docker's and

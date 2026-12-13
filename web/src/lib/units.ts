@@ -17,7 +17,7 @@ export function unitState(u: Unit): 'good' | 'warn' | 'crit' | 'idle' {
 	}
 }
 
-/** The name as people say it: without the .service every one of them has. */
+/** The container's name: its service's, without the engine before it and the .service after. */
 export function displayName(u: Unit): string {
-	return u.name.replace(/\.service$/, '');
+	return u.name.replace(/^(docker|podman)-/, '').replace(/\.service$/, '');
 }

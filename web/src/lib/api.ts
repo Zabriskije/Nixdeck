@@ -6,7 +6,6 @@ export type Unit = {
 	load: string;
 	active: string;
 	sub: string;
-	container: boolean;
 };
 
 /** Bytes per second: read and written for a disk, received and sent for a network. */

@@ -29,7 +29,6 @@ export { default as NixosIcon } from '~icons/simple-icons/nixos';
 export { default as RebuiltIcon } from '~icons/lucide/hammer';
 export { default as RestartIcon } from '~icons/lucide/rotate-cw';
 export { default as SearchIcon } from '~icons/lucide/search';
-export { default as ServiceIcon } from '~icons/lucide/square-terminal';
 export { default as SortIcon } from '~icons/lucide/arrow-up-down';
 export { default as StartIcon } from '~icons/lucide/play';
 export { default as StopIcon } from '~icons/lucide/square';

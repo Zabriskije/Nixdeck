@@ -22,7 +22,6 @@
 		MenuIcon,
 		NetIcon,
 		RestartIcon,
-		ServiceIcon,
 		SortIcon,
 		StartIcon,
 		StopIcon,
@@ -35,7 +34,7 @@
 
 	type Key = 'name' | 'cpu' | 'memory' | 'disk' | 'net';
 	const columns: { key: Key; name: string; icon: IconComponent }[] = [
-		{ key: 'name', name: 'Service', icon: ServiceIcon },
+		{ key: 'name', name: 'Container', icon: ContainerIcon },
 		{ key: 'cpu', name: 'CPU', icon: CpuIcon },
 		{ key: 'memory', name: 'Memory', icon: MemoryIcon },
 		{ key: 'disk', name: 'Disk', icon: DiskIoIcon },
@@ -89,7 +88,7 @@
 				return sign * (x < y ? -1 : x > y ? 1 : 0);
 			});
 		}
-		// Services without a number go last either way.
+		// Containers without a number go last either way.
 		return list.sort((a, b) => {
 			const x = sortValue[key](a);
 			const y = sortValue[key](b);
@@ -132,11 +131,11 @@
 	</Tooltip>
 {/snippet}
 
-<Card class="services">
+<Card class="containers">
 	<div class="head">
 		<div class="title">
-			<h2>All Services</h2>
-			<p>Every service on this machine, kept up to date as it changes.</p>
+			<h2>All Containers</h2>
+			<p>Every container on this machine, kept up to date as it changes.</p>
 		</div>
 		<div class="filter">
 			<input id={filterId} placeholder="Filter..." bind:value={filter} autocomplete="off" />
@@ -186,9 +185,6 @@
 								<Tooltip text={unit.description || undefined}>
 									<span class="text">{displayName(unit)}</span>
 								</Tooltip>
-								{#if unit.container}
-									<Tooltip text="Container"><span class="kind"><ContainerIcon /></span></Tooltip>
-								{/if}
 							</span>
 						</td>
 						<td
@@ -234,10 +230,8 @@
 									>
 										Copy name
 									</MenuItem>
-									{#if unit.container}
-										<MenuItem icon={EditIcon} disabled>Edit</MenuItem>
-										<MenuItem icon={DeleteIcon} disabled>Delete</MenuItem>
-									{/if}
+									<MenuItem icon={EditIcon} disabled>Edit</MenuItem>
+									<MenuItem icon={DeleteIcon} disabled>Delete</MenuItem>
 								</Menu>
 							</div>
 						</td>
@@ -245,7 +239,8 @@
 				{:else}
 					<tr>
 						<td colspan={columns.length + 1} class="empty">
-							{#if live.ready}No services found.{:else}<span class="loading"><Spinner /></span>{/if}
+							{#if live.ready}No containers found.{:else}<span class="loading"><Spinner /></span
+								>{/if}
 						</td>
 					</tr>
 				{/each}
@@ -255,7 +250,7 @@
 </Card>
 
 <style>
-	:global(.services) {
+	:global(.containers) {
 		padding: 1.5rem;
 	}
 
@@ -440,12 +435,6 @@
 	.text {
 		overflow: hidden;
 		text-overflow: ellipsis;
-	}
-
-	.kind {
-		display: inline-flex;
-		color: var(--color-muted);
-		font-size: 0.875rem;
 	}
 
 	.actions {

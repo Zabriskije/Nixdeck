@@ -1,4 +1,4 @@
-// Package metrics reads what the machine is and how busy it is, as a whole and per service: the
+// Package metrics reads what the machine is and how busy it is, as a whole and per container: the
 // real numbers on Linux (NewLinux), or made-up ones anywhere (NewDemo).
 package metrics
 
@@ -80,7 +80,7 @@ type Containers struct {
 type Sample struct {
 	System     System     `json:"system"`
 	Containers Containers `json:"containers"`
-	// Units holds the running services, by name.
+	// Units holds the running containers, by their service's name.
 	Units map[string]Usage `json:"units"`
 }
 

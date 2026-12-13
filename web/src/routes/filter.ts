@@ -1,4 +1,4 @@
-// The services' filter field, which the header's Search button and ⌘K / Ctrl+K reach.
+// The containers' filter field, which the header's Search button and ⌘K / Ctrl+K reach.
 
 export const filterId = 'service-filter';
 

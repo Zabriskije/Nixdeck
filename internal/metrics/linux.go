@@ -125,10 +125,8 @@ func (l *Linux) step(ctx context.Context, now time.Time) {
 	s.System.Disk = rate(&snap.disk, previous(prev, func(p *snapshot) *counter { return &p.disk }), elapsed)
 	s.System.Net = rate(&snap.net, previous(prev, func(p *snapshot) *counter { return &p.net }), elapsed)
 
+	s.Containers.Total = len(units)
 	for _, u := range units {
-		if u.Container {
-			s.Containers.Total++
-		}
 		if u.ActiveState != "active" {
 			continue
 		}
@@ -148,25 +146,23 @@ func (l *Linux) step(ctx context.Context, now time.Time) {
 		use.Disk = rate(t.disk, before.disk, elapsed)
 		use.Net = rate(t.net, before.net, elapsed)
 		s.Units[u.Name] = use
-		if u.Container {
-			s.Containers.Running++
-			add(&s.Containers.Usage, use)
-		}
+		s.Containers.Running++
+		add(&s.Containers.Usage, use)
 	}
 
 	l.sample = s
 	l.last = snap
 }
 
-// read is one service's totals and memory. A container's service is read only with its
-// container known: then the numbers and the network are the container's.
+// read is one container's totals and memory, read only with the container known to its engine:
+// its service alone holds just the engine's client.
 func (l *Linux) read(u systemd.Unit, cgroups map[string]string, byUnit map[string]containers.Container) (totals, uint64, bool) {
 	dir, ok := cgroups[u.Name]
 	if !ok {
 		return totals{}, 0, false
 	}
 	c, known := byUnit[u.Name]
-	if u.Container && !known {
+	if !known {
 		return totals{}, 0, false
 	}
 	r, ok := readGroup(l.root, dir)
@@ -174,9 +170,6 @@ func (l *Linux) read(u systemd.Unit, cgroups map[string]string, byUnit map[strin
 		return totals{}, 0, false
 	}
 	t := totals{cpu: r.cpu, disk: r.disk}
-	if !known {
-		return t, r.memory, true
-	}
 
 	// Docker puts the container in a scope of its own beside the service; Podman may nest it.
 	own := ""

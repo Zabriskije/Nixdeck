@@ -1,19 +1,9 @@
-# The real numbers: the machine's, a service's, and a container's under each engine, through the
-# module as a user would set it up.
+# The real numbers: the machine's and a container's under each engine, through the module as a
+# user would set it up.
 self:
 { pkgs, ... }:
 let
-  # Built here: the VMs have no internet to pull from.
-  image = pkgs.dockerTools.buildImage {
-    name = "ticker";
-    tag = "latest";
-    copyToRoot = [ pkgs.busybox ];
-    config.Cmd = [
-      "sh"
-      "-c"
-      "while true; do echo tick; sleep 1; done"
-    ];
-  };
+  image = import ./image.nix pkgs;
 
   node = backend: {
     imports = [ self.nixosModules.default ];
@@ -79,9 +69,6 @@ in
             assert 0 < s["system"]["memory"] < s["system"]["memoryTotal"], s["system"]
             assert s["system"]["diskTotal"] > 0, s["system"]
 
-        with subtest(f"{backend}: a service"):
-            until(machine, lambda s: s["units"].get("busy.service", {}).get("cpu", 0) > 10, "busy.service not busy")
-
         with subtest(f"{backend}: a container, through the engine's socket"):
             s = until(
                 machine,
@@ -89,5 +76,6 @@ in
                 f"{unit} not measured",
             )
             assert s["containers"]["running"] == 1 and s["containers"]["total"] == 1, s["containers"]
+            assert "busy.service" not in s["units"], s["units"]
   '';
 }

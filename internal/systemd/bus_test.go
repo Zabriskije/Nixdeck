@@ -10,17 +10,22 @@ import (
 
 // The cases that need no answer from systemd: the ones that read a unit run in the system tests.
 func TestToChange(t *testing.T) {
-	path := dbus.ObjectPath("/org/freedesktop/systemd1/unit/sshd_2eservice")
+	path := dbus.ObjectPath("/org/freedesktop/systemd1/unit/docker_2dcaddy_2eservice")
+	known := map[string]bool{"docker-caddy.service": true}
 	cases := []struct {
 		label  string
 		signal dbus.Signal
 		want   Change
 		ok     bool
 	}{
-		{"service removed", dbus.Signal{Name: managerIface + ".UnitRemoved", Body: []any{"sshd.service", path}},
-			Change{Unit: Unit{Name: "sshd.service"}, Removed: true}, true},
-		{"other unit removed", dbus.Signal{Name: managerIface + ".UnitRemoved", Body: []any{"tmp.mount", path}},
+		{"known service let go of", dbus.Signal{Name: managerIface + ".UnitRemoved", Body: []any{"docker-caddy.service", path}},
 			Change{}, false},
+		{"other service new", dbus.Signal{Name: managerIface + ".UnitNew", Body: []any{"sshd.service", path}},
+			Change{}, false},
+		{"other service changed", dbus.Signal{
+			Name: "org.freedesktop.DBus.Properties.PropertiesChanged",
+			Path: "/org/freedesktop/systemd1/unit/sshd_2eservice",
+		}, Change{}, false},
 		{"reload starts", dbus.Signal{Name: managerIface + ".Reloading", Body: []any{true}}, Change{}, false},
 		{"reload done", dbus.Signal{Name: managerIface + ".Reloading", Body: []any{false}}, Change{Reset: true}, true},
 		{"other unit changed", dbus.Signal{
@@ -30,7 +35,7 @@ func TestToChange(t *testing.T) {
 		{"job signal", dbus.Signal{Name: managerIface + ".JobNew"}, Change{}, false},
 	}
 	for _, c := range cases {
-		got, ok := toChange(context.Background(), nil, &c.signal)
+		got, ok := toChange(context.Background(), nil, &c.signal, known)
 		if got != c.want || ok != c.ok {
 			t.Errorf("%s: got %+v %v, want %+v %v", c.label, got, ok, c.want, c.ok)
 		}
@@ -56,5 +61,14 @@ func TestActError(t *testing.T) {
 	}
 	if actError(nil, "x.service", Start) != nil {
 		t.Error("nil: not nil")
+	}
+}
+
+func TestActOnlyOnKnownServices(t *testing.T) {
+	b := &Bus{known: map[string]bool{"docker-caddy.service": true}}
+	for _, name := range []string{"sshd.service", "systemd-poweroff.service"} {
+		if err := b.Act(t.Context(), name, Start); !errors.Is(err, ErrNoUnit) {
+			t.Errorf("%s: got %v", name, err)
+		}
 	}
 }

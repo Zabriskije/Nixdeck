@@ -14,7 +14,7 @@
 	import { live } from '#lib/live.svelte.ts';
 	import { meta } from '#lib/meta.ts';
 	import InfoBar from './InfoBar.svelte';
-	import ServicesTable from './ServicesTable.svelte';
+	import ContainersTable from './ContainersTable.svelte';
 	import UsageCard, { type Stat } from './UsageCard.svelte';
 
 	live.connect();
@@ -92,7 +92,7 @@
 			icon={ContainerIcon}
 			stats={containers}
 		/>{/if}
-	<ServicesTable />
+	<ContainersTable />
 </main>
 
 <style>

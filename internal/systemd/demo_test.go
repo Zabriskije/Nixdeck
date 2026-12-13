@@ -60,10 +60,10 @@ func TestDemoWatchEndsWithContext(t *testing.T) {
 func TestDemoActs(t *testing.T) {
 	d := NewDemo(t.Context(), never)
 	changes, _ := d.Watch(t.Context())
-	if err := d.Act(t.Context(), "sshd.service", Stop); err != nil {
+	if err := d.Act(t.Context(), "docker-caddy.service", Stop); err != nil {
 		t.Fatal(err)
 	}
-	if c := <-changes; c.Unit.Name != "sshd.service" || c.Unit.ActiveState != "deactivating" {
+	if c := <-changes; c.Unit.Name != "docker-caddy.service" || c.Unit.ActiveState != "deactivating" {
 		t.Fatalf("got %+v", c)
 	}
 	if err := d.Act(t.Context(), "nope.service", Start); !errors.Is(err, ErrNoUnit) {

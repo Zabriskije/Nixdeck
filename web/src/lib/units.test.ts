@@ -3,12 +3,11 @@ import type { Unit } from './api.ts';
 import { displayName, unitState } from './units.ts';
 
 const unit = (active: string): Unit => ({
-	name: 'sshd.service',
+	name: 'docker-plex-server.service',
 	description: '',
 	load: 'loaded',
 	active,
-	sub: '',
-	container: false
+	sub: ''
 });
 
 describe('unitState', () => {
@@ -21,7 +20,7 @@ describe('unitState', () => {
 });
 
 describe('displayName', () => {
-	it('drops the .service suffix', () => {
-		expect(displayName(unit('active'))).toBe('sshd');
+	it('keeps only the container', () => {
+		expect(displayName(unit('active'))).toBe('plex-server');
 	});
 });

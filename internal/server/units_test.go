@@ -103,7 +103,6 @@ func TestEvents(t *testing.T) {
 	}{
 		{nil, "snapshot", `[{"name":"sshd.service",`},
 		{&systemd.Change{Unit: systemd.Unit{Name: "sshd.service", ActiveState: "failed"}}, "unit", `"active":"failed"`},
-		{&systemd.Change{Unit: systemd.Unit{Name: "sshd.service"}, Removed: true}, "removed", `{"name":"sshd.service"}`},
 		{&systemd.Change{Reset: true}, "snapshot", `[{"name":"sshd.service",`},
 	}
 	for _, s := range steps {

@@ -16,18 +16,25 @@ const (
 	unitPaths    = dbus.ObjectPath("/org/freedesktop/systemd1/unit")
 )
 
-// Bus is the system's systemd, reached over the D-Bus system bus. Reading needs no privilege.
+// Bus is the system's systemd, reached over the D-Bus system bus, for the given services only.
+// Reading needs no privilege.
 type Bus struct {
-	conn *dbus.Conn
+	conn  *dbus.Conn
+	names []string
+	known map[string]bool
 }
 
-// Connect opens a connection to the system bus.
-func Connect(ctx context.Context) (*Bus, error) {
+// Connect opens a connection to the system bus, for the services named (the containers' ones).
+func Connect(ctx context.Context, names []string) (*Bus, error) {
 	conn, err := dbus.ConnectSystemBus(dbus.WithContext(ctx))
 	if err != nil {
 		return nil, fmt.Errorf("connect to the D-Bus system bus: %w", err)
 	}
-	return &Bus{conn: conn}, nil
+	known := make(map[string]bool, len(names))
+	for _, n := range names {
+		known[n] = true
+	}
+	return &Bus{conn: conn, names: names, known: known}, nil
 }
 
 // Close closes the connection.
@@ -35,7 +42,7 @@ func (b *Bus) Close() error {
 	return b.conn.Close()
 }
 
-// unitRow is one row of ListUnitsByPatterns' answer, in the order of its a(ssssssouso).
+// unitRow is one row of ListUnitsByNames' answer, in the order of its a(ssssssouso).
 type unitRow struct {
 	Name, Description, LoadState, ActiveState, SubState, Following string
 	Path                                                           dbus.ObjectPath
@@ -44,17 +51,25 @@ type unitRow struct {
 	JobPath                                                        dbus.ObjectPath
 }
 
+// Units asks by name, which also loads a stopped service systemd had let go of: a container
+// that does not start with the machine is still listed.
 func (b *Bus) Units(ctx context.Context) ([]Unit, error) {
+	if len(b.names) == 0 {
+		return []Unit{}, nil
+	}
 	var rows []unitRow
 	err := b.conn.Object(busName, managerPath).
-		CallWithContext(ctx, managerIface+".ListUnitsByPatterns", 0, []string{}, []string{"*.service"}).
+		CallWithContext(ctx, managerIface+".ListUnitsByNames", 0, b.names).
 		Store(&rows)
 	if err != nil {
 		return nil, fmt.Errorf("list the services: %w", err)
 	}
 	units := make([]Unit, 0, len(rows))
 	for _, r := range rows {
-		units = append(units, newUnit(r.Name, r.Description, r.LoadState, r.ActiveState, r.SubState))
+		if r.LoadState == "not-found" {
+			continue
+		}
+		units = append(units, Unit{r.Name, r.Description, r.LoadState, r.ActiveState, r.SubState})
 	}
 	sortUnits(units)
 	return units, nil
@@ -73,7 +88,7 @@ func unit(ctx context.Context, conn *dbus.Conn, path dbus.ObjectPath) (Unit, err
 		s, _ := props[key].Value().(string)
 		return s
 	}
-	return newUnit(str("Id"), str("Description"), str("LoadState"), str("ActiveState"), str("SubState")), nil
+	return Unit{str("Id"), str("Description"), str("LoadState"), str("ActiveState"), str("SubState")}, nil
 }
 
 // Watch opens a connection of its own, so its signals reach only this watcher.
@@ -117,7 +132,7 @@ func (b *Bus) Watch(ctx context.Context) (<-chan Change, error) {
 				if !ok {
 					return
 				}
-				c, ok := toChange(ctx, conn, s)
+				c, ok := toChange(ctx, conn, s, b.known)
 				if !ok {
 					continue
 				}
@@ -132,22 +147,24 @@ func (b *Bus) Watch(ctx context.Context) (<-chan Change, error) {
 	return changes, nil
 }
 
-// toChange turns a signal into the change it means, if it means one for a service.
-func toChange(ctx context.Context, conn *dbus.Conn, s *dbus.Signal) (Change, bool) {
+// toChange turns a signal into the change it means, if it means one for a known service.
+// UnitRemoved means none: a stopped service systemd lets go of was already reported stopped, and
+// stays in the list.
+func toChange(ctx context.Context, conn *dbus.Conn, s *dbus.Signal, known map[string]bool) (Change, bool) {
 	switch s.Name {
 	case "org.freedesktop.DBus.Properties.PropertiesChanged":
 		name, ok := unitName(s.Path)
-		if !ok || !isService(name) {
+		if !ok || !known[name] {
 			return Change{}, false
 		}
 		u, err := unit(ctx, conn, s.Path)
 		if err != nil {
-			return Change{}, false // gone between the signal and the read: UnitRemoved follows
+			return Change{}, false // let go of between the signal and the read
 		}
 		return Change{Unit: u}, true
 	case managerIface + ".UnitNew":
 		name, path, ok := idAndPath(s.Body)
-		if !ok || !isService(name) {
+		if !ok || !known[name] {
 			return Change{}, false
 		}
 		u, err := unit(ctx, conn, path)
@@ -155,12 +172,6 @@ func toChange(ctx context.Context, conn *dbus.Conn, s *dbus.Signal) (Change, boo
 			return Change{}, false
 		}
 		return Change{Unit: u}, true
-	case managerIface + ".UnitRemoved":
-		name, _, ok := idAndPath(s.Body)
-		if !ok || !isService(name) {
-			return Change{}, false
-		}
-		return Change{Unit: Unit{Name: name}, Removed: true}, true
 	case managerIface + ".Reloading":
 		// Sent with true as the reload starts and false once it is done.
 		if len(s.Body) == 1 && s.Body[0] == false {
@@ -170,7 +181,7 @@ func toChange(ctx context.Context, conn *dbus.Conn, s *dbus.Signal) (Change, boo
 	return Change{}, false
 }
 
-// idAndPath reads the (s id, o path) body of UnitNew and UnitRemoved.
+// idAndPath reads the (s id, o path) body of UnitNew.
 func idAndPath(body []any) (string, dbus.ObjectPath, bool) {
 	if len(body) != 2 {
 		return "", "", false
@@ -185,7 +196,7 @@ var methods = map[Action]string{Start: "StartUnit", Stop: "StopUnit", Restart: "
 
 // Act goes through polkit: systemd asks it whether this process's user may act on the unit.
 func (b *Bus) Act(ctx context.Context, name string, a Action) error {
-	if !a.Valid() || !isService(name) {
+	if !a.Valid() || !b.known[name] {
 		return ErrNoUnit
 	}
 	err := b.conn.Object(busName, managerPath).

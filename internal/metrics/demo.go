@@ -93,10 +93,8 @@ func (d *Demo) step(ctx context.Context) {
 	temp := 41 + rand.Float64()*4
 	s.System.Temp = &temp
 
+	s.Containers.Total = len(units)
 	for _, u := range units {
-		if u.Container {
-			s.Containers.Total++
-		}
 		if u.ActiveState != "active" {
 			continue
 		}
@@ -118,10 +116,8 @@ func (d *Demo) step(ctx context.Context) {
 		}
 		s.Units[u.Name] = use
 		add(&s.System.Usage, use)
-		if u.Container {
-			s.Containers.Running++
-			add(&s.Containers.Usage, use)
-		}
+		s.Containers.Running++
+		add(&s.Containers.Usage, use)
 	}
 	d.sample = s
 }

@@ -1,4 +1,4 @@
-// The services and their numbers, kept current by the server's event stream (/api/events).
+// The containers and their numbers, kept current by the server's event stream (/api/events).
 
 import { SvelteMap } from 'svelte/reactivity';
 import type { Sample, Unit } from './api.ts';
@@ -24,9 +24,6 @@ class Live {
 		source.addEventListener('unit', (e) => {
 			const u: Unit = JSON.parse(e.data);
 			this.units.set(u.name, u);
-		});
-		source.addEventListener('removed', (e) => {
-			this.units.delete(JSON.parse(e.data).name);
 		});
 		source.addEventListener('stats', (e) => {
 			this.stats = JSON.parse(e.data);
