@@ -33,6 +33,8 @@ type Point struct {
 	Unknown    []string         `json:"unknown,omitempty"`
 	Containers Usage            `json:"containers"`
 	Units      map[string]Usage `json:"units,omitempty"`
+	// States holds the containers not running then, as Sample does.
+	States map[string]string `json:"states,omitempty"`
 }
 
 // MarshalJSON writes the time as milliseconds since 1970.
@@ -54,6 +56,9 @@ func PointOf(at time.Time, s Sample) Point {
 		Unknown:    s.System.Unknown,
 		Containers: rounded(s.Containers.Usage),
 		Units:      map[string]Usage{},
+	}
+	if len(s.States) > 0 {
+		p.States = s.States
 	}
 	for name, u := range s.Units {
 		u = rounded(u)

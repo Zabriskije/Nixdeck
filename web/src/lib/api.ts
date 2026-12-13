@@ -48,6 +48,8 @@ export type Point = {
 	containers: Usage;
 	/** Each container, by its service's name, without its network. */
 	units?: Record<string, Usage>;
+	/** The containers not running then, by their service's name, with systemd's state. */
+	states?: Record<string, string>;
 };
 
 export type Sample = {
@@ -67,6 +69,8 @@ export type Sample = {
 	 * answer, or neither knows the container.
 	 */
 	unmeasured?: Record<string, 'engine' | 'unknown'>;
+	/** The containers not running, by their service's name, with systemd's state. */
+	states?: Record<string, string>;
 };
 
 export type SystemInfo = {

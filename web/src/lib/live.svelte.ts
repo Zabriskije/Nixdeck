@@ -62,7 +62,8 @@ class Live {
 				load: s.system.load,
 				unknown: s.system.unknown,
 				containers: s.containers,
-				units
+				units,
+				states: s.states
 			};
 			this.history = [...this.history.filter((p) => p.t > s.t - historySpan), point];
 		});

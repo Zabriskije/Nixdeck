@@ -23,8 +23,12 @@
 	const color = (n: number) => `var(--color-chart-${n})`;
 
 	const times = $derived(live.history.map((p) => p.t));
-	/** Every container that has a number in the last hour. */
-	const seen = $derived([...new Set(live.history.flatMap((p) => Object.keys(p.units ?? {})))]);
+	/** Every container in the last hour, running or not. */
+	const seen = $derived([
+		...new Set(
+			live.history.flatMap((p) => [...Object.keys(p.units ?? {}), ...Object.keys(p.states ?? {})])
+		)
+	]);
 
 	/** The machine's total of a number over the last hour, with the containers' part under it. */
 	function chart(
@@ -44,14 +48,17 @@
 					const u = p.units?.[name];
 					return u && get(u, undefined);
 				}),
-				color: color(n)
+				color: color(n),
+				off: h.map((p) => {
+					const active = p.states?.[name];
+					if (active) return active === 'failed' ? 'failed' : 'off';
+				})
 			})),
 			whole: {
 				label: 'Containers',
 				values: h.map((p) => get(p.containers, undefined)),
 				color: color(n)
 			},
-			rest: 'Other',
 			format,
 			floor
 		};

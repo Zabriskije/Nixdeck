@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io/fs"
+	"maps"
 	"math"
 	"slices"
 	"testing"
@@ -159,6 +160,9 @@ func TestLinuxReadsTheMachine(t *testing.T) {
 
 	if _, ok := s.Units["docker-lost.service"]; ok {
 		t.Error("a container no engine knows has numbers: they would be its client's")
+	}
+	if want := map[string]string{"docker-off.service": "inactive"}; !maps.Equal(s.States, want) {
+		t.Errorf("states %v, want %v", s.States, want)
 	}
 	if s.Unmeasured["docker-lost.service"] != "unknown" {
 		t.Errorf("unmeasured %v, want docker-lost.service unknown", s.Unmeasured)

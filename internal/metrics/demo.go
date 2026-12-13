@@ -105,6 +105,7 @@ func (d *Demo) step(ctx context.Context) {
 		},
 		Containers: Containers{Usage: Usage{Disk: &IO{}, Net: &IO{}}},
 		Units:      map[string]Usage{},
+		States:     map[string]string{},
 	}
 	d.temp = wander(d.temp, 0.3, 38, 60)
 	temp := d.temp
@@ -116,6 +117,7 @@ func (d *Demo) step(ctx context.Context) {
 	s.Containers.Total = len(units)
 	for _, u := range units {
 		if u.ActiveState != "active" {
+			s.States[u.Name] = u.ActiveState
 			continue
 		}
 		l := d.levels[u.Name]

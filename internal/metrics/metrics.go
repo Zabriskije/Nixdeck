@@ -90,6 +90,9 @@ type Sample struct {
 	// Unmeasured holds the running containers with no numbers, by their service's name, and why:
 	// "engine" when Docker or Podman did not answer, "unknown" when neither knows the container.
 	Unmeasured map[string]string `json:"unmeasured,omitempty"`
+	// States holds the containers not running, by their service's name, and systemd's state for
+	// them ("inactive", "failed", "activating"...).
+	States map[string]string `json:"states,omitempty"`
 }
 
 // Source is what sysdeck needs to measure.

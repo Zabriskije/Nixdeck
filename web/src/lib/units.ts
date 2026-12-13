@@ -1,7 +1,7 @@
 import type { Unit } from './api.ts';
 
 /** The color a service's state shows in: running, on the way, failed, or stopped. */
-export function unitState(u: Unit): 'good' | 'warn' | 'crit' | 'idle' {
+export function unitState(u: Pick<Unit, 'active'>): 'good' | 'warn' | 'crit' | 'idle' {
 	switch (u.active) {
 		case 'active':
 			return 'good';

@@ -5,6 +5,9 @@
 		values: (number | undefined)[];
 		/** A CSS color. */
 		color: string;
+		/** For a stacked part, one per time: whether it was not running then, or failed, so the
+		 * tooltip lists it with a dash. */
+		off?: ('off' | 'failed' | undefined)[];
 	};
 </script>
 
@@ -21,7 +24,6 @@
 		series,
 		stack = [],
 		whole,
-		rest,
 		span,
 		format,
 		min,
@@ -36,8 +38,6 @@
 		/** The parts' total, drawn as one area in place of each part; the tooltip still lists each,
 		 * in its color. */
 		whole?: Series;
-		/** Names, in the tooltip, what the first series has beyond the stacked parts. */
-		rest?: string;
 		/** How much time the chart spans, in milliseconds, ending at the last time. */
 		span: number;
 		format: (value: number) => string;
@@ -167,19 +167,28 @@
 		if ((!inside || index === undefined) && open) tip.hidePopover();
 	});
 
-	/** The stacked parts at the hovered moment, largest first, and what the first series has beyond them. */
+	/** The stacked parts at the hovered moment, largest first, then those not running. */
 	const parts = $derived.by(() => {
 		if (index === undefined) return [];
 		const i = index;
-		return stack
-			.map((s) => ({ ...s, color: whole?.color ?? s.color, value: s.values[i] }))
-			.filter((p): p is Series & { value: number } => p.value !== undefined)
+		const on = stack
+			.map((s) => ({
+				label: s.label,
+				color: whole ? undefined : s.color,
+				value: s.values[i],
+				failed: false
+			}))
+			.filter((p): p is typeof p & { value: number } => p.value !== undefined)
 			.toSorted((a, b) => b.value - a.value);
-	});
-	const beyond = $derived.by(() => {
-		const total = index === undefined ? undefined : series[0]?.values[index];
-		if (!rest || total === undefined) return undefined;
-		return Math.max(0, total - parts.reduce((sum, p) => sum + p.value, 0));
+		const off = stack
+			.filter((s) => s.values[i] === undefined && s.off?.[i])
+			.map((s) => ({
+				label: s.label,
+				color: undefined,
+				value: undefined,
+				failed: s.off?.[i] === 'failed'
+			}));
+		return [...on, ...off];
 	});
 
 	const time = (t: number) => new Date(t).toLocaleTimeString(undefined, { timeStyle: 'medium' });
@@ -236,20 +245,25 @@
 			{/each}
 			{#if parts.length}
 				<span class="parts">
-					{#each parts as p (p.label)}
+					{#if whole}
+						{@const v = whole.values[index]}
 						<span class="row">
-							<span class="swatch" class:part={whole} style:--swatch={p.color}></span>
-							<span class="label">{p.label}</span>
-							<span class="value tabular">{format(p.value)}</span>
-						</span>
-					{/each}
-					{#if beyond !== undefined}
-						<span class="row">
-							<span class="swatch rest"></span>
-							<span class="label">{rest}</span>
-							<span class="value tabular">{format(beyond)}</span>
+							<span class="swatch part" style:--swatch={whole.color}></span>
+							<span class="label">{whole.label}</span>
+							<span class="value tabular">{v === undefined ? none : format(v)}</span>
 						</span>
 					{/if}
+					{#each parts as p (p.label)}
+						<span class="row">
+							<span class="swatch" class:blank={!p.color} style:--swatch={p.color}></span>
+							<span class="label" class:failed={p.failed}>{p.label}</span>
+							{#if p.value === undefined}
+								<span class="value label">{none}</span>
+							{:else}
+								<span class="value tabular">{format(p.value)}</span>
+							{/if}
+						</span>
+					{/each}
 				</span>
 			{/if}
 		{/if}
@@ -364,8 +378,8 @@
 			background: color-mix(in oklch, var(--swatch) 55%, transparent);
 		}
 
-		&.rest {
-			border: 1px dashed var(--color-muted);
+		&.blank {
+			visibility: hidden;
 		}
 	}
 
@@ -378,6 +392,10 @@
 
 	.label {
 		color: var(--color-muted);
+
+		&.failed {
+			color: var(--color-crit);
+		}
 	}
 
 	.value {

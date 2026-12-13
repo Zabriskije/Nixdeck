@@ -49,3 +49,13 @@ func TestRecorderWatch(t *testing.T) {
 		time.Sleep(time.Millisecond)
 	}
 }
+
+func TestPointKeepsTheStates(t *testing.T) {
+	if p := PointOf(time.Now(), Sample{States: map[string]string{}}); p.States != nil {
+		t.Errorf("states %v, want none when everything runs", p.States)
+	}
+	p := PointOf(time.Now(), Sample{States: map[string]string{"docker-a.service": "failed"}})
+	if p.States["docker-a.service"] != "failed" {
+		t.Errorf("states %v, want docker-a.service failed", p.States)
+	}
+}

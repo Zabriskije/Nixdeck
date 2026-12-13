@@ -140,7 +140,7 @@ func (l *Linux) step(ctx context.Context, now time.Time) {
 		elapsed = now.Sub(prev.at).Seconds()
 	}
 
-	s := Sample{Units: map[string]Usage{}, Unmeasured: map[string]string{}}
+	s := Sample{Units: map[string]Usage{}, Unmeasured: map[string]string{}, States: map[string]string{}}
 	sys := &s.System
 	var spaceErr error
 	sys.Memory, sys.MemoryTotal = memory(l.root)
@@ -184,6 +184,7 @@ func (l *Linux) step(ctx context.Context, now time.Time) {
 	s.Containers.Total = len(units)
 	for _, u := range units {
 		if u.ActiveState != "active" {
+			s.States[u.Name] = u.ActiveState
 			continue
 		}
 		s.Containers.Running++
