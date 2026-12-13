@@ -125,6 +125,9 @@ func (r *Recorder) take(ctx context.Context) {
 }
 
 func (r *Recorder) add(reading Reading) {
+	// The wall clock only: the monotonic one stops while the machine sleeps, which would keep
+	// points older than the span.
+	reading.Time = reading.Time.Round(0)
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.latest = &reading

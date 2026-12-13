@@ -287,6 +287,9 @@
 		width: 100%;
 		height: 100%;
 		overflow: visible;
+		/* The line may go past the top and bottom by half its width; a point outside the span
+		   must not show beside the chart. */
+		clip-path: inset(-0.5rem 0);
 	}
 
 	.area {

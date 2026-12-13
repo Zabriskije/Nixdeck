@@ -18,6 +18,16 @@ func TestRecorderKeepsTheSpan(t *testing.T) {
 	}
 }
 
+// A sleep cannot be faked, so this checks that no point keeps a monotonic reading: == tells a
+// time with one from the same time without.
+func TestRecorderUsesTheWallClock(t *testing.T) {
+	r := &Recorder{span: time.Hour, watchers: map[chan Reading]struct{}{}}
+	r.add(Reading{Time: time.Now()})
+	if p := r.History()[0]; p.Time != p.Time.Round(0) {
+		t.Fatalf("point keeps the monotonic clock: %v", p.Time)
+	}
+}
+
 func TestRecorderWatch(t *testing.T) {
 	r := &Recorder{span: time.Hour, watchers: map[chan Reading]struct{}{}}
 	r.add(Reading{Time: time.Now(), Sample: Sample{System: System{Usage: Usage{CPU: 1}}}})
