@@ -1,14 +1,23 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 
-	/** The table's rows and header; class reaches the <table>, for its own column widths. */
-	let { children, class: className = '' }: { children: Snippet; class?: string } = $props();
+	/**
+	 * The table's rows and header; class reaches the <table>, for its own column widths. empty, when
+	 * given, shows below the header in place of rows: outside the table, so its columns stay as they
+	 * are with none.
+	 */
+	let {
+		children,
+		empty,
+		class: className = ''
+	}: { children: Snippet; empty?: Snippet; class?: string } = $props();
 </script>
 
 <div class="frame">
 	<table class={className}>
 		{@render children()}
 	</table>
+	{#if empty}<div class="empty">{@render empty()}</div>{/if}
 </div>
 
 <style>
@@ -18,6 +27,13 @@
 		overflow: auto;
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-md);
+	}
+
+	.empty {
+		display: grid;
+		place-items: center;
+		height: 9.25rem;
+		font-size: 0.875rem;
 	}
 
 	table {

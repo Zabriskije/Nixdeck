@@ -37,6 +37,14 @@
 
 	let filter = $state('');
 
+	// While filtering, the table keeps the height it had before, so the page does not shrink under
+	// the field being typed in.
+	let height = $state(0);
+	let unfiltered = $state(0);
+	$effect(() => {
+		if (!filter) unfiltered = height;
+	});
+
 	/** A click on a row, not on its buttons or menu and not ending a selection, opens it. */
 	function open(e: MouseEvent, unit: Unit) {
 		const target = e.target as HTMLElement;
@@ -102,6 +110,10 @@
 	}
 </script>
 
+{#snippet noRows()}
+	{#if live.ready}No containers found.{:else}<span class="loading"><Spinner /></span>{/if}
+{/snippet}
+
 <!-- A number a container has not got: why, when it runs; with an empty bar where the column has
      bars, when it does not. -->
 {#snippet missing(unit: Unit, widest?: string)}
@@ -129,92 +141,88 @@
 		<Filter bind:value={filter} />
 	</CardHead>
 
-	<Table class="containers-table">
-		<thead>
-			<tr>
-				{#each columns as column (column.key)}
-					<th class="col-{column.key}">
-						<Button
-							variant="ghost"
-							class="sort {sort?.key === column.key ? 'sorted' : ''}"
-							onclick={() => toggleSort(column.key)}
-						>
-							<column.icon />{column.name}<SortIcon />
-						</Button>
-					</th>
-				{/each}
-				<th class="col-actions"><span class="sr-only">Actions</span></th>
-			</tr>
-		</thead>
-		<tbody>
-			{#each rows as unit (unit.name)}
-				{@const use = usage(unit)}
-				{@const state = unitState(unit)}
-				<tr
-					class:idle={state === 'idle'}
-					style:--row-height="{rowHeight}px"
-					onclick={(e) => open(e, unit)}
-				>
-					<td class="col-name">
-						<span class="name">
-							<UnitDot {unit} />
-							<Tooltip
-								text={unit.description || undefined}
-								whole={[displayName(unit), unit.description].filter(Boolean).join(': ')}
-							>
-								<a class="text ellipsis" href={detailPath(unit, live.units.values())}
-									>{displayName(unit)}</a
-								>
-							</Tooltip>
-							<Unmanaged name={unit.name} />
-						</span>
-					</td>
-					<td class="col-cpu"
-						>{#if use}<Meter value={use.cpu} widest={widest.cpu} />{:else}{@render missing(
-								unit,
-								widest.cpu
-							)}{/if}</td
-					>
-					<td class="col-memory">
-						{#if use}
-							<Meter
-								value={memoryTotal ? (use.memory / memoryTotal) * 100 : 0}
-								label={bytes(use.memory)}
-								widest={widest.memory}
-							/>
-						{:else}
-							{@render missing(unit, widest.memory)}
-						{/if}
-					</td>
-					<td class="col-disk tabular">
-						{#if use?.disk}
-							<Tooltip text="Read {rate(use.disk.in)} · Write {rate(use.disk.out)}">
-								<span>{rate(use.disk.in + use.disk.out)}</span>
-							</Tooltip>
-						{:else}
-							{@render missing(unit)}
-						{/if}
-					</td>
-					<td class="col-net tabular">
-						{#if use?.net}
-							<Tooltip text="Received {rate(use.net.in)} · Sent {rate(use.net.out)}">
-								<span>{rate(use.net.in + use.net.out)}</span>
-							</Tooltip>
-						{:else}
-							{@render missing(unit)}
-						{/if}
-					</td>
-					<td class="col-actions actions-cell"><UnitActions {unit} fold /></td>
-				</tr>
-			{:else}
+	<div class="held" bind:clientHeight={height} style:min-height={filter ? `${unfiltered}px` : null}>
+		<Table class="containers-table" empty={rows.length ? undefined : noRows}>
+			<thead>
 				<tr>
-					<td colspan={columns.length + 1} class="empty">
-						{#if live.ready}No containers found.{:else}<span class="loading"><Spinner /></span>{/if}
-					</td>
+					{#each columns as column (column.key)}
+						<th class="col-{column.key}">
+							<Button
+								variant="ghost"
+								class="sort {sort?.key === column.key ? 'sorted' : ''}"
+								onclick={() => toggleSort(column.key)}
+							>
+								<column.icon />{column.name}<SortIcon />
+							</Button>
+						</th>
+					{/each}
+					<th class="col-actions"><span class="sr-only">Actions</span></th>
 				</tr>
-			{/each}
-		</tbody>
-	</Table>
+			</thead>
+			<tbody>
+				{#each rows as unit (unit.name)}
+					{@const use = usage(unit)}
+					{@const state = unitState(unit)}
+					<tr
+						class:idle={state === 'idle'}
+						style:--row-height="{rowHeight}px"
+						onclick={(e) => open(e, unit)}
+					>
+						<td class="col-name">
+							<span class="name">
+								<UnitDot {unit} />
+								<Tooltip
+									text={unit.description || undefined}
+									whole={[displayName(unit), unit.description].filter(Boolean).join(': ')}
+								>
+									<a class="text ellipsis" href={detailPath(unit, live.units.values())}
+										>{displayName(unit)}</a
+									>
+								</Tooltip>
+								<Unmanaged name={unit.name} />
+							</span>
+						</td>
+						<td class="col-cpu"
+							>{#if use}<Meter value={use.cpu} widest={widest.cpu} />{:else}{@render missing(
+									unit,
+									widest.cpu
+								)}{/if}</td
+						>
+						<td class="col-memory">
+							{#if use}
+								<Meter
+									value={memoryTotal ? (use.memory / memoryTotal) * 100 : 0}
+									label={bytes(use.memory)}
+									widest={widest.memory}
+								/>
+							{:else}
+								{@render missing(unit, widest.memory)}
+							{/if}
+						</td>
+						<td class="col-disk tabular">
+							{#if use?.disk}
+								<Tooltip text="Read {rate(use.disk.in)} · Write {rate(use.disk.out)}">
+									<span>{rate(use.disk.in + use.disk.out)}</span>
+								</Tooltip>
+							{:else}
+								{@render missing(unit)}
+							{/if}
+						</td>
+						<td class="col-net tabular">
+							{#if use?.net}
+								<Tooltip text="Received {rate(use.net.in)} · Sent {rate(use.net.out)}">
+									<span>{rate(use.net.in + use.net.out)}</span>
+								</Tooltip>
+							{:else}
+								{@render missing(unit)}
+							{/if}
+						</td>
+						<td class="col-actions actions-cell"><UnitActions {unit} fold /></td>
+					</tr>
+				{/each}
+			</tbody>
+		</Table>
+	</div>
 </Card>
 
 <style>
@@ -379,12 +387,6 @@
 	.actions-cell {
 		padding-inline: 1rem 0.75rem;
 		cursor: default;
-	}
-
-	.empty {
-		height: 9.25rem;
-		padding: 0;
-		text-align: center;
 	}
 
 	.loading {
