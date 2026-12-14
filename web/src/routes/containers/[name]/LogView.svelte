@@ -250,8 +250,10 @@
 			padding-bottom: 0;
 		}
 
-		&:hover {
-			background: color-mix(in srgb, var(--color-muted-bg) 20%, transparent);
+		@media (hover: hover) {
+			&:hover {
+				background: color-mix(in srgb, var(--color-muted-bg) 20%, transparent);
+			}
 		}
 
 		&.error .text {

@@ -2,7 +2,8 @@
 	import type { Snippet } from 'svelte';
 
 	/**
-	 * Shows text over the trigger while it is hovered or focused. The bubble lives in the top layer,
+	 * Shows text over the trigger while a mouse is over it, a finger holds it or the keyboard focuses
+	 * it (not a click or a tap, which would leave it open). The bubble lives in the top layer,
 	 * so no scrolling box clips it, and moves below or sideways when there is no room above.
 	 */
 	let {
@@ -22,17 +23,49 @@
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	let shown = $state<string>();
 
-	function show() {
+	// Set when a finger held the trigger long enough to show the text: letting go then is no tap.
+	let held = false;
+
+	function show(delay = 150, then?: () => void) {
 		clearTimeout(timer);
 		const cut = trigger?.querySelector('.ellipsis');
 		shown = whole && cut && cut.scrollWidth > cut.clientWidth ? whole : text;
 		if (!shown) return;
-		timer = setTimeout(() => bubble?.showPopover(), 150);
+		timer = setTimeout(() => {
+			bubble?.showPopover();
+			then?.();
+		}, delay);
 	}
 
 	function hide() {
 		clearTimeout(timer);
 		if (bubble?.matches(':popover-open')) bubble.hidePopover();
+	}
+
+	const mouse = (e: PointerEvent) => e.pointerType === 'mouse';
+
+	function onpointerenter(e: PointerEvent) {
+		if (mouse(e)) show();
+	}
+
+	function onpointerdown(e: PointerEvent) {
+		held = false;
+		if (!mouse(e)) show(500, () => (held = true));
+	}
+
+	function onpointerup(e: PointerEvent) {
+		if (!mouse(e)) hide();
+	}
+
+	function onclickcapture(e: MouseEvent) {
+		if (!held) return;
+		held = false;
+		e.preventDefault();
+		e.stopPropagation();
+	}
+
+	function onfocusin(e: FocusEvent) {
+		if ((e.target as Element).matches(':focus-visible')) show();
 	}
 </script>
 
@@ -43,9 +76,13 @@
 		class="trigger"
 		style:anchor-name="--tooltip-{id}"
 		aria-describedby="tooltip-{id}"
-		onpointerenter={show}
+		{onpointerenter}
 		onpointerleave={hide}
-		onfocusin={show}
+		{onpointerdown}
+		{onpointerup}
+		onpointercancel={hide}
+		{onclickcapture}
+		{onfocusin}
 		onfocusout={hide}
 		role="presentation"
 	>
@@ -67,6 +104,8 @@
 	.trigger {
 		display: inline-flex;
 		min-width: 0;
+		/* Held, a link would open its preview instead. */
+		-webkit-touch-callout: none;
 	}
 
 	.bubble {

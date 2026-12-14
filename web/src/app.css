@@ -251,10 +251,15 @@ code {
 	text-align: start;
 	text-decoration: none;
 
-	&:hover,
-	&:focus {
+	&:focus,
+	&:active {
 		outline: none;
 		background: color-mix(in srgb, var(--color-accent) 70%, transparent);
+	}
+	@media (hover: hover) {
+		&:hover {
+			background: color-mix(in srgb, var(--color-accent) 70%, transparent);
+		}
 	}
 	&:disabled {
 		opacity: 0.5;

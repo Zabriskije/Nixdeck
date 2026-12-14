@@ -34,9 +34,14 @@
 		background: transparent;
 		transition: background-color 150ms;
 
-		&:hover,
+		&:active,
 		&:has(+ :popover-open) {
 			background: color-mix(in srgb, var(--color-accent) 70%, transparent);
+		}
+		@media (hover: hover) {
+			&:hover {
+				background: color-mix(in srgb, var(--color-accent) 70%, transparent);
+			}
 		}
 		&:focus-visible {
 			outline: 2px solid var(--color-ring);

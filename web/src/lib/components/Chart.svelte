@@ -161,6 +161,15 @@
 		hover = null;
 	}
 
+	// A finger shows the moment only while it touches: a tap leaves no hover to end it.
+	function onpointerdown(e: PointerEvent) {
+		if (e.pointerType !== 'mouse') onpointermove(e);
+	}
+
+	function onpointerup(e: PointerEvent) {
+		if (e.pointerType !== 'mouse') onpointerleave();
+	}
+
 	$effect(() => {
 		if (!tip) return;
 		const open = tip.matches(':popover-open');
@@ -202,6 +211,9 @@
 	bind:this={box}
 	{onpointermove}
 	{onpointerleave}
+	{onpointerdown}
+	{onpointerup}
+	onpointercancel={onpointerup}
 	role="presentation"
 >
 	<svg viewBox="0 0 {width} {height}" preserveAspectRatio="none" aria-hidden="true">
@@ -276,6 +288,10 @@
 		--area: 30%;
 		position: relative;
 		height: 2.75rem;
+		/* A finger moves along the chart sideways, and scrolls the page up and down. */
+		touch-action: pan-y;
+		user-select: none;
+		-webkit-touch-callout: none;
 
 		/* Without the parts' fuller area inside, a light one alone looks fainter than the others. */
 		&.alone {

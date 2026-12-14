@@ -64,8 +64,13 @@
 		text-decoration: none;
 		transition: background-color 150ms;
 
-		&:hover {
+		&:active {
 			background: color-mix(in srgb, var(--color-accent) 70%, transparent);
+		}
+		@media (hover: hover) {
+			&:hover {
+				background: color-mix(in srgb, var(--color-accent) 70%, transparent);
+			}
 		}
 		&:focus-visible {
 			outline: 2px solid var(--color-ring);
@@ -81,8 +86,13 @@
 		border-color: var(--color-border);
 		background: var(--color-bg);
 
-		&:hover {
+		&:active {
 			background: color-mix(in srgb, var(--color-accent) 50%, var(--color-bg));
+		}
+		@media (hover: hover) {
+			&:hover {
+				background: color-mix(in srgb, var(--color-accent) 50%, var(--color-bg));
+			}
 		}
 	}
 
@@ -90,8 +100,13 @@
 		background: var(--color-primary);
 		color: var(--color-bg);
 
-		&:hover {
+		&:active {
 			background: color-mix(in srgb, var(--color-primary) 90%, transparent);
+		}
+		@media (hover: hover) {
+			&:hover {
+				background: color-mix(in srgb, var(--color-primary) 90%, transparent);
+			}
 		}
 	}
 

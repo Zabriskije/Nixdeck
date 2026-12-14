@@ -86,8 +86,13 @@
 		color: var(--color-muted);
 		font-size: 1rem;
 
-		&:hover {
+		&:active {
 			background: color-mix(in srgb, var(--color-accent) 70%, transparent);
+		}
+		@media (hover: hover) {
+			&:hover {
+				background: color-mix(in srgb, var(--color-accent) 70%, transparent);
+			}
 		}
 	}
 </style>
