@@ -329,6 +329,7 @@
 		top: 0;
 		bottom: 0;
 		width: 1px;
+		translate: -50%;
 		background: var(--color-border);
 		pointer-events: none;
 	}
@@ -354,10 +355,22 @@
 			top,
 			top span-left,
 			top span-right;
+
+		/* A finger on the chart hides what is under it. */
+		@media (pointer: coarse) {
+			position-area: top;
+			position-try-fallbacks:
+				top span-left,
+				top span-right,
+				bottom,
+				bottom span-left,
+				bottom span-right;
+		}
+
 		width: max-content;
 		gap: 0.375rem;
 		min-width: 8rem;
-		margin: 0.5rem 0;
+		margin: 0.5rem;
 		--inset: 0.625rem;
 
 		padding: 0.375rem var(--inset);

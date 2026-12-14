@@ -145,7 +145,7 @@
 			padding: 0;
 		}
 
-		.add :global(.icon) {
+		.add:not(.compact) :global(.icon) {
 			margin: 0;
 		}
 	}

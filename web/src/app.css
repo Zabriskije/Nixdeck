@@ -108,6 +108,8 @@
 body {
 	margin: 0;
 	cursor: default;
+	/* No grey box where a finger touches: what is pressed shows it itself. */
+	-webkit-tap-highlight-color: transparent;
 }
 
 input,
