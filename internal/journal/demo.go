@@ -156,11 +156,17 @@ func line(r *rand.Rand, name string, at time.Time) string {
 		return fmt.Sprintf("WARN  [%s] cache nearly full: %d%% used", name, 85+r.IntN(14))
 	case n < 12:
 		return fmt.Sprintf("ERROR [%s] could not reach the database: connection refused", name)
-	case n < 30:
+	case n < 14:
+		return "\x1b[31mERROR\x1b[0m \x1b[35m[db]\x1b[0m connection reset by peer"
+	case n < 17:
+		return fmt.Sprintf("\x1b[33mWARN\x1b[0m  \x1b[35m[cache]\x1b[0m evicting %d entries", 10+r.IntN(90))
+	case n < 32:
 		return fmt.Sprintf("\x1b[32mINFO\x1b[0m  \x1b[2m%s\x1b[0m GET %s \x1b[36m200\x1b[0m in %dms", name, path, ms)
-	case n < 55:
+	case n < 42:
+		return fmt.Sprintf("\x1b[34mDEBUG\x1b[0m \x1b[35m[cache]\x1b[0m hit %s in %dms", path, 1+ms/50)
+	case n < 62:
 		return fmt.Sprintf(`{"level":"info","ts":%d,"logger":"http.log.access","msg":"handled request","method":"GET","uri":%q,"status":200,"duration":%.4f}`, at.Unix(), path, float64(ms)/1000)
-	case n < 75:
+	case n < 80:
 		return fmt.Sprintf("level=info msg=\"request served\" method=GET path=%s status=200 took=%dms", path, ms)
 	default:
 		return fmt.Sprintf("[%s] GET %s 200 %dms", name, path, ms)

@@ -31,12 +31,6 @@
 	--color-ring: light-dark(oklch(59.241% 0.0097 67.64), oklch(84.599% 0.0027 67.79));
 	--color-table-header: light-dark(oklch(97.748% 0.001 67.81), oklch(24.932% 0.0032 67.68));
 
-	/* States: running or fine, on the way or high, failed or critical, stopped or idle. */
-	--color-good: oklch(69.425% 0.1601 150.74);
-	--color-warn: oklch(79.5% 0.184 86.047);
-	--color-crit: oklch(63.7% 0.237 25.331);
-	--color-idle: color-mix(in srgb, var(--color-primary) 40%, transparent);
-
 	/* Chart series, in order of use. */
 	--color-chart-1: oklch(52.921% 0.1931 262.13);
 	--color-chart-2: oklch(69.83% 0.1337 165.46);
@@ -44,13 +38,19 @@
 	--color-chart-4: oklch(61.922% 0.2037 312.73);
 	--color-chart-5: oklch(61.231% 0.2093 6.39);
 
+	/* States: running or fine, on the way or high, failed or critical, stopped or idle. */
+	--color-good: var(--color-chart-2);
+	--color-warn: var(--color-chart-3);
+	--color-crit: var(--color-chart-5);
+	--color-idle: color-mix(in srgb, var(--color-primary) 40%, transparent);
+
 	/* The colors apps write in their logs (ANSI escapes); the bright ones show as these. */
 	--color-ansi-black: var(--color-muted);
 	--color-ansi-red: var(--color-crit);
 	--color-ansi-green: var(--color-good);
 	--color-ansi-yellow: var(--color-warn);
-	--color-ansi-blue: light-dark(oklch(52% 0.19 262), oklch(72% 0.13 255));
-	--color-ansi-magenta: light-dark(oklch(55% 0.2 313), oklch(73% 0.15 315));
+	--color-ansi-blue: var(--color-chart-1);
+	--color-ansi-magenta: var(--color-chart-4);
 	--color-ansi-cyan: light-dark(oklch(55% 0.1 215), oklch(80% 0.11 210));
 	--color-ansi-white: var(--color-text);
 
