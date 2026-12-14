@@ -9,6 +9,7 @@ export { default as AccountIcon } from '~icons/lucide/user-round';
 export { default as AddIcon } from '~icons/lucide/plus';
 export { default as AlertIcon } from '~icons/lucide/triangle-exclamation-point';
 export { default as ClearIcon } from '~icons/lucide/x';
+export { default as CloseIcon } from '~icons/lucide/x';
 export { default as ContainerIcon } from '~icons/lucide/container';
 export { default as CopyIcon } from '~icons/lucide/copy';
 export { default as CpuIcon } from '~icons/lucide/cpu';

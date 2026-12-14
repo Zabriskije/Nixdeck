@@ -16,6 +16,8 @@
 		size?: 'default' | 'square' | 'small-square';
 		/** Makes it a link to there, drawn the same. */
 		href?: string;
+		/** Raised with a shadow, for a button over what scrolls. */
+		floating?: boolean;
 	};
 	let {
 		children,
@@ -25,16 +27,22 @@
 		type = 'button',
 		class: className = '',
 		href,
+		floating = false,
 		...rest
 	}: Props = $props();
 </script>
 
 {#if href}
-	<a {href} class="button {variant} {size} {className}" aria-label={rest['aria-label']}>
+	<a
+		{href}
+		class="button {variant} {size} {className}"
+		class:floating
+		aria-label={rest['aria-label']}
+	>
 		{@render content()}
 	</a>
 {:else}
-	<button {type} class="button {variant} {size} {className}" {...rest}>
+	<button {type} class="button {variant} {size} {className}" class:floating {...rest}>
 		{@render content()}
 	</button>
 {/if}
@@ -44,6 +52,10 @@
 {/snippet}
 
 <style>
+	.floating {
+		box-shadow: var(--shadow-xs);
+	}
+
 	.button {
 		display: inline-flex;
 		align-items: center;

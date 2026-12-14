@@ -1,15 +1,25 @@
 <!-- The rebuild started from this page, or one already running when it opened: its output as it
-comes, and how it ended. -->
+comes, and how it ended, over the card it sits in. Once its state has scrolled away, the pill keeps
+it in view; once it ends, it can be closed. -->
 <script lang="ts">
 	import type { Run } from '#lib/api.ts';
-	import Card from '#lib/components/Card.svelte';
+	import Button from '#lib/components/Button.svelte';
 	import LogLines from '#lib/components/LogLines.svelte';
-	import { AlertIcon, DoneIcon, RebuiltIcon } from '#lib/icons.ts';
+	import { AlertIcon, CloseIcon, DoneIcon, RebuiltIcon } from '#lib/icons.ts';
 
 	let { run = $bindable() }: { run: Run | null } = $props();
 
 	type Line = { t: number; msg: string; c: string };
 	let lines = $state<Line[]>([]);
+	let closed = $state(false);
+
+	let box = $state<HTMLElement>();
+	let head = $state<HTMLElement>();
+	/** Whether the state has scrolled away above. */
+	let away = $state(false);
+	const place = () => {
+		if (box && head) away = box.scrollTop > head.offsetTop + head.offsetHeight / 2;
+	};
 
 	// One stream per run: the one already going when the page opens, then each started here. Only
 	// a new start opens another, not the run's own updates.
@@ -24,7 +34,10 @@ comes, and how it ended. -->
 				source.close();
 				return;
 			}
-			if (first) lines = [];
+			if (first) {
+				lines = [];
+				closed = false;
+			}
 			first = false;
 			run = now;
 			if (now.state !== 'running') source.close();
@@ -37,37 +50,68 @@ comes, and how it ended. -->
 	});
 </script>
 
-{#if run && run.state !== 'idle'}
-	<Card class="rebuild">
-		<p class="state {run.state}">
-			{#if run.state === 'running'}
-				<span class="hammer"><RebuiltIcon /></span><span class="trim-text">Rebuilding…</span>
-			{:else if run.state === 'succeeded'}
-				<DoneIcon /><span class="trim-text">Rebuilt</span>
-			{:else}
-				<AlertIcon /><span class="trim-text">Rebuild failed</span>
-			{/if}
-		</p>
-		<LogLines class="rebuild-lines">
+{#snippet status()}
+	{#if run?.state === 'running'}
+		<span class="hammer"><RebuiltIcon /></span><span class="trim-text">Rebuilding…</span>
+	{:else if run?.state === 'succeeded'}
+		<DoneIcon /><span class="trim-text">Rebuilt</span>
+	{:else}
+		<AlertIcon /><span class="trim-text">Rebuild failed</span>
+	{/if}
+{/snippet}
+
+{#snippet pill()}<span class="state {run?.state}">{@render status()}</span>{/snippet}
+
+{#if run && run.state !== 'idle' && !closed}
+	<div class="rebuild">
+		<LogLines class="rebuild-lines" bind:box onscroll={place} pill={away ? pill : undefined}>
+			<p class="state head {run.state}" bind:this={head}>{@render status()}</p>
 			{#each lines as line, i (line.c)}
 				<div class="line" class:trim-text-end={i === lines.length - 1}>{line.msg}</div>
 			{/each}
 		</LogLines>
-	</Card>
+		{#if run.state !== 'running'}
+			<Button
+				class="close"
+				size="square"
+				floating
+				aria-label="Close"
+				onclick={() => (closed = true)}><CloseIcon /></Button
+			>
+		{/if}
+	</div>
 {/if}
 
 <style>
-	/* The padding below is the lines' own. */
-	:global(.rebuild) {
-		padding: var(--card-padding) var(--card-padding) 0;
+	/* Over the whole card, its padding below the lines' own. */
+	.rebuild {
+		display: grid;
+		position: absolute;
+		inset: 0;
+		z-index: 2;
+		background: var(--color-card);
+
+		:global(.close) {
+			position: absolute;
+			top: calc(var(--card-padding) - 0.375rem);
+			inset-inline-end: calc(var(--card-padding) - 0.375rem);
+			z-index: 1;
+		}
 	}
 
 	.state {
-		display: flex;
+		display: inline-flex;
 		align-items: center;
 		gap: 0.5rem;
-		margin-bottom: 1.125rem;
 		font-weight: 500;
+
+		&.head {
+			display: flex;
+			margin-bottom: 1.125rem;
+			font-family: var(--font-sans);
+			font-size: 1rem;
+			line-height: 1.5;
+		}
 
 		&.succeeded {
 			color: var(--color-good);
@@ -100,7 +144,8 @@ comes, and how it ended. -->
 	}
 
 	:global(.rebuild-lines) {
-		max-height: 24rem;
+		padding-top: var(--card-padding);
+		padding-inline: var(--card-padding);
 	}
 
 	.line {

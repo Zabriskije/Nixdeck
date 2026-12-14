@@ -120,7 +120,7 @@
 	let following = $state(true);
 
 	/** The day of the lines at the top, once its divider has scrolled away. */
-	let pill = $state<string>();
+	let today = $state<string>();
 
 	/** Shows the day in the pill, and reads older lines when near the top. */
 	function place() {
@@ -131,7 +131,7 @@
 			if (divider.offsetTop + divider.offsetHeight / 2 > top) break;
 			label = divider.textContent ?? undefined;
 		}
-		pill = label;
+		today = label;
 		if (top < 300) older();
 	}
 
@@ -157,6 +157,8 @@
 	const day = (t: number) => dayName(t, now.current);
 </script>
 
+{#snippet dayPill()}{today}{/snippet}
+
 <Card class="log-view">
 	<CardHead title="Live Logs" class="log-head">
 		<span id="log-since" class="sr-only">Since</span>
@@ -164,7 +166,13 @@
 		<Filter bind:value={filter} />
 	</CardHead>
 	<div class="frame">
-		<LogLines class="log-lines-view" bind:box bind:following onscroll={place}>
+		<LogLines
+			class="log-lines-view"
+			bind:box
+			bind:following
+			onscroll={place}
+			pill={today ? dayPill : undefined}
+		>
 			{#if failed}
 				<p class="empty">Could not read the logs.</p>
 			{:else if !loaded}
@@ -203,9 +211,8 @@
 				</div>
 			{/each}
 		</LogLines>
-		{#if pill}<span class="pill" aria-hidden="true">{pill}</span>{/if}
 		{#if !following}
-			<Button class="latest" onclick={() => (following = true)} label="Latest"
+			<Button class="latest" floating onclick={() => (following = true)} label="Latest"
 				><LatestIcon /></Button
 			>
 		{/if}
@@ -290,18 +297,6 @@
 		}
 	}
 
-	.pill {
-		position: absolute;
-		top: 0.5rem;
-		inset-inline-start: calc(var(--card-padding) - 0.5rem - 1px);
-		z-index: 1;
-		padding: 0.125rem 0.5rem;
-		color: var(--color-muted);
-		font-size: 0.75rem;
-		font-weight: 500;
-		line-height: 1.125rem;
-	}
-
 	.edge {
 		display: flex;
 		justify-content: center;
@@ -364,7 +359,6 @@
 		position: absolute;
 		inset-inline-end: var(--card-padding);
 		bottom: var(--card-padding);
-		box-shadow: var(--shadow-xs);
 	}
 
 	@media (width < 48rem) {

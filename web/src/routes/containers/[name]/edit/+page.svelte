@@ -116,8 +116,8 @@
 		{:else}
 			<NixEditor bind:value={text} bind:problem={wrong} onsave={save} />
 		{/if}
+		<Rebuild bind:run />
 	</Card>
-	<Rebuild bind:run />
 </main>
 
 <Leave bind:url={leaving} onleave={leave} />
@@ -139,6 +139,7 @@
 	:global(.edit-file) {
 		display: flex;
 		flex: 0 1 auto;
+		position: relative;
 		flex-direction: column;
 		min-height: calc(10 * 1.3rem + 1.5rem + 2px);
 		overflow: hidden;
