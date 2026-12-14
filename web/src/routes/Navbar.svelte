@@ -30,7 +30,7 @@
 		align-items: center;
 		height: 4rem;
 		margin: 1rem 0;
-		padding: 0 0.75rem 0 1.5rem;
+		padding: 0 var(--card-padding);
 		border: 1px solid var(--color-divider);
 		border-radius: var(--radius-md);
 		background: var(--color-card);
