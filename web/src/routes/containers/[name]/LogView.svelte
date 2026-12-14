@@ -314,7 +314,7 @@
 
 	.time {
 		display: grid;
-		color: var(--color-muted);
+		color: var(--color-code-line-number);
 		white-space: nowrap;
 
 		> * {

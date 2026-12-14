@@ -48,6 +48,7 @@
 	.log-lines {
 		padding-bottom: var(--card-padding);
 		overflow: auto;
+		color: var(--color-code-text);
 		font-family: var(--font-mono);
 		font-size: 0.8125rem;
 		line-height: 1.25rem;
