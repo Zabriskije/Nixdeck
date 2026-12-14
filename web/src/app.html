@@ -15,14 +15,38 @@
 					.setAttribute('content', 'width=device-width, initial-scale=1, maximum-scale=1');
 		</script>
 		<meta name="color-scheme" content="dark light" />
+		<!-- The browser's bar in the page's background, --color-bg in src/app.css as hex. A chosen
+		     theme turns one of the two on for good (see src/lib/theme.svelte.ts). -->
+		<meta
+			name="theme-color"
+			media="(prefers-color-scheme: light)"
+			data-theme="light"
+			content="#fafaf9"
+		/>
+		<meta
+			name="theme-color"
+			media="(prefers-color-scheme: dark)"
+			data-theme="dark"
+			content="#181716"
+		/>
 		<script>
 			// The chosen theme before the first paint (see src/lib/theme.svelte.ts).
 			try {
 				const theme = localStorage.getItem('theme');
-				if (theme === 'light' || theme === 'dark')
+				if (theme === 'light' || theme === 'dark') {
 					document.documentElement.style.colorScheme = theme;
+					for (const bar of document.querySelectorAll('meta[name="theme-color"]'))
+						bar.media = bar.dataset.theme === theme ? 'all' : 'not all';
+				}
 			} catch {}
 		</script>
+		<!-- The page's background from the first paint, before the styles come with the app: the
+		     same pair as --color-bg in src/app.css. -->
+		<style>
+			html {
+				background: light-dark(oklch(98.5% 0.0007 67.81), oklch(20.499% 0.002 67.71));
+			}
+		</style>
 		%sveltekit.head%
 	</head>
 	<body>

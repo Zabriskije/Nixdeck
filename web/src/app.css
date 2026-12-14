@@ -16,6 +16,7 @@
 
 /* Color tokens: the light value first, the dark one beside it. Neutrals lean a touch warm (hue 30). */
 :root {
+	/* Also in app.html, for the first paint and the browser's bar (there as hex). */
 	--color-bg: light-dark(oklch(98.5% 0.0007 67.81), oklch(20.499% 0.002 67.71));
 	--color-card: light-dark(oklch(100% 0 0), oklch(22.183% 0.0023 67.71));
 	--color-popover: light-dark(oklch(100% 0 0), oklch(20.499% 0.002 67.71));

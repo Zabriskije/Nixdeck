@@ -17,6 +17,11 @@ class ThemeChoice {
 		if (this.current === 'system') localStorage.removeItem('theme');
 		else localStorage.setItem('theme', this.current);
 		document.documentElement.style.colorScheme = this.current === 'system' ? '' : this.current;
+		for (const bar of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
+			const scheme = `(prefers-color-scheme: ${bar.dataset.theme})`;
+			if (this.current === 'system') bar.media = scheme;
+			else bar.media = bar.dataset.theme === this.current ? 'all' : 'not all';
+		}
 	}
 }
 
