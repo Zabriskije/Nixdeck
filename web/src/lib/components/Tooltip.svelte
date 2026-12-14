@@ -5,14 +5,26 @@
 	 * Shows text over the trigger while it is hovered or focused. The bubble lives in the top layer,
 	 * so no scrolling box clips it, and moves below or sideways when there is no room above.
 	 */
-	let { text, children }: { text: string | undefined; children: Snippet } = $props();
+	let {
+		text,
+		clipped = false,
+		children
+	}: {
+		text: string | undefined;
+		/** Only while the trigger's text is cut short: then the tooltip shows it whole. */
+		clipped?: boolean;
+		children: Snippet;
+	} = $props();
 
 	const id = $props.id();
 	let bubble = $state<HTMLElement>();
+	let trigger = $state<HTMLElement>();
 	let timer: ReturnType<typeof setTimeout> | undefined;
 
 	function show() {
 		clearTimeout(timer);
+		const content = trigger?.firstElementChild;
+		if (clipped && content && content.scrollWidth <= content.clientWidth) return;
 		timer = setTimeout(() => bubble?.showPopover(), 150);
 	}
 
@@ -25,6 +37,7 @@
 {#if text}
 	<!-- Pointer events, not mouse ones: they also reach a disabled button inside. -->
 	<span
+		bind:this={trigger}
 		class="trigger"
 		style:anchor-name="--tooltip-{id}"
 		aria-describedby="tooltip-{id}"

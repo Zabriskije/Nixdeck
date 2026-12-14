@@ -122,8 +122,15 @@
 		display: none;
 	}
 
+	/* As wide as its buttons, and narrower when its place is: then they fold. */
 	.fold {
 		container: actions / inline-size;
+		/* A touch over where they fold, so rounding never folds them. */
+		width: 10.75rem;
+		/* The menu's button. */
+		min-width: 2.25rem;
+		max-width: 100%;
+		margin-inline-start: auto;
 	}
 
 	/* Narrower than its buttons (four, the separator and the gaps): the menu alone, with them in

@@ -1,6 +1,7 @@
 <!-- A card's title, with its controls (a filter, a select) pushed to the end. -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import Tooltip from './Tooltip.svelte';
 
 	let {
 		title,
@@ -10,7 +11,7 @@
 </script>
 
 <div class="card-head {className}" class:controls={children}>
-	<h2><span class="trim-text">{title}</span></h2>
+	<h2><Tooltip text={title} clipped><span class="trim-text ellipsis">{title}</span></Tooltip></h2>
 	{@render children?.()}
 </div>
 
@@ -26,6 +27,7 @@
 	h2 {
 		display: flex;
 		align-items: center;
+		min-width: 0;
 		margin-inline-end: auto;
 		font-size: 1.5rem;
 		font-weight: 600;

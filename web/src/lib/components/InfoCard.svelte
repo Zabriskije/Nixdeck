@@ -31,8 +31,12 @@
 <Card class="info-card">
 	<div class="main">
 		<h1>
-			{#if lead}{@render lead()}{/if}<span class="trim-text"
-				>{#if href}<a {href}>{title}</a>{:else}{title}{/if}</span
+			{#if lead}{@render lead()}{/if}<span class="title"
+				><Tooltip text={title} clipped
+					><span class="trim-text ellipsis"
+						>{#if href}<a {href}>{title}</a>{:else}{title}{/if}</span
+					></Tooltip
+				></span
 			>{#if after}{@render after()}{/if}
 		</h1>
 		<div class="row">
@@ -58,7 +62,9 @@
 	}
 
 	.main {
-		min-width: 0;
+		/* Room the name keeps before the end gives way, short of a menu's button beside it. */
+		flex: 1 1 0;
+		min-width: min(14rem, 100% - 3.25rem);
 		margin-inline-end: auto;
 		/* Hides the separator of each line's first fact, which the row pulls past this edge. */
 		overflow-x: clip;
@@ -72,6 +78,16 @@
 		font-size: 1.6rem;
 		font-weight: 600;
 		line-height: 2rem;
+
+		/* Only the name gives way. */
+		& > :global(:not(.title)) {
+			flex-shrink: 0;
+		}
+
+		.title {
+			display: flex;
+			min-width: 0;
+		}
 
 		a {
 			color: inherit;

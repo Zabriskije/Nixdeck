@@ -149,7 +149,6 @@ hr {
 	flex-shrink: 0;
 }
 
-/* Read by screen readers, not drawn. */
 /* A small rounded label or bar floating over what scrolls. */
 .pill {
 	border: 1px solid var(--color-border);
@@ -157,6 +156,8 @@ hr {
 	background: var(--color-card);
 	box-shadow: var(--shadow-xs);
 }
+
+/* Read by screen readers, not drawn. */
 
 .sr-only {
 	position: absolute;
@@ -244,6 +245,15 @@ code {
    letters. In a flex row, put it on an element of its own: the bare text there cannot take it. */
 .trim-text {
 	text-box: trim-both cap alphabetic;
+}
+
+/* One line, ending in an ellipsis when it does not fit. Clipped across only, so the letters
+   below the baseline stay. */
+.ellipsis {
+	min-width: 0;
+	overflow-x: clip;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
 /* The same, below only: the last line of a list, which ends at the card's padding. */

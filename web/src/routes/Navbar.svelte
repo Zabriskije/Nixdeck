@@ -49,7 +49,9 @@
 {/snippet}
 
 <header class="navbar" bind:this={bar}>
-	<a href="/" class="logo" aria-label="Home">{meta.name}</a>
+	<Tooltip text={meta.name} clipped>
+		<a href="/" class="logo ellipsis" aria-label="Home">{meta.name}</a>
+	</Tooltip>
 	<div class="end">{@render actions(false)}</div>
 </header>
 
@@ -127,7 +129,8 @@
 		--button-radius: var(--radius-full);
 	}
 
-	/* As the bar narrows: Add loses its label, then goes, then the theme, then the name. */
+	/* As the bar narrows: Add loses its label, then goes, then the theme; the name ends in an
+	   ellipsis. */
 	@container navbar (width < 24rem) {
 		.add-label {
 			display: none;
@@ -151,12 +154,6 @@
 
 	@container navbar (width < 14rem) {
 		.theme {
-			display: none;
-		}
-	}
-
-	@container navbar (width < 10.5rem) {
-		.logo {
 			display: none;
 		}
 	}

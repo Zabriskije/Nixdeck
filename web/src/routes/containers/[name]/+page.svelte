@@ -106,7 +106,7 @@
 		<InfoCard title={displayName(unit)} {facts}>
 			{#snippet after()}<Unmanaged name={unit.name} />{/snippet}
 			{#snippet lead()}<UnitDot {unit} size="0.625rem" />{/snippet}
-			{#snippet end()}<UnitActions {unit} />{/snippet}
+			{#snippet end()}<UnitActions {unit} fold />{/snippet}
 		</InfoCard>
 		{#if stats.length}<UsageCard label="Usage" {stats} {times} />{/if}
 		{#key unit.name}<LogView unit={unit.name} />{/key}
