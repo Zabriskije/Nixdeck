@@ -5,7 +5,8 @@
 	import Card from './Card.svelte';
 	import Tooltip from './Tooltip.svelte';
 
-	export type Fact = { icon: IconComponent; value: string; label?: string };
+	/** tone colors the icon: good for done, warn for waiting on the user. */
+	export type Fact = { icon: IconComponent; value: string; label?: string; tone?: 'good' | 'warn' };
 
 	let {
 		title,
@@ -44,13 +45,15 @@
 		</h1>
 		<div class="row">
 			{#each facts as fact (fact.icon)}
-				<Tooltip text={fact.label} whole={fact.label ? `${fact.label}: ${fact.value}` : fact.value}>
-					<span class="fact"
-						><span class="separator"></span><fact.icon /><span class="trim-text ellipsis"
-							>{fact.value}</span
-						></span
-					>
-				</Tooltip>
+				<span class="fact {fact.tone ?? ''}"
+					><span class="separator"></span><Tooltip
+						text={fact.label}
+						whole={fact.label ? `${fact.label}: ${fact.value}` : fact.value}
+						><span class="body"
+							><fact.icon /><span class="trim-text ellipsis">{fact.value}</span></span
+						></Tooltip
+					></span
+				>
 			{/each}
 		</div>
 	</div>
@@ -133,8 +136,23 @@
 			margin-inline-end: 0.375rem;
 		}
 
+		/* What the tooltip is over: the separator stays outside. */
+		.body {
+			display: flex;
+			min-width: 0;
+			align-items: center;
+			gap: 0.375rem;
+		}
+
 		:global(.icon) {
 			font-size: 1rem;
+		}
+
+		&.good :global(.icon) {
+			color: var(--color-good);
+		}
+		&.warn :global(.icon) {
+			color: var(--color-warn);
 		}
 	}
 </style>

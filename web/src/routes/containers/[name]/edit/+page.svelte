@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { beforeNavigate, goto } from '$app/navigation';
+	import { beforeNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import { readFile, startRebuild, writeFile, type Problem, type Run } from '#lib/api.ts';
 	import Button from '#lib/components/Button.svelte';
@@ -7,11 +7,12 @@
 	import InfoCard from '#lib/components/InfoCard.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
 	import UnitDot from '#lib/components/UnitDot.svelte';
-	import { FileIcon } from '#lib/icons.ts';
+	import { FileIcon, UndoIcon } from '#lib/icons.ts';
+	import Tooltip from '#lib/components/Tooltip.svelte';
 	import { live } from '#lib/live.svelte.ts';
 	import { meta } from '#lib/meta.ts';
 	import { detailPath, displayName, unitAt } from '#lib/units.ts';
-	import Leave from './Leave.svelte';
+	import Confirm from './Confirm.svelte';
 	import NixEditor from './NixEditor.svelte';
 	import Rebuild from './Rebuild.svelte';
 
@@ -34,6 +35,9 @@
 	let wrong = $state<Problem | null>(null);
 
 	const changed = $derived(saved !== null && text !== saved);
+	/** Saved from this page since it opened, and not changed since. */
+	let stored = $state(false);
+	let restoring = $state(false);
 
 	// The file is read once the container is known, and again only for another one.
 	let loaded = '';
@@ -47,7 +51,8 @@
 				return;
 			}
 			path = file.path;
-			saved = text = file.content;
+			saved = file.content;
+			text = draftOf(name, file.content) ?? file.content;
 		});
 	});
 
@@ -56,7 +61,10 @@
 		if (!changed) return true;
 		busy = true;
 		problem = await writeFile(unit.name, text);
-		if (!problem) saved = text;
+		if (!problem) {
+			saved = text;
+			stored = true;
+		}
 		busy = false;
 		return !problem;
 	}
@@ -70,22 +78,50 @@
 		else run = started;
 	}
 
-	// Within the app the page asks in its own dialog; closing or reloading the tab can only be
-	// asked by the browser's.
-	let leaving = $state<URL | null>(null);
-	let left = false;
-	beforeNavigate((nav) => {
-		if (!changed || left) return;
-		nav.cancel();
-		if (nav.type !== 'leave' && nav.to) leaving = nav.to.url;
+	// Changes not saved stay as a draft, found again when the page opens within five minutes of
+	// leaving it, and only on the file it started from: one changed since opens as it is now.
+	type Draft = { text: string; base: string; left?: number };
+	const keep = 5 * 60 * 1000;
+	const draftKey = (name: string) => `draft:${name}`;
+
+	function draftOf(name: string, content: string): string | undefined {
+		const raw = localStorage.getItem(draftKey(name));
+		if (!raw) return;
+		const draft: Draft = JSON.parse(raw);
+		if (draft.base === content && (draft.left === undefined || Date.now() - draft.left < keep))
+			return draft.text;
+		localStorage.removeItem(draftKey(name));
+	}
+
+	$effect(() => {
+		if (!unit || saved === null) return;
+		if (changed) {
+			const draft: Draft = { text, base: saved };
+			localStorage.setItem(draftKey(unit.name), JSON.stringify(draft));
+		} else localStorage.removeItem(draftKey(unit.name));
 	});
 
-	function leave() {
-		if (!leaving) return;
-		left = true;
-		goto(leaving);
+	/** Starts the draft's five minutes. */
+	function stamp() {
+		if (!unit || !changed) return;
+		const draft: Draft = { text, base: saved ?? '', left: Date.now() };
+		localStorage.setItem(draftKey(unit.name), JSON.stringify(draft));
 	}
+	beforeNavigate(stamp);
+
+	$effect(() => {
+		if (changed) stored = false;
+	});
+
+	const fileFact = $derived({
+		icon: FileIcon,
+		value: path,
+		label: changed ? 'Draft' : stored ? 'Saved' : undefined,
+		tone: changed ? ('warn' as const) : stored ? ('good' as const) : undefined
+	});
 </script>
+
+<svelte:window onpagehide={stamp} />
 
 <svelte:head><title>Edit {title} · {meta.name}</title></svelte:head>
 
@@ -93,12 +129,20 @@
 	<InfoCard
 		{title}
 		href={unit && detailPath(unit, live.units.values())}
-		facts={path ? [{ icon: FileIcon, value: path }] : []}
+		facts={path ? [fileFact] : []}
 		wrap
 	>
 		{#snippet lead()}{#if unit}<UnitDot {unit} size="0.625rem" />{/if}{/snippet}
 		{#snippet end()}
 			<div class="buttons">
+				<Tooltip text="Restore">
+					<Button
+						size="square"
+						disabled={!changed || busy}
+						onclick={() => (restoring = true)}
+						aria-label="Restore"><UndoIcon /></Button
+					>
+				</Tooltip>
 				<Button variant="outline" disabled={!changed || busy} onclick={save} label="Save" />
 				<Button
 					variant="primary"
@@ -120,7 +164,13 @@
 	</Card>
 </main>
 
-<Leave bind:url={leaving} onleave={leave} />
+<Confirm
+	bind:open={restoring}
+	title="Restore the file?"
+	text="Your changes since the last save will be lost."
+	action="Restore"
+	onconfirm={() => saved !== null && (text = saved)}
+/>
 
 <style>
 	/* One line while it fits; then the main one above. */

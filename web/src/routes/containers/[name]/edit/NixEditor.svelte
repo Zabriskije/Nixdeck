@@ -193,8 +193,17 @@
 		}
 	});
 
+	let view: EditorView | undefined;
+
+	// A value set from outside, such as the file restored, replaces the text.
+	$effect(() => {
+		const text = value;
+		if (view && text !== view.state.doc.toString())
+			view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text } });
+	});
+
 	function editor(node: HTMLElement) {
-		const view = new EditorView({
+		view = new EditorView({
 			parent: node,
 			state: EditorState.create({
 				doc: untrack(() => value),
@@ -235,7 +244,10 @@
 			})
 		});
 		view.focus();
-		return () => view.destroy();
+		return () => {
+			view?.destroy();
+			view = undefined;
+		};
 	}
 </script>
 

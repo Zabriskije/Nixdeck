@@ -37,6 +37,7 @@ it in view; once it ends, it can be closed. -->
 			if (first) {
 				lines = [];
 				closed = false;
+				away = false;
 			}
 			first = false;
 			run = now;

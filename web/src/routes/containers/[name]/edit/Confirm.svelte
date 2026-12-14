@@ -1,22 +1,41 @@
-<!-- Asks before leaving the page with changes not saved. -->
+<!-- Asks before an action that cannot be undone. -->
 <script lang="ts">
 	import Button from '#lib/components/Button.svelte';
 
-	let { url = $bindable(), onleave }: { url: URL | null; onleave: () => void } = $props();
+	let {
+		open = $bindable(),
+		title,
+		text,
+		action,
+		onconfirm
+	}: {
+		open: boolean;
+		title: string;
+		text: string;
+		/** The confirming button's label. */
+		action: string;
+		onconfirm: () => void;
+	} = $props();
 
+	const id = $props.id();
 	let dialog = $state<HTMLDialogElement>();
 	$effect(() => {
-		if (url) dialog?.showModal();
+		if (open) dialog?.showModal();
 		else dialog?.close();
 	});
+
+	function confirm() {
+		open = false;
+		onconfirm();
+	}
 </script>
 
-<dialog bind:this={dialog} onclose={() => (url = null)} aria-labelledby="leave-title">
-	<h2 id="leave-title">Leave without saving?</h2>
-	<p>Your changes will be lost.</p>
+<dialog bind:this={dialog} onclose={() => (open = false)} aria-labelledby={id}>
+	<h2 {id}>{title}</h2>
+	<p>{text}</p>
 	<div class="buttons">
-		<Button variant="outline" onclick={() => (url = null)} label="Stay" />
-		<Button variant="primary" onclick={onleave} label="Leave" />
+		<Button variant="outline" onclick={() => (open = false)} label="Cancel" />
+		<Button variant="primary" onclick={confirm} label={action} />
 	</div>
 </dialog>
 
