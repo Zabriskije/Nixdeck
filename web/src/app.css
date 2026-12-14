@@ -77,6 +77,8 @@
 	/* The space between a card's edge and what it holds. */
 	--card-padding: 1.5rem;
 	--shadow-xs: 0 1px 2px 0 oklch(0% 0 0 / 0.05);
+	--shadow-md: 0 4px 6px -1px oklch(0% 0 0 / 0.1), 0 2px 4px -2px oklch(0% 0 0 / 0.1);
+	--shadow-lg: 0 10px 15px -3px oklch(0% 0 0 / 0.1), 0 4px 6px -4px oklch(0% 0 0 / 0.1);
 	--container: 1600px;
 
 	--font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
@@ -146,6 +148,14 @@ hr {
 }
 
 /* Read by screen readers, not drawn. */
+/* A small rounded label or bar floating over what scrolls. */
+.pill {
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-full);
+	background: var(--color-card);
+	box-shadow: var(--shadow-xs);
+}
+
 .sr-only {
 	position: absolute;
 	width: 1px;
@@ -194,9 +204,7 @@ code {
 	border-radius: var(--radius-md);
 	background: var(--color-popover);
 	color: var(--color-text);
-	box-shadow:
-		0 4px 6px -1px oklch(0% 0 0 / 0.1),
-		0 2px 4px -2px oklch(0% 0 0 / 0.1);
+	box-shadow: var(--shadow-md);
 }
 
 .popover hr {

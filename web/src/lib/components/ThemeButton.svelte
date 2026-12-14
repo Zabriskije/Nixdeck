@@ -7,12 +7,25 @@
 	const ThemeIcon = $derived(
 		{ light: LightThemeIcon, dark: DarkThemeIcon, system: SystemThemeIcon }[theme.current]
 	);
+
+	/** Turns only when picked, not when the button first appears. */
+	let picked = $state(false);
 </script>
 
 <Tooltip text="Switch theme">
-	<Button variant="ghost" size="square" aria-label="Switch theme" onclick={() => theme.next()}>
+	<Button
+		variant="ghost"
+		size="square"
+		aria-label="Switch theme"
+		onclick={() => {
+			picked = true;
+			theme.next();
+		}}
+	>
 		{#key theme.current}
-			<span class="theme-icon" class:system={theme.current === 'system'}><ThemeIcon /></span>
+			<span class="theme-icon" class:picked class:system={theme.current === 'system'}
+				><ThemeIcon /></span
+			>
 		{/key}
 	</Button>
 </Tooltip>
@@ -21,7 +34,10 @@
 	.theme-icon {
 		display: inline-flex;
 		font-size: 1.2rem;
-		animation: spin-in 200ms ease-out;
+
+		&.picked {
+			animation: spin-in 200ms ease-out;
+		}
 
 		&.system {
 			font-size: 1.35rem;

@@ -292,10 +292,6 @@
 		inset-inline-start: calc(var(--card-padding) - 0.5rem - 1px);
 		z-index: 1;
 		padding: 0.125rem 0.5rem;
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-full);
-		background: var(--color-card);
-		box-shadow: var(--shadow-xs);
 		color: var(--color-muted);
 		font-size: 0.75rem;
 		font-weight: 500;

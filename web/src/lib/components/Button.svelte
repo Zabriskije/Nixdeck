@@ -44,7 +44,8 @@
 		height: 2.5rem;
 		padding: 0.5rem 1rem;
 		border: 1px solid transparent;
-		border-radius: var(--radius-md);
+		/* Rounder where the button sits in something round. */
+		border-radius: var(--button-radius, var(--radius-md));
 		background: transparent;
 		font-size: 0.875rem;
 		font-weight: 500;

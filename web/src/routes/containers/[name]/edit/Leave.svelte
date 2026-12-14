@@ -28,9 +28,7 @@
 		border-radius: var(--radius);
 		background: var(--color-popover);
 		color: var(--color-text);
-		box-shadow:
-			0 10px 15px -3px oklch(0% 0 0 / 0.1),
-			0 4px 6px -4px oklch(0% 0 0 / 0.1);
+		box-shadow: var(--shadow-lg);
 
 		&::backdrop {
 			background: oklch(0% 0 0 / 0.5);

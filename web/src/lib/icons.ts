@@ -21,6 +21,7 @@ export { default as EditIcon } from '~icons/lucide/pen-box';
 export { default as FileIcon } from '~icons/lucide/file-box';
 export { default as GenerationIcon } from '~icons/lucide/layers';
 export { default as GpuIcon } from '~icons/lucide/gpu';
+export { default as HomeIcon } from '~icons/lucide/house';
 export { default as HostnameIcon } from '~icons/lucide/monitor';
 export { default as KeyIcon } from '~icons/lucide/key-round';
 export { default as LatestIcon } from '~icons/lucide/arrow-down-to-line';

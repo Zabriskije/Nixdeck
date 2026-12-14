@@ -2,27 +2,68 @@
 	import Button from '#lib/components/Button.svelte';
 	import ThemeButton from '#lib/components/ThemeButton.svelte';
 	import Tooltip from '#lib/components/Tooltip.svelte';
-	import { AddIcon, SettingsIcon } from '#lib/icons.ts';
+	import { AddIcon, HomeIcon, SettingsIcon } from '#lib/icons.ts';
 	import { meta } from '#lib/meta.ts';
+	import { fly } from 'svelte/transition';
+
+	let bar = $state<HTMLElement>();
+	/** The bar has scrolled out of view. */
+	let away = $state(false);
+	/** The last scroll went up. */
+	let up = $state(false);
+	let lastY = 0;
+
+	$effect(() => {
+		if (!bar) return;
+		const seen = new IntersectionObserver(([entry]) => (away = !entry.isIntersecting));
+		seen.observe(bar);
+		return () => seen.disconnect();
+	});
+
+	function scrolled() {
+		const y = window.scrollY;
+		// A few pixels either way are a hand's tremble, not a direction.
+		if (Math.abs(y - lastY) < 4) return;
+		up = y < lastY;
+		lastY = y;
+	}
 </script>
 
-<header class="navbar">
-	<a href="/" class="logo" aria-label="Home">{meta.name}</a>
-	<div class="end">
-		<ThemeButton />
-		<Tooltip text="Settings">
-			<Button href="/settings" variant="ghost" size="square" aria-label="Settings">
-				<span class="settings"><SettingsIcon /></span>
-			</Button>
-		</Tooltip>
+<svelte:window onscroll={scrolled} />
+
+{#snippet actions(compact: boolean)}
+	<span class="theme"><ThemeButton /></span>
+	<Tooltip text="Settings">
+		<Button href="/settings" variant="ghost" size="square" aria-label="Settings">
+			<span class="glyph"><SettingsIcon /></span>
+		</Button>
+	</Tooltip>
+	<span class="add" class:compact>
 		<Tooltip text="Coming soon">
-			<Button class="add" disabled>
+			<Button disabled size={compact ? 'square' : 'default'} aria-label="Add Container">
 				<AddIcon />
-				Add Container
+				{#if !compact}<span class="add-label">Add Container</span>{/if}
 			</Button>
 		</Tooltip>
-	</div>
+	</span>
+{/snippet}
+
+<header class="navbar" bind:this={bar}>
+	<a href="/" class="logo" aria-label="Home">{meta.name}</a>
+	<div class="end">{@render actions(false)}</div>
 </header>
+
+<!-- Back in reach once the bar is gone, as soon as the page scrolls up. -->
+{#if away && up}
+	<nav class="floating pill" aria-label="Actions" transition:fly={{ y: -8, duration: 150 }}>
+		<Tooltip text="Home">
+			<Button href="/" variant="ghost" size="square" aria-label="Home">
+				<span class="glyph"><HomeIcon /></span>
+			</Button>
+		</Tooltip>
+		{@render actions(true)}
+	</nav>
+{/if}
 
 <style>
 	.navbar {
@@ -34,6 +75,7 @@
 		border: 1px solid var(--color-divider);
 		border-radius: var(--radius-md);
 		background: var(--color-card);
+		container: navbar / inline-size;
 	}
 
 	.logo {
@@ -53,13 +95,69 @@
 		margin-inline-start: auto;
 	}
 
-	.settings {
+	.glyph {
 		display: inline-flex;
 		font-size: 1.2rem;
 	}
 
-	.navbar :global(.add .icon) {
-		margin-inline-start: -0.25rem;
+	.theme,
+	.add {
+		display: contents;
+	}
+
+	.add :global(.icon) {
 		font-size: 1rem;
+	}
+
+	.add:not(.compact) :global(.icon) {
+		margin-inline-start: -0.25rem;
+	}
+
+	.floating {
+		position: fixed;
+		top: 1rem;
+		left: 50%;
+		translate: -50%;
+		z-index: 10;
+		display: flex;
+		align-items: center;
+		gap: 0.25rem;
+		padding: 0.25rem;
+		box-shadow: var(--shadow-md);
+		--button-radius: var(--radius-full);
+	}
+
+	/* As the bar narrows: Add loses its label, then goes, then the theme, then the name. */
+	@container navbar (width < 24rem) {
+		.add-label {
+			display: none;
+		}
+
+		.add :global(.button) {
+			width: 2.5rem;
+			padding: 0;
+		}
+
+		.add :global(.icon) {
+			margin: 0;
+		}
+	}
+
+	@container navbar (width < 16.5rem) {
+		.add {
+			display: none;
+		}
+	}
+
+	@container navbar (width < 14rem) {
+		.theme {
+			display: none;
+		}
+	}
+
+	@container navbar (width < 10.5rem) {
+		.logo {
+			display: none;
+		}
 	}
 </style>
