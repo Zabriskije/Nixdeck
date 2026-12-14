@@ -105,7 +105,7 @@
 		const marks = new RangeSetBuilder<Decoration>();
 		let depth = 0;
 		const mark = (from: number, to: number) =>
-			marks.add(from, to, depthMarks[(((depth % 3) + 3) % 3)]);
+			marks.add(from, to, depthMarks[((depth % 3) + 3) % 3]);
 		syntaxTree(state).iterate({
 			enter: (n) => {
 				if (n.name === 'Interpolation') {

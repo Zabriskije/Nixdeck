@@ -31,7 +31,8 @@
 <Card class="info-card">
 	<div class="main">
 		<h1>
-			{#if lead}{@render lead()}{/if}{#if href}<a {href}>{title}</a>{:else}{title}{/if}{#if after}{@render after()}{/if}
+			{#if lead}{@render lead()}{/if}{#if href}<a {href}>{title}</a
+				>{:else}{title}{/if}{#if after}{@render after()}{/if}
 		</h1>
 		<div class="row">
 			{#each facts as fact, i (fact.icon)}
