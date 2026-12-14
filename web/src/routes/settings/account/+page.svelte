@@ -257,7 +257,7 @@
 		display: grid;
 		gap: 0.5rem;
 		max-width: 21.5em;
-		margin: 1.5rem 0 1rem;
+		margin-top: 1.5rem;
 
 		.label {
 			font-size: 0.875rem;
@@ -268,6 +268,11 @@
 	.error {
 		margin-bottom: 1rem;
 		color: var(--color-crit);
+	}
+
+	/* Last in the card, so the card's padding is the space below. */
+	.timeout + .error {
+		margin: 0.5rem 0 0;
 	}
 
 	th,

@@ -10,7 +10,7 @@
 </script>
 
 <div class="card-head {className}">
-	<h2>{title}</h2>
+	<h2 class="trim-text">{title}</h2>
 	{@render children?.()}
 </div>
 

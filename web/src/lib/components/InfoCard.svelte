@@ -31,14 +31,15 @@
 <Card class="info-card">
 	<div class="main">
 		<h1>
-			{#if lead}{@render lead()}{/if}{#if href}<a {href}>{title}</a
-				>{:else}{title}{/if}{#if after}{@render after()}{/if}
+			{#if lead}{@render lead()}{/if}<span class="trim-text"
+				>{#if href}<a {href}>{title}</a>{:else}{title}{/if}</span
+			>{#if after}{@render after()}{/if}
 		</h1>
 		<div class="row">
 			{#each facts as fact, i (fact.icon)}
 				{#if i > 0}<span class="separator"></span>{/if}
 				<Tooltip text={fact.label}>
-					<span class="fact"><fact.icon />{fact.value}</span>
+					<span class="fact"><fact.icon /><span class="trim-text">{fact.value}</span></span>
 				</Tooltip>
 			{/each}
 		</div>
@@ -51,7 +52,7 @@
 		display: flex;
 		align-items: center;
 		gap: 1rem;
-		padding: 1rem 1.5rem 1.25rem;
+		padding: var(--card-padding);
 	}
 
 	.main {
@@ -63,7 +64,7 @@
 		display: flex;
 		align-items: center;
 		gap: 0.625rem;
-		margin-bottom: 0.375rem;
+		margin-bottom: 1.125rem;
 		font-size: 1.6rem;
 		font-weight: 600;
 		line-height: 2rem;
@@ -79,7 +80,6 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 0.75rem;
-		margin-top: 0.25rem;
 		font-size: 0.875rem;
 		line-height: 1.25rem;
 		color: var(--color-muted);

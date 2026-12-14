@@ -6,6 +6,7 @@
 	import Card from '#lib/components/Card.svelte';
 	import CardHead from '#lib/components/CardHead.svelte';
 	import Filter from '#lib/components/Filter.svelte';
+	import LogLines from '#lib/components/LogLines.svelte';
 	import Select from '#lib/components/Select.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
 	import { copy } from '#lib/clipboard.ts';
@@ -134,21 +135,8 @@
 		if (top < 300) older();
 	}
 
-	function onscroll() {
-		if (!box) return;
-		following = box.scrollHeight - box.scrollTop - box.clientHeight < 24;
-		place();
-	}
-
-	function latest() {
-		box?.scrollTo({ top: box.scrollHeight });
-		following = true;
-	}
-
 	$effect(() => {
 		void shown;
-		if (!box) return;
-		if (following) box.scrollTop = box.scrollHeight;
 		tick().then(place);
 	});
 
@@ -176,7 +164,7 @@
 		<Filter bind:value={filter} />
 	</CardHead>
 	<div class="frame">
-		<div class="lines" bind:this={box} {onscroll} role="log">
+		<LogLines class="log-lines-view" bind:box bind:following onscroll={place}>
 			{#if failed}
 				<p class="empty">Could not read the logs.</p>
 			{:else if !loaded}
@@ -186,9 +174,10 @@
 			{:else if loadingOlder}
 				<p class="edge"><Spinner /></p>
 			{:else if !more}
-				<p class="edge">Nothing older in this time</p>
+				<p class="edge"><span class="trim-text">Nothing older in this time</span></p>
 			{/if}
 			{#each shown as line, i (line.id)}
+				{@const last = i === shown.length - 1}
 				{#if i === 0 || dayOf(line.t) !== dayOf(shown[i - 1].t)}
 					<div class="day"><span>{day(line.t)}</span></div>
 				{/if}
@@ -200,10 +189,11 @@
 					onclick={() => onclick(line)}
 				>
 					<span class="time tabular">
-						<span class:gone={copied === line.id}>{time(line.t)}</span>
-						{#if copied === line.id}<span class="copied">COPIED</span>{/if}
+						<span class:gone={copied === line.id} class:trim-text-end={last}>{time(line.t)}</span>
+						{#if copied === line.id}<span class="copied" class:trim-text-end={last}>COPIED</span
+							>{/if}
 					</span>
-					<span class="text"
+					<span class="text" class:trim-text-end={last}
 						>{#each line.segments as s, i (i)}<span
 								style:color={s.color}
 								class:bold={s.bold}
@@ -212,10 +202,10 @@
 					>
 				</div>
 			{/each}
-		</div>
+		</LogLines>
 		{#if pill}<span class="pill" aria-hidden="true">{pill}</span>{/if}
 		{#if !following}
-			<Button class="latest" onclick={latest}><LatestIcon />Latest</Button>
+			<Button class="latest" onclick={() => (following = true)}><LatestIcon />Latest</Button>
 		{/if}
 	</div>
 </Card>
@@ -240,15 +230,10 @@
 		border-top: 1px solid var(--color-divider);
 	}
 
-	.lines {
+	:global(.log-lines-view) {
 		position: relative;
 		height: min(36rem, 65vh);
-		/* The last line's own 1px of padding makes up the rest. */
-		padding: 0.5rem 0 calc(var(--card-padding) - 0.0625rem);
-		overflow: auto;
-		font-family: var(--font-mono);
-		font-size: 0.8125rem;
-		line-height: 1.25rem;
+		padding-top: 0.5rem;
 	}
 
 	.line {
@@ -257,6 +242,11 @@
 		gap: 1.25rem;
 		padding: 0.0625rem var(--card-padding);
 		cursor: pointer;
+
+		/* The box's padding below is the card's: this one would add to it. */
+		&:last-child {
+			padding-bottom: 0;
+		}
 
 		&:hover {
 			background: color-mix(in srgb, var(--color-muted-bg) 20%, transparent);
@@ -316,7 +306,7 @@
 		display: flex;
 		justify-content: center;
 		/* As far from the top as the card's edge, after the list's own 0.5rem. */
-		padding: calc(var(--card-padding) - 0.5rem) 0 0.5rem;
+		padding: calc(var(--card-padding) - 0.5rem) 0 0.875rem;
 		color: var(--color-muted);
 		font-family: var(--font-sans);
 		font-size: 0.75rem;

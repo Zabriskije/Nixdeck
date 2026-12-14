@@ -34,7 +34,7 @@
 	<div class="stats">
 		{#each stats as stat (stat.label)}
 			<div class="stat">
-				<span class="label"><stat.icon />{stat.label}</span>
+				<span class="label"><stat.icon /><span class="trim-text">{stat.label}</span></span>
 				<span class="value tabular">{stat.value}</span>
 				<span class="detail tabular">{stat.detail ?? ''}</span>
 				{#if stat.chart}
@@ -47,7 +47,7 @@
 
 <style>
 	:global(.usage-card) {
-		padding: 1rem 1.5rem 1.25rem;
+		padding: var(--card-padding);
 	}
 
 	/* Each stat spans four rows of the same grid, so the charts line up even where a detail is
@@ -55,7 +55,7 @@
 	.stats {
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
-		row-gap: 1rem;
+		gap: 1rem 1.25rem;
 	}
 
 	.stat {
@@ -63,7 +63,7 @@
 		grid-row: span 4;
 		grid-template-rows: subgrid;
 		row-gap: 0.375rem;
-		padding: 0 1.25rem;
+		padding-inline-start: 1.25rem;
 		border-inline-start: 1px solid var(--color-divider);
 
 		&:first-child {
@@ -74,6 +74,7 @@
 
 	.label {
 		display: flex;
+		margin-bottom: 0.1875rem;
 		align-items: center;
 		gap: 0.375rem;
 		color: var(--color-muted);

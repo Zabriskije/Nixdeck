@@ -3,14 +3,13 @@ comes, and how it ended. -->
 <script lang="ts">
 	import type { Run } from '#lib/api.ts';
 	import Card from '#lib/components/Card.svelte';
-	import { RebuiltIcon } from '#lib/icons.ts';
-	import { tick } from 'svelte';
+	import LogLines from '#lib/components/LogLines.svelte';
+	import { AlertIcon, DoneIcon, RebuiltIcon } from '#lib/icons.ts';
 
 	let { run = $bindable() }: { run: Run | null } = $props();
 
 	type Line = { t: number; msg: string; c: string };
 	let lines = $state<Line[]>([]);
-	let box = $state<HTMLElement>();
 
 	// One stream per run: the one already going when the page opens, then each started here. Only
 	// a new start opens another, not the run's own updates.
@@ -30,11 +29,7 @@ comes, and how it ended. -->
 			run = now;
 			if (now.state !== 'running') source.close();
 		});
-		const add = (more: Line[]) => {
-			const follow = !box || box.scrollHeight - box.scrollTop - box.clientHeight < 40;
-			lines = [...lines, ...more];
-			if (follow) tick().then(() => box?.scrollTo({ top: box.scrollHeight }));
-		};
+		const add = (more: Line[]) => (lines = [...lines, ...more]);
 		source.addEventListener('past', (e) => add(JSON.parse(e.data).lines));
 		source.addEventListener('lines', (e) => add(JSON.parse(e.data)));
 		source.addEventListener('error', () => source.close());
@@ -46,31 +41,32 @@ comes, and how it ended. -->
 	<Card class="rebuild">
 		<p class="state {run.state}">
 			{#if run.state === 'running'}
-				<span class="hammer"><RebuiltIcon /></span>Rebuilding…
+				<span class="hammer"><RebuiltIcon /></span><span class="trim-text">Rebuilding…</span>
 			{:else if run.state === 'succeeded'}
-				Rebuilt
+				<DoneIcon /><span class="trim-text">Rebuilt</span>
 			{:else}
-				Rebuild failed
+				<AlertIcon /><span class="trim-text">Rebuild failed</span>
 			{/if}
 		</p>
-		<div class="lines" bind:this={box} role="log">
-			{#each lines as line (line.c)}
-				<div class="line">{line.msg}</div>
+		<LogLines class="rebuild-lines">
+			{#each lines as line, i (line.c)}
+				<div class="line" class:trim-text-end={i === lines.length - 1}>{line.msg}</div>
 			{/each}
-		</div>
+		</LogLines>
 	</Card>
 {/if}
 
 <style>
+	/* The padding below is the lines' own. */
 	:global(.rebuild) {
-		padding: 1rem 1.5rem 1.25rem;
+		padding: var(--card-padding) var(--card-padding) 0;
 	}
 
 	.state {
 		display: flex;
 		align-items: center;
 		gap: 0.5rem;
-		margin-bottom: 0.75rem;
+		margin-bottom: 1.125rem;
 		font-weight: 500;
 
 		&.succeeded {
@@ -103,12 +99,8 @@ comes, and how it ended. -->
 		}
 	}
 
-	.lines {
+	:global(.rebuild-lines) {
 		max-height: 24rem;
-		overflow: auto;
-		font-family: var(--font-mono);
-		font-size: 0.8125rem;
-		line-height: 1.6;
 	}
 
 	.line {

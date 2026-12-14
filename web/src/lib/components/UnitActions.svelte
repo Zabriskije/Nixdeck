@@ -7,7 +7,7 @@
 	import { detailPath } from '#lib/units.ts';
 	import { live } from '#lib/live.svelte.ts';
 	import {
-		AlertsIcon,
+		NotificationsIcon,
 		CopyIcon,
 		DeleteIcon,
 		EditIcon,
@@ -52,7 +52,7 @@
 		{@render action('Start', StartIcon, 'start')}
 	{/if}
 	{@render action('Restart', RestartIcon, 'restart')}
-	{@render action('Alerts', AlertsIcon)}
+	{@render action('Alerts', NotificationsIcon)}
 	<Menu label="Open menu">
 		{#snippet trigger()}<MenuIcon />{/snippet}
 		{#if files.of(unit.name)}

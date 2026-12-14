@@ -202,3 +202,14 @@ code {
 .tabular {
 	font-variant-numeric: tabular-nums;
 }
+
+/* Text that ends at its capitals and baseline, so a card's padding reads as the space around the
+   letters. In a flex row, put it on an element of its own: the bare text there cannot take it. */
+.trim-text {
+	text-box: trim-both cap alphabetic;
+}
+
+/* The same, below only: the last line of a list, which ends at the card's padding. */
+.trim-text-end {
+	text-box: trim-end cap alphabetic;
+}
