@@ -15,8 +15,8 @@
 	<h2 id="leave-title">Leave without saving?</h2>
 	<p>Your changes will be lost.</p>
 	<div class="buttons">
-		<Button variant="outline" onclick={() => (url = null)}>Stay</Button>
-		<Button variant="primary" onclick={onleave}>Leave</Button>
+		<Button variant="outline" onclick={() => (url = null)} label="Stay" />
+		<Button variant="primary" onclick={onleave} label="Leave" />
 	</div>
 </dialog>
 

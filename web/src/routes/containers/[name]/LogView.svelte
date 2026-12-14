@@ -205,7 +205,9 @@
 		</LogLines>
 		{#if pill}<span class="pill" aria-hidden="true">{pill}</span>{/if}
 		{#if !following}
-			<Button class="latest" onclick={() => (following = true)}><LatestIcon />Latest</Button>
+			<Button class="latest" onclick={() => (following = true)} label="Latest"
+				><LatestIcon /></Button
+			>
 		{/if}
 	</div>
 </Card>

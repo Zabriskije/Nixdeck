@@ -158,8 +158,13 @@
 					<td class="col-name">
 						<span class="name">
 							<UnitDot {unit} />
-							<Tooltip text={unit.description || undefined}>
-								<a class="text" href={detailPath(unit, live.units.values())}>{displayName(unit)}</a>
+							<Tooltip
+								text={unit.description || undefined}
+								whole={[displayName(unit), unit.description].filter(Boolean).join(': ')}
+							>
+								<a class="text ellipsis" href={detailPath(unit, live.units.values())}
+									>{displayName(unit)}</a
+								>
 							</Tooltip>
 							<Unmanaged name={unit.name} />
 						</span>
@@ -367,10 +372,8 @@
 	}
 
 	.text {
-		overflow: hidden;
 		color: inherit;
 		text-decoration: none;
-		text-overflow: ellipsis;
 	}
 
 	.actions-cell {

@@ -3,7 +3,10 @@
 	import type { HTMLButtonAttributes } from 'svelte/elements';
 
 	type Props = HTMLButtonAttributes & {
-		children: Snippet;
+		/** What goes before the label, such as an icon. */
+		children?: Snippet;
+		/** Its text, which ends in an ellipsis when the button is narrower than it. */
+		label?: string;
 		/**
 		 * ghost: no frame until hovered; outline: a framed button on the page's background;
 		 * primary: filled, for a form's one action.
@@ -16,6 +19,7 @@
 	};
 	let {
 		children,
+		label,
 		variant = 'outline',
 		size = 'default',
 		type = 'button',
@@ -27,13 +31,17 @@
 
 {#if href}
 	<a {href} class="button {variant} {size} {className}" aria-label={rest['aria-label']}>
-		{@render children()}
+		{@render content()}
 	</a>
 {:else}
 	<button {type} class="button {variant} {size} {className}" {...rest}>
-		{@render children()}
+		{@render content()}
 	</button>
 {/if}
+
+{#snippet content()}
+	{@render children?.()}{#if label}<span class="label ellipsis">{label}</span>{/if}
+{/snippet}
 
 <style>
 	.button {
@@ -42,6 +50,7 @@
 		justify-content: center;
 		gap: 0.25rem;
 		height: var(--control-height);
+		max-width: 100%;
 		padding: 0.5rem 1rem;
 		border: 1px solid transparent;
 		/* Rounder where the button sits in something round. */

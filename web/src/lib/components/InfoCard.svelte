@@ -13,7 +13,8 @@
 		href,
 		lead,
 		after,
-		end
+		end,
+		wrap = false
 	}: {
 		title: string;
 		/** Where the title leads, if anywhere. */
@@ -25,14 +26,16 @@
 		after?: Snippet;
 		/** At the end of the card, beside the title and the facts. */
 		end?: Snippet;
+		/** The end goes below the title when it no longer fits beside it, rather than squeezing. */
+		wrap?: boolean;
 	} = $props();
 </script>
 
-<Card class="info-card">
+<Card class="info-card {wrap ? 'wrap' : ''}">
 	<div class="main">
 		<h1>
 			{#if lead}{@render lead()}{/if}<span class="title"
-				><Tooltip text={title} clipped
+				><Tooltip whole={title}
 					><span class="trim-text ellipsis"
 						>{#if href}<a {href}>{title}</a>{:else}{title}{/if}</span
 					></Tooltip
@@ -41,16 +44,19 @@
 		</h1>
 		<div class="row">
 			{#each facts as fact (fact.icon)}
-				<Tooltip text={fact.label}>
+				<Tooltip text={fact.label} whole={fact.label ? `${fact.label}: ${fact.value}` : fact.value}>
 					<span class="fact"
-						><span class="separator"></span><fact.icon /><span class="trim-text">{fact.value}</span
+						><span class="separator"></span><fact.icon /><span class="trim-text ellipsis"
+							>{fact.value}</span
 						></span
 					>
 				</Tooltip>
 			{/each}
 		</div>
 	</div>
-	{#if end}{@render end()}{/if}
+	{#if end}
+		{#if wrap}<div class="end">{@render end()}</div>{:else}{@render end()}{/if}
+	{/if}
 </Card>
 
 <style>
@@ -59,6 +65,15 @@
 		align-items: center;
 		gap: 1rem;
 		padding: var(--card-padding);
+	}
+
+	:global(.info-card.wrap) {
+		flex-wrap: wrap;
+	}
+
+	/* Beside the title while it fits, else on a line of its own, where it may still narrow. */
+	.end {
+		min-width: 0;
 	}
 
 	.main {
@@ -109,6 +124,7 @@
 
 	.fact {
 		display: flex;
+		min-width: 0;
 		align-items: center;
 		gap: 0.375rem;
 

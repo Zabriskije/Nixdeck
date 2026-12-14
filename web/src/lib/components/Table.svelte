@@ -37,6 +37,7 @@
 			color: var(--color-muted);
 			font-weight: 500;
 			text-align: start;
+			white-space: nowrap;
 		}
 
 		tbody tr {

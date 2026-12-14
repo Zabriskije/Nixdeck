@@ -101,7 +101,7 @@
 <svelte:head><title>{unit ? displayName(unit) : page.params.name} · {meta.name}</title></svelte:head
 >
 
-<main class="page">
+<main class="page stack">
 	{#if unit}
 		<InfoCard title={displayName(unit)} {facts}>
 			{#snippet after()}<Unmanaged name={unit.name} />{/snippet}

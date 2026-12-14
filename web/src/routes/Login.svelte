@@ -35,8 +35,7 @@
 		/>
 		{#if error}<p class="field-error">{error}</p>{/if}
 	</div>
-	<Button variant="primary" type="submit" disabled={busy || password === ''}>
+	<Button variant="primary" type="submit" disabled={busy || password === ''} label="Sign in">
 		{#if busy}<Spinner />{:else}<SignInIcon />{/if}
-		Sign in
 	</Button>
 </AuthPage>

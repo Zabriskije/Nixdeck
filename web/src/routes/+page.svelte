@@ -127,7 +127,7 @@
 
 <svelte:head><title>{meta.name}</title></svelte:head>
 
-<main class="page">
+<main class="page stack">
 	{#await info then info}
 		{#if info}<InfoBar {info} />{/if}
 	{/await}

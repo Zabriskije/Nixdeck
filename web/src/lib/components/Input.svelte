@@ -33,6 +33,8 @@
 <style>
 	.input {
 		position: relative;
+		/* Narrower than a field's own width, when its place is. */
+		min-width: 0;
 	}
 
 	input {
@@ -45,6 +47,7 @@
 		color: var(--color-text);
 		font: inherit;
 		font-size: 0.875rem;
+		text-overflow: ellipsis;
 
 		&::placeholder {
 			color: var(--color-muted);

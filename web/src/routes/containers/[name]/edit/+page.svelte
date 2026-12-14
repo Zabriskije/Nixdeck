@@ -89,23 +89,23 @@
 
 <svelte:head><title>Edit {title} · {meta.name}</title></svelte:head>
 
-<main class="page">
+<main class="page stack">
 	<InfoCard
 		{title}
 		href={unit && detailPath(unit, live.units.values())}
 		facts={path ? [{ icon: FileIcon, value: path }] : []}
+		wrap
 	>
 		{#snippet lead()}{#if unit}<UnitDot {unit} size="0.625rem" />{/if}{/snippet}
 		{#snippet end()}
 			<div class="buttons">
-				<Button variant="outline" disabled={!changed || busy} onclick={save}>Save</Button>
+				<Button variant="outline" disabled={!changed || busy} onclick={save} label="Save" />
 				<Button
 					variant="primary"
 					disabled={saved === null || busy || !!wrong || run?.state === 'running'}
 					onclick={apply}
-				>
-					Save and rebuild
-				</Button>
+					label="Save and rebuild"
+				/>
 			</div>
 		{/snippet}
 	</InfoCard>
@@ -123,8 +123,10 @@
 <Leave bind:url={leaving} onleave={leave} />
 
 <style>
+	/* One line while it fits; then the main one above. */
 	.buttons {
 		display: flex;
+		flex-wrap: wrap-reverse;
 		gap: 0.5rem;
 	}
 

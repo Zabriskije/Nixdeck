@@ -20,15 +20,15 @@
 	<CardHead title="Settings" />
 	<hr />
 	<div class="body">
-		<nav>
+		<nav class="stack">
 			{#each sections as section (section.href)}
 				<Button
 					href={section.href}
 					variant="ghost"
 					class={page.url.pathname === section.href ? 'current' : ''}
+					label={section.title}
 				>
 					<section.icon />
-					{section.title}
 				</Button>
 			{/each}
 		</nav>
@@ -57,10 +57,9 @@
 	nav {
 		position: sticky;
 		top: 1.5rem;
-		display: grid;
 		align-content: start;
 		gap: 0.25rem;
-		min-width: 10rem;
+		min-width: min(10rem, 100%);
 		max-width: 13rem;
 
 		:global(.button) {

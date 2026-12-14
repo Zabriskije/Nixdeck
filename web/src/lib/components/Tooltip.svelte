@@ -7,12 +7,12 @@
 	 */
 	let {
 		text,
-		clipped = false,
+		whole,
 		children
 	}: {
-		text: string | undefined;
-		/** Only while the trigger's text is cut short: then the tooltip shows it whole. */
-		clipped?: boolean;
+		text?: string;
+		/** Shown instead while the trigger's text is cut short (an .ellipsis in it), with it whole. */
+		whole?: string;
 		children: Snippet;
 	} = $props();
 
@@ -20,11 +20,13 @@
 	let bubble = $state<HTMLElement>();
 	let trigger = $state<HTMLElement>();
 	let timer: ReturnType<typeof setTimeout> | undefined;
+	let shown = $state<string>();
 
 	function show() {
 		clearTimeout(timer);
-		const content = trigger?.firstElementChild;
-		if (clipped && content && content.scrollWidth <= content.clientWidth) return;
+		const cut = trigger?.querySelector('.ellipsis');
+		shown = whole && cut && cut.scrollWidth > cut.clientWidth ? whole : text;
+		if (!shown) return;
 		timer = setTimeout(() => bubble?.showPopover(), 150);
 	}
 
@@ -34,7 +36,7 @@
 	}
 </script>
 
-{#if text}
+{#if text || whole}
 	<!-- Pointer events, not mouse ones: they also reach a disabled button inside. -->
 	<span
 		bind:this={trigger}
@@ -55,7 +57,7 @@
 		id="tooltip-{id}"
 		role="tooltip"
 		popover="manual"
-		style:position-anchor="--tooltip-{id}">{text}</span
+		style:position-anchor="--tooltip-{id}">{shown ?? text}</span
 	>
 {:else}
 	{@render children()}

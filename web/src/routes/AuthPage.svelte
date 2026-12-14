@@ -20,13 +20,13 @@
 <div class="theme"><ThemeButton /></div>
 
 <main>
-	<div class="box">
+	<div class="box stack">
 		<header>
 			<h1>{meta.name}</h1>
 			<p>{lead}</p>
 		</header>
 		<!-- The fields say what is wrong themselves, not the browser. -->
-		<form novalidate {onsubmit}>
+		<form class="stack" novalidate {onsubmit}>
 			{@render children()}
 		</form>
 	</div>
@@ -47,7 +47,6 @@
 	}
 
 	.box {
-		display: grid;
 		gap: 1.25rem;
 		width: 100%;
 		max-width: 21.5em;
@@ -73,7 +72,6 @@
 	}
 
 	form {
-		display: grid;
 		gap: 0.625rem;
 
 		:global(.icon) {

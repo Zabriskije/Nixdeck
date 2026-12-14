@@ -11,7 +11,7 @@
 </script>
 
 <div class="card-head {className}" class:controls={children}>
-	<h2><Tooltip text={title} clipped><span class="trim-text ellipsis">{title}</span></Tooltip></h2>
+	<h2><Tooltip whole={title}><span class="trim-text ellipsis">{title}</span></Tooltip></h2>
 	{@render children?.()}
 </div>
 

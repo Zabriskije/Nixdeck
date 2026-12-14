@@ -67,7 +67,7 @@
 	popovertarget="select-{uid}"
 	style:anchor-name="--select-{uid}"
 >
-	<span>{label}</span>
+	<span class="ellipsis">{label}</span>
 	<SelectIcon />
 </button>
 <div

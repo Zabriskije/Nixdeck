@@ -92,7 +92,7 @@
 {:else}
 	<div class="head">
 		<h4>Active Sessions</h4>
-		<Button onclick={() => session.signOut()}><SignOutIcon />Sign out</Button>
+		<Button onclick={() => session.signOut()} label="Sign out"><SignOutIcon /></Button>
 	</div>
 
 	{#if failed}<p class="error">Could not sign it out: {failed}.</p>{/if}
@@ -150,7 +150,7 @@
 		</p>
 	{:else}
 		<p>Changing it signs out all other browsers.</p>
-		<form class="change" novalidate onsubmit={change}>
+		<form class="change stack" novalidate onsubmit={change}>
 			<div class="field">
 				<label class="sr-only" for="current-password">Current password</label>
 				<Input
@@ -171,16 +171,16 @@
 				<Button
 					type="submit"
 					disabled={changing || current === '' || !newPasswordReady(password, again)}
+					label="Change password"
 				>
 					{#if changing}<Spinner />{/if}
-					Change password
 				</Button>
 				{#if changed}<span class="small">Password changed.</span>{/if}
 			</div>
 		</form>
 	{/if}
 
-	<div class="timeout">
+	<div class="timeout stack">
 		<span id="timeout-label" class="label">Require password</span>
 		<Select
 			labelledby="timeout-label"
@@ -215,7 +215,6 @@
 	}
 
 	.change {
-		display: grid;
 		gap: 0.625rem;
 		max-width: 21.5em;
 		margin-top: 1rem;
@@ -237,6 +236,7 @@
 
 	.head {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
 		gap: 1rem;
@@ -254,7 +254,6 @@
 	}
 
 	.timeout {
-		display: grid;
 		gap: 0.5rem;
 		max-width: 21.5em;
 		margin-top: 1.5rem;

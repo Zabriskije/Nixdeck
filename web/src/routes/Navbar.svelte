@@ -40,16 +40,20 @@
 	</Tooltip>
 	<span class="add" class:compact>
 		<Tooltip text="Coming soon">
-			<Button disabled size={compact ? 'square' : 'default'} aria-label="Add Container">
+			<Button
+				disabled
+				size={compact ? 'square' : 'default'}
+				aria-label="Add Container"
+				label={compact ? undefined : 'Add Container'}
+			>
 				<AddIcon />
-				{#if !compact}<span class="add-label">Add Container</span>{/if}
 			</Button>
 		</Tooltip>
 	</span>
 {/snippet}
 
 <header class="navbar" bind:this={bar}>
-	<Tooltip text={meta.name} clipped>
+	<Tooltip whole={meta.name}>
 		<a href="/" class="logo ellipsis" aria-label="Home">{meta.name}</a>
 	</Tooltip>
 	<div class="end">{@render actions(false)}</div>
@@ -132,7 +136,7 @@
 	/* As the bar narrows: Add loses its label, then goes, then the theme; the name ends in an
 	   ellipsis. */
 	@container navbar (width < 24rem) {
-		.add-label {
+		.add :global(.label) {
 			display: none;
 		}
 

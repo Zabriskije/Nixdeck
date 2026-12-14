@@ -47,9 +47,9 @@
 		variant="primary"
 		type="submit"
 		disabled={busy || code === '' || !newPasswordReady(password, again)}
+		label="Set password"
 	>
 		{#if busy}<Spinner />{:else}<SignInIcon />{/if}
-		Set password
 	</Button>
 </AuthPage>
 
