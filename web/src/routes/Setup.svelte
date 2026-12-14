@@ -39,7 +39,7 @@
 		{#if error}
 			<p class="field-error">{error}</p>
 		{:else}
-			<p class="hint">Find it with <code>journalctl -u sysdeck</code></p>
+			<p class="field-hint">Find it with <code>journalctl -u sysdeck</code></p>
 		{/if}
 	</div>
 	<NewPassword bind:value={password} bind:again />
@@ -52,12 +52,3 @@
 		{#if busy}<Spinner />{:else}<SignInIcon />{/if}
 	</Button>
 </AuthPage>
-
-<style>
-	.hint {
-		margin: 0;
-		padding: 0 0.25rem;
-		color: var(--color-muted);
-		font-size: 0.75rem;
-	}
-</style>

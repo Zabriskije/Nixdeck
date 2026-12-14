@@ -169,8 +169,13 @@ hr {
 }
 
 code {
+	padding: 0.125em 0.375em;
+	border-radius: var(--radius-sm);
+	background: var(--color-muted-bg);
+	color: var(--color-code-text);
 	font-family: var(--font-mono);
 	font-size: 0.95em;
+	white-space: nowrap;
 }
 
 /* A form field with what goes under it. */
@@ -180,11 +185,19 @@ code {
 }
 
 /* What is wrong with the field just above. */
-.field-error {
+.field-error,
+.field-hint {
 	margin: 0;
 	padding: 0 0.25rem;
-	color: var(--color-crit);
 	font-size: 0.75rem;
+}
+
+.field-error {
+	color: var(--color-crit);
+}
+
+.field-hint {
+	color: var(--color-muted);
 }
 
 /* One column of blocks, as wide as the column even when what one holds is wider: that one
