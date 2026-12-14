@@ -29,22 +29,41 @@
 	// The moment hovered, shared by every chart in the card.
 	let hover = $state<number | null>(null);
 
-	// As many stats a row as fit at their narrowest, in rows as even as they can be: five go
-	// 5, then 3 + 2, then 2 + 2 + 1, then one a row.
+	// As many stats a row as fit at their narrowest, in rows as even as they can be, the shorter
+	// ones first: five go 5, then 2 + 3, then 1 + 2 + 2, then one a row.
 	const narrowest = 12; // rem
 	const gap = 1.25; // rem, between the stats in a row
 	const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
 	let width = $state(0);
-	const columns = $derived.by(() => {
+	const layout = $derived.by(() => {
+		const n = stats.length;
 		const fit = Math.max(1, Math.floor((width / rem + gap) / (narrowest + gap)));
-		return Math.ceil(stats.length / Math.ceil(stats.length / fit));
+		const rows = Math.ceil(n / fit);
+		const short = Math.floor(n / rows);
+		const long = n % rows; // rows holding one more, placed last
+		const sizes = Array.from({ length: rows }, (_, r) => (r < rows - long ? short : short + 1));
+		// A grid both row sizes divide, so each stat spans its share of the row.
+		const columns = long ? short * (short + 1) : short;
+		const cells: { span: number; start: boolean }[] = [];
+		for (const size of sizes)
+			for (let i = 0; i < size; i++) cells.push({ span: columns / size, start: i === 0 });
+		return { columns, cells };
 	});
 </script>
 
 <Card class="usage-card" aria-label={label}>
-	<div class="stats" bind:clientWidth={width} style:--columns={columns} style:--gap="{gap}rem">
+	<div
+		class="stats"
+		bind:clientWidth={width}
+		style:--columns={layout.columns}
+		style:--gap="{gap}rem"
+	>
 		{#each stats as stat, i (stat.label)}
-			<div class="stat" class:row-start={i % columns === 0}>
+			<div
+				class="stat"
+				class:row-start={layout.cells[i]?.start}
+				style:grid-column="span {layout.cells[i]?.span ?? 1}"
+			>
 				<span class="label"><stat.icon /><span class="trim-text">{stat.label}</span></span>
 				<span class="value tabular">{stat.value}</span>
 				<span class="detail tabular">{stat.detail ?? ''}</span>
