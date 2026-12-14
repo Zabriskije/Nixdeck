@@ -221,7 +221,7 @@
 	.running {
 		display: inline-flex;
 		align-items: center;
-		height: 2.5rem;
+		height: var(--control-height);
 		gap: 0.375rem;
 		color: var(--color-muted);
 		font-size: 0.875rem;

@@ -70,6 +70,8 @@
 	--color-code-bracket-3: light-dark(oklch(42.393% 0.105 45.57), oklch(68.402% 0.176 247.45));
 
 	--radius: 0.72rem;
+	/* How tall a field or a button is. */
+	--control-height: 2.5rem;
 	--radius-md: calc(var(--radius) - 0.125rem);
 	--radius-sm: calc(var(--radius) - 0.375rem);
 	/* Round all along: a dot, a pill. */

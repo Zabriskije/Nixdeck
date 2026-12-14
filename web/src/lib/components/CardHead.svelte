@@ -9,8 +9,8 @@
 	}: { title: string; children?: Snippet; class?: string } = $props();
 </script>
 
-<div class="card-head {className}">
-	<h2 class="trim-text">{title}</h2>
+<div class="card-head {className}" class:controls={children}>
+	<h2><span class="trim-text">{title}</span></h2>
 	{@render children?.()}
 </div>
 
@@ -24,11 +24,18 @@
 	}
 
 	h2 {
+		display: flex;
+		align-items: center;
 		margin-inline-end: auto;
 		font-size: 1.5rem;
 		font-weight: 600;
 		line-height: 1;
 		letter-spacing: -0.025em;
+	}
+
+	/* As tall as its controls, so they sit as far below it when they wrap. */
+	.controls h2 {
+		min-height: var(--control-height);
 	}
 
 	.card-head :global(.filter) {

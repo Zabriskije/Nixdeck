@@ -105,7 +105,7 @@
 		justify-content: space-between;
 		gap: 0.5rem;
 		width: 100%;
-		height: 2.5rem;
+		height: var(--control-height);
 		padding: 0.5rem 0.75rem;
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-md);

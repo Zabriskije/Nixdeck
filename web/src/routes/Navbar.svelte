@@ -134,7 +134,7 @@
 		}
 
 		.add :global(.button) {
-			width: 2.5rem;
+			width: var(--control-height);
 			padding: 0;
 		}
 

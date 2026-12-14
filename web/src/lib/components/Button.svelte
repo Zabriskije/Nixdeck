@@ -41,7 +41,7 @@
 		align-items: center;
 		justify-content: center;
 		gap: 0.25rem;
-		height: 2.5rem;
+		height: var(--control-height);
 		padding: 0.5rem 1rem;
 		border: 1px solid transparent;
 		/* Rounder where the button sits in something round. */
@@ -87,7 +87,7 @@
 	}
 
 	.square {
-		width: 2.5rem;
+		width: var(--control-height);
 		padding: 0;
 	}
 
