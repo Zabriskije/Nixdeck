@@ -51,6 +51,7 @@ A recipe (markup shape, style block, behavioral fix, Go helper) needed in more t
 - **Svelte 5 runes only** (forced in `vite.config.ts`).
 - **Colocate by default, hoist on second use.** A view's components live in its route folder; `src/lib/components/` holds only what is shared across routes.
 - **Native first, plain CSS.** No Tailwind, no UI framework. Color tokens live on `:root` in `src/app.css` as `light-dark()` pairs, every color in `oklch()`.
+- **A card's edge is `--card-padding`** (on `:root` in `src/app.css`): the space between a card and what it holds, never written as a number.
 - **Imports carry their extension** (`./thing.ts`).
 - **Icons come from `src/lib/icons.ts`**, named by role, never from `~icons/*` at the call site.
 - **`light-dark()` stays native**: `build.cssTarget` in `vite.config.ts` keeps Vite from rewriting it, which would break the theme picked in the header.

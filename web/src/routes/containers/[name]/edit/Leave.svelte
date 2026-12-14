@@ -23,7 +23,7 @@
 <style>
 	dialog {
 		width: min(24rem, calc(100vw - 2rem));
-		padding: 1.5rem;
+		padding: var(--card-padding);
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius);
 		background: var(--color-popover);

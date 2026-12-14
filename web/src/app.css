@@ -72,6 +72,8 @@
 	--radius: 0.8rem;
 	--radius-md: calc(var(--radius) - 2px);
 	--radius-sm: calc(var(--radius) - 4px);
+	/* The space between a card's edge and what it holds. */
+	--card-padding: 1.5rem;
 	--shadow-xs: 0 1px 2px 0 oklch(0% 0 0 / 0.05);
 	--container: 1600px;
 

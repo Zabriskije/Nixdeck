@@ -87,71 +87,13 @@
 	}
 </script>
 
-<h3>Account</h3>
-<p>Password and signed-in browsers.</p>
-<hr />
-
 {#if session.auth === 'none'}
 	<p>Authentication is disabled in the NixOS configuration.</p>
 {:else}
-	<h4>Password</h4>
-	{#if session.auth === 'declared'}
-		<p>The password is managed in the NixOS configuration.</p>
-		<p class="small">
-			To change it, run <code>sysdeck hash-password</code> and update the configuration.
-		</p>
-	{:else}
-		<p>Changing it signs out all other browsers.</p>
-		<form class="change" novalidate onsubmit={change}>
-			<div class="field">
-				<label class="sr-only" for="current-password">Current password</label>
-				<Input
-					id="current-password"
-					type="password"
-					icon={LockIcon}
-					placeholder="Current password"
-					autocomplete="current-password"
-					required
-					invalid={!!changeError}
-					bind:value={current}
-					oninput={() => ((changeError = null), (changed = false))}
-				/>
-				{#if changeError}<p class="field-error">{changeError}</p>{/if}
-			</div>
-			<NewPassword bind:value={password} bind:again />
-			<div class="submit">
-				<Button
-					type="submit"
-					disabled={changing || current === '' || !newPasswordReady(password, again)}
-				>
-					{#if changing}<Spinner />{/if}
-					Change password
-				</Button>
-				{#if changed}<span class="small">Password changed.</span>{/if}
-			</div>
-		</form>
-	{/if}
-	<hr />
-
 	<div class="head">
-		<div>
-			<h4>Sessions</h4>
-			<p>Browsers where you are signed in.</p>
-		</div>
+		<h4>Active Sessions</h4>
 		<Button onclick={() => session.signOut()}><SignOutIcon />Sign out</Button>
 	</div>
-
-	<div class="timeout">
-		<span id="timeout-label" class="label">Require password</span>
-		<Select
-			labelledby="timeout-label"
-			bind:value={timeout}
-			options={timeouts}
-			disabled={!timeout}
-			onchange={saveTimeout}
-		/>
-	</div>
-	{#if timeoutError}<p class="error">Could not save it: {timeoutError}.</p>{/if}
 
 	{#if failed}<p class="error">Could not sign it out: {failed}.</p>{/if}
 
@@ -197,15 +139,61 @@
 			{/each}
 		</tbody>
 	</Table>
+
+	<hr />
+
+	<h4>Password</h4>
+	{#if session.auth === 'declared'}
+		<p>The password is managed in the NixOS configuration.</p>
+		<p class="small">
+			To change it, run <code>sysdeck hash-password</code> and update the configuration.
+		</p>
+	{:else}
+		<p>Changing it signs out all other browsers.</p>
+		<form class="change" novalidate onsubmit={change}>
+			<div class="field">
+				<label class="sr-only" for="current-password">Current password</label>
+				<Input
+					id="current-password"
+					type="password"
+					icon={LockIcon}
+					placeholder="Current password"
+					autocomplete="current-password"
+					required
+					invalid={!!changeError}
+					bind:value={current}
+					oninput={() => ((changeError = null), (changed = false))}
+				/>
+				{#if changeError}<p class="field-error">{changeError}</p>{/if}
+			</div>
+			<NewPassword bind:value={password} bind:again />
+			<div class="submit">
+				<Button
+					type="submit"
+					disabled={changing || current === '' || !newPasswordReady(password, again)}
+				>
+					{#if changing}<Spinner />{/if}
+					Change password
+				</Button>
+				{#if changed}<span class="small">Password changed.</span>{/if}
+			</div>
+		</form>
+	{/if}
+
+	<div class="timeout">
+		<span id="timeout-label" class="label">Require password</span>
+		<Select
+			labelledby="timeout-label"
+			bind:value={timeout}
+			options={timeouts}
+			disabled={!timeout}
+			onchange={saveTimeout}
+		/>
+	</div>
+	{#if timeoutError}<p class="error">Could not save it: {timeoutError}.</p>{/if}
 {/if}
 
 <style>
-	h3 {
-		margin-bottom: 0.5rem;
-		font-size: 1.25rem;
-		font-weight: 500;
-	}
-
 	h4 {
 		margin: 0 0 0.25rem;
 		font-size: 1.125rem;
@@ -254,6 +242,9 @@
 		gap: 1rem;
 		margin-bottom: 1rem;
 
+		h4 {
+			margin: 0;
+		}
 		:global(.button) {
 			gap: 0.5rem;
 		}
@@ -266,7 +257,7 @@
 		display: grid;
 		gap: 0.5rem;
 		max-width: 21.5em;
-		margin-bottom: 1rem;
+		margin: 1.5rem 0 1rem;
 
 		.label {
 			font-size: 0.875rem;

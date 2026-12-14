@@ -4,6 +4,7 @@
 <script lang="ts">
 	import Button from '#lib/components/Button.svelte';
 	import Card from '#lib/components/Card.svelte';
+	import CardHead from '#lib/components/CardHead.svelte';
 	import Filter from '#lib/components/Filter.svelte';
 	import Select from '#lib/components/Select.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
@@ -169,15 +170,11 @@
 </script>
 
 <Card class="log-view">
-	<div class="head">
-		<div class="title">
-			<h2>Logs</h2>
-			<p>What the container writes, as it comes.</p>
-		</div>
+	<CardHead title="Live Logs" class="log-head">
 		<span id="log-since" class="sr-only">Since</span>
 		<div class="since"><Select labelledby="log-since" options={choices} bind:value={since} /></div>
-		<Filter class="log-filter" bind:value={filter} />
-	</div>
+		<Filter bind:value={filter} />
+	</CardHead>
 	<div class="frame">
 		<div class="lines" bind:this={box} {onscroll} role="log">
 			{#if failed}
@@ -225,43 +222,17 @@
 
 <style>
 	:global(.log-view) {
-		padding: 1.5rem 0 0;
+		padding: var(--card-padding) 0 0;
 		overflow: hidden;
 	}
 
-	.head {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: end;
-		gap: 0.75rem;
-		margin-bottom: 1rem;
-		padding: 0 1.5rem;
-	}
-
-	.title {
-		margin-inline-end: auto;
-		padding: 0 0.25rem;
-	}
-
-	h2 {
-		margin-bottom: 0.5rem;
-		font-size: 1.5rem;
-		font-weight: 600;
-		line-height: 1;
-		letter-spacing: -0.025em;
-	}
-
-	.title p {
-		color: var(--color-muted);
-		font-size: 0.875rem;
+	/* The card has no padding, so the lines below reach its edges. */
+	:global(.log-head) {
+		padding: 0 var(--card-padding);
 	}
 
 	.since {
 		width: 11.5rem;
-	}
-
-	.head :global(.log-filter) {
-		width: 20rem;
 	}
 
 	.frame {
@@ -272,7 +243,8 @@
 	.lines {
 		position: relative;
 		height: min(36rem, 65vh);
-		padding: 0.5rem 0;
+		/* The last line's own 1px of padding makes up the rest. */
+		padding: 0.5rem 0 calc(var(--card-padding) - 0.0625rem);
 		overflow: auto;
 		font-family: var(--font-mono);
 		font-size: 0.8125rem;
@@ -283,7 +255,7 @@
 		display: grid;
 		grid-template-columns: auto 1fr;
 		gap: 1.25rem;
-		padding: 0.0625rem 1.75rem;
+		padding: 0.0625rem var(--card-padding);
 		cursor: pointer;
 
 		&:hover {
@@ -305,7 +277,7 @@
 		align-items: center;
 		gap: 0.75rem;
 		margin-top: 0.5rem;
-		padding: 0.375rem 1.75rem;
+		padding: 0.375rem var(--card-padding);
 		color: var(--color-muted);
 		font-family: var(--font-sans);
 		font-size: 0.75rem;
@@ -327,7 +299,7 @@
 	.pill {
 		position: absolute;
 		top: 0.5rem;
-		inset-inline-start: calc(1.75rem - 0.5rem - 1px);
+		inset-inline-start: calc(var(--card-padding) - 0.5rem - 1px);
 		z-index: 1;
 		padding: 0.125rem 0.5rem;
 		border: 1px solid var(--color-border);
@@ -343,7 +315,8 @@
 	.edge {
 		display: flex;
 		justify-content: center;
-		padding: 0.25rem 0 0.5rem;
+		/* As far from the top as the card's edge, after the list's own 0.5rem. */
+		padding: calc(var(--card-padding) - 0.5rem) 0 0.5rem;
 		color: var(--color-muted);
 		font-family: var(--font-sans);
 		font-size: 0.75rem;
@@ -399,14 +372,13 @@
 
 	.frame :global(.latest) {
 		position: absolute;
-		inset-inline-end: 1.5rem;
-		bottom: 1rem;
+		inset-inline-end: var(--card-padding);
+		bottom: var(--card-padding);
 		box-shadow: var(--shadow-xs);
 	}
 
 	@media (width < 48rem) {
-		.since,
-		.head :global(.log-filter) {
+		.since {
 			width: 100%;
 		}
 	}

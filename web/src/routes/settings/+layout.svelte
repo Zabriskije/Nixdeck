@@ -3,6 +3,7 @@
 	import { page } from '$app/state';
 	import Button from '#lib/components/Button.svelte';
 	import Card from '#lib/components/Card.svelte';
+	import CardHead from '#lib/components/CardHead.svelte';
 	import { AccountIcon, type IconComponent } from '#lib/icons.ts';
 	import { meta } from '#lib/meta.ts';
 
@@ -16,10 +17,7 @@
 <svelte:head><title>Settings · {meta.name}</title></svelte:head>
 
 <Card class="settings-page">
-	<header>
-		<h2>Settings</h2>
-		<p>Manage how you sign in.</p>
-	</header>
+	<CardHead title="Settings" />
 	<hr />
 	<div class="body">
 		<nav>
@@ -44,23 +42,11 @@
 	:global(.settings-page) {
 		min-height: 24rem;
 		margin-bottom: 3.5rem;
-		padding: 1.5rem 1.75rem 2rem;
-	}
-
-	h2 {
-		margin-bottom: 0.25rem;
-		font-size: 1.5rem;
-		font-weight: 600;
-		letter-spacing: -0.025em;
-	}
-
-	header p {
-		color: var(--color-muted);
-		font-size: 0.875rem;
+		padding: var(--card-padding);
 	}
 
 	hr {
-		margin: 1.25rem 0;
+		margin: 0.25rem 0 1.25rem;
 	}
 
 	.body {

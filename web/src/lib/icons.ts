@@ -30,6 +30,7 @@ export { default as LockIcon } from '~icons/lucide/lock';
 export { default as LogsIcon } from '~icons/lucide/scroll-text';
 export { default as MemoryIcon } from '~icons/lucide/memory-stick';
 export { default as MenuIcon } from '~icons/lucide/ellipsis';
+export { default as NameIcon } from '~icons/lucide/letters';
 export { default as NetIcon } from '~icons/lucide/ethernet-port';
 export { default as NixosIcon } from '~icons/simple-icons/nixos';
 export { default as RebuiltIcon } from '~icons/lucide/hammer';

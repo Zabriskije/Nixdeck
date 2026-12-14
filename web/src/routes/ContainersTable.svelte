@@ -3,6 +3,7 @@
 	import { flow, type Unit, type Usage } from '#lib/api.ts';
 	import Button from '#lib/components/Button.svelte';
 	import Card from '#lib/components/Card.svelte';
+	import CardHead from '#lib/components/CardHead.svelte';
 	import Filter from '#lib/components/Filter.svelte';
 	import Meter from '#lib/components/Meter.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
@@ -16,6 +17,7 @@
 		CpuIcon,
 		DiskIoIcon,
 		MemoryIcon,
+		NameIcon,
 		NetIcon,
 		SortIcon,
 		type IconComponent
@@ -26,7 +28,7 @@
 
 	type Key = 'name' | 'cpu' | 'memory' | 'disk' | 'net';
 	const columns: { key: Key; name: string; icon: IconComponent }[] = [
-		{ key: 'name', name: 'Container', icon: ContainerIcon },
+		{ key: 'name', name: 'Name', icon: NameIcon },
 		{ key: 'cpu', name: 'CPU', icon: CpuIcon },
 		{ key: 'memory', name: 'Memory', icon: MemoryIcon },
 		{ key: 'disk', name: 'Disk', icon: DiskIoIcon },
@@ -114,11 +116,7 @@
 {/snippet}
 
 <Card class="containers">
-	<div class="head">
-		<div class="title">
-			<h2>All Containers</h2>
-			<p>Every container on this machine, kept up to date as it changes.</p>
-		</div>
+	<CardHead title="Containers">
 		{#if live.units.size}
 			<Tooltip
 				text={running === live.units.size
@@ -128,8 +126,8 @@
 				<span class="running tabular"><ContainerIcon />{running} / {live.units.size}</span>
 			</Tooltip>
 		{/if}
-		<Filter class="containers-filter" bind:value={filter} />
-	</div>
+		<Filter bind:value={filter} />
+	</CardHead>
 
 	<Table class="containers-table">
 		<colgroup>
@@ -224,34 +222,7 @@
 
 <style>
 	:global(.containers) {
-		padding: 1.5rem;
-	}
-
-	.head {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: end;
-		gap: 0.75rem 1.25rem;
-		margin-bottom: 1rem;
-	}
-
-	/* Pushes the running count and the filter to the end. */
-	.title {
-		margin-inline-end: auto;
-		padding: 0 0.25rem;
-	}
-
-	h2 {
-		margin-bottom: 0.5rem;
-		font-size: 1.5rem;
-		font-weight: 600;
-		line-height: 1;
-		letter-spacing: -0.025em;
-	}
-
-	p {
-		color: var(--color-muted);
-		font-size: 0.875rem;
+		padding: var(--card-padding);
 	}
 
 	.running {
@@ -266,10 +237,6 @@
 		:global(.icon) {
 			font-size: 1rem;
 		}
-	}
-
-	.head :global(.containers-filter) {
-		width: 20rem;
 	}
 
 	.missing {
@@ -377,11 +344,5 @@
 		display: inline-flex;
 		font-size: 2.5rem;
 		opacity: 0.6;
-	}
-
-	@media (width < 48rem) {
-		.head :global(.containers-filter) {
-			width: 100%;
-		}
 	}
 </style>
