@@ -16,16 +16,17 @@ install:
     cd web && pnpm install
 
 # Go server on 127.0.0.1:9898 and Vite on localhost:5173, which passes /api to it; both stop when either does
-dev:
+dev *vite:
     #!/usr/bin/env bash
     set -uo pipefail
     trap 'trap - EXIT; kill 0 2>/dev/null' EXIT
+    trap 'exit 1' INT TERM
     just dev-api & api=$!
-    just dev-web & web=$!
+    just dev-web {{vite}} & web=$!
     while kill -0 $api 2>/dev/null && kill -0 $web 2>/dev/null; do sleep 1; done
 
-# Go server only (with -demo away from Linux), signed in with SYSDECK_DEV_PASSWORD from .env.
 # Built then run, not `go run`: on Ctrl+C that exits 1 even when the server stops cleanly.
+# Go server only (with -demo away from Linux), signed in with SYSDECK_DEV_PASSWORD from .env
 dev-api:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -45,9 +46,13 @@ dev-api:
     fi
     exec bin/sysdeck "${args[@]}"
 
+# As dev, with Vite open to the local network, to try it from a phone: open the Network address it prints
+dev-lan:
+    @just dev --host
+
 # Vite only
-dev-web:
-    cd web && pnpm dev
+dev-web *vite:
+    cd web && pnpm dev {{vite}}
 
 # Front end into internal/ui/dist, then one binary in bin/
 build:

@@ -35,7 +35,9 @@ export default defineConfig({
 	// follow the system's theme, never the one picked in the header.
 	build: { cssTarget: ['chrome123', 'edge123', 'firefox120', 'safari17.5'] },
 	server: {
-		proxy: { '/api': api }
+		// The Host kept as the browser sent it: over plain http to another device's address the
+		// browser sends no Sec-Fetch-Site, and the API's cross-origin check compares Origin to Host.
+		proxy: { '/api': { target: api, changeOrigin: false } }
 	},
 	test: {
 		expect: { requireAssertions: true },

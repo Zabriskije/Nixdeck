@@ -89,7 +89,7 @@
 
 <svelte:head><title>Edit {title} · {meta.name}</title></svelte:head>
 
-<main class="page stack">
+<main class="page fit">
 	<InfoCard
 		{title}
 		href={unit && detailPath(unit, live.units.values())}
@@ -135,15 +135,18 @@
 		font-size: 0.875rem;
 	}
 
+	/* Takes what the window leaves, down to ten lines of the editor. */
 	:global(.edit-file) {
-		display: grid;
-		height: 60vh;
-		min-height: 20rem;
+		display: flex;
+		flex: 0 1 auto;
+		flex-direction: column;
+		min-height: calc(10 * 1.3rem + 1.5rem + 2px);
 		overflow: hidden;
 	}
 
 	.loading {
-		place-self: center;
+		align-self: center;
+		padding: 3rem 0;
 		color: var(--color-muted);
 	}
 </style>

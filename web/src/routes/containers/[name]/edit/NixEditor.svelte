@@ -134,13 +134,20 @@
 	);
 
 	const look = EditorView.theme({
-		'&': { height: '100%', color: 'var(--color-code-text)', backgroundColor: 'transparent' },
+		'&': {
+			flex: '0 1 auto',
+			minHeight: 0,
+			color: 'var(--color-code-text)',
+			backgroundColor: 'transparent'
+		},
 		'&.cm-focused': { outline: 'none' },
 		'.cm-scroller': {
 			fontFamily: 'var(--font-mono)',
 			fontSize: '0.8125rem',
 			lineHeight: '1.6',
-			fontVariantLigatures: 'none'
+			fontVariantLigatures: 'none',
+			// As tall as the file, up to 42 lines; shorter when the page has less room.
+			maxHeight: 'calc(42lh + 1.5rem)'
 		},
 		'.cm-content': { caretColor: 'var(--color-text)', padding: '0.75rem 0' },
 		'.cm-cursor': { borderLeftColor: 'var(--color-text)' },
@@ -213,6 +220,7 @@
 						...defaultKeymap,
 						...historyKeymap
 					]),
+					EditorView.lineWrapping,
 					nix(),
 					syntaxHighlighting(colors),
 					brackets,
@@ -235,7 +243,8 @@
 
 <style>
 	.editor {
-		height: 100%;
+		display: flex;
+		flex-direction: column;
 		min-height: 0;
 	}
 </style>
