@@ -69,9 +69,11 @@
 	--color-code-bracket-2: light-dark(oklch(58.536% 0.163 143.14), oklch(70.213% 0.181 328.71));
 	--color-code-bracket-3: light-dark(oklch(42.393% 0.105 45.57), oklch(68.402% 0.176 247.45));
 
-	--radius: 0.8rem;
-	--radius-md: calc(var(--radius) - 2px);
-	--radius-sm: calc(var(--radius) - 4px);
+	--radius: 0.72rem;
+	--radius-md: calc(var(--radius) - 0.125rem);
+	--radius-sm: calc(var(--radius) - 0.375rem);
+	/* Round all along: a dot, a pill. */
+	--radius-full: 999px;
 	/* The space between a card's edge and what it holds. */
 	--card-padding: 1.5rem;
 	--shadow-xs: 0 1px 2px 0 oklch(0% 0 0 / 0.05);

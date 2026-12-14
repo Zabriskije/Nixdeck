@@ -297,7 +297,7 @@
 		margin-inline-start: 0.5rem;
 		padding: 0.125rem 0.5rem;
 		border: 1px solid var(--color-border);
-		border-radius: 999px;
+		border-radius: var(--radius-full);
 		color: var(--color-muted);
 		font-size: 0.75rem;
 		font-weight: 500;

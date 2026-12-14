@@ -293,7 +293,7 @@
 		z-index: 1;
 		padding: 0.125rem 0.5rem;
 		border: 1px solid var(--color-border);
-		border-radius: 999px;
+		border-radius: var(--radius-full);
 		background: var(--color-card);
 		box-shadow: var(--shadow-xs);
 		color: var(--color-muted);

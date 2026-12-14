@@ -81,7 +81,7 @@
 		width: 1.75rem;
 		height: 1.75rem;
 		border: 0;
-		border-radius: var(--radius-md);
+		border-radius: var(--radius-sm);
 		background: transparent;
 		color: var(--color-muted);
 		font-size: 1rem;

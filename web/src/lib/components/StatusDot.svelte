@@ -10,6 +10,6 @@
 		flex-shrink: 0;
 		width: var(--size);
 		height: var(--size);
-		border-radius: 50%;
+		border-radius: var(--radius-full);
 	}
 </style>

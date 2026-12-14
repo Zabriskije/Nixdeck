@@ -322,7 +322,7 @@
 		width: 0.5rem;
 		height: 0.5rem;
 		border: 1.5px solid var(--color-card);
-		border-radius: 50%;
+		border-radius: var(--radius-full);
 		translate: -50% -50%;
 		pointer-events: none;
 	}
@@ -343,6 +343,8 @@
 		min-width: 8rem;
 		margin: 0.5rem 0;
 		padding: 0.375rem 0.625rem;
+		/* The time on top keeps the air of its line: the same below, so the edges read even. */
+		padding-bottom: calc(0.375rem + (1lh - 1em) / 2);
 		font-size: 0.75rem;
 		pointer-events: none;
 
@@ -366,7 +368,7 @@
 	.swatch {
 		width: 0.625rem;
 		height: 0.625rem;
-		border-radius: 2px;
+		border-radius: 0.125rem;
 		background: var(--swatch);
 
 		&.area,
