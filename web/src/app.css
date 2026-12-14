@@ -166,6 +166,15 @@ code {
 	font-size: 0.75rem;
 }
 
+/* A page's cards, one under the other. The column may narrow below what a card holds, so a wide
+   one scrolls inside rather than widening the page. */
+.page {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 1rem;
+	margin-bottom: 3.5rem;
+}
+
 /* A list that opens over the page (a popover): its box, and each choice in it. */
 .popover {
 	margin: 0;

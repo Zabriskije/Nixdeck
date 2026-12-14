@@ -101,7 +101,7 @@
 <svelte:head><title>{unit ? displayName(unit) : page.params.name} · {meta.name}</title></svelte:head
 >
 
-<main>
+<main class="page">
 	{#if unit}
 		<InfoCard title={displayName(unit)} {facts}>
 			{#snippet after()}<Unmanaged name={unit.name} />{/snippet}
@@ -122,12 +122,6 @@
 </main>
 
 <style>
-	main {
-		display: grid;
-		gap: 1rem;
-		margin-bottom: 3.5rem;
-	}
-
 	main :global(.missing) {
 		display: grid;
 		place-items: center;

@@ -28,12 +28,23 @@
 
 	// The moment hovered, shared by every chart in the card.
 	let hover = $state<number | null>(null);
+
+	// As many stats a row as fit at their narrowest, in rows as even as they can be: five go
+	// 5, then 3 + 2, then 2 + 2 + 1, then one a row.
+	const narrowest = 12; // rem
+	const gap = 1.25; // rem, between the stats in a row
+	const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+	let width = $state(0);
+	const columns = $derived.by(() => {
+		const fit = Math.max(1, Math.floor((width / rem + gap) / (narrowest + gap)));
+		return Math.ceil(stats.length / Math.ceil(stats.length / fit));
+	});
 </script>
 
 <Card class="usage-card" aria-label={label}>
-	<div class="stats">
-		{#each stats as stat (stat.label)}
-			<div class="stat">
+	<div class="stats" bind:clientWidth={width} style:--columns={columns} style:--gap="{gap}rem">
+		{#each stats as stat, i (stat.label)}
+			<div class="stat" class:row-start={i % columns === 0}>
 				<span class="label"><stat.icon /><span class="trim-text">{stat.label}</span></span>
 				<span class="value tabular">{stat.value}</span>
 				<span class="detail tabular">{stat.detail ?? ''}</span>
@@ -54,8 +65,8 @@
 	   missing. */
 	.stats {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
-		gap: 1rem 1.25rem;
+		grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+		gap: 1.5rem var(--gap);
 	}
 
 	.stat {
@@ -63,10 +74,10 @@
 		grid-row: span 4;
 		grid-template-rows: subgrid;
 		row-gap: 0.375rem;
-		padding-inline-start: 1.25rem;
+		padding-inline-start: var(--gap);
 		border-inline-start: 1px solid var(--color-divider);
 
-		&:first-child {
+		&.row-start {
 			padding-inline-start: 0;
 			border: 0;
 		}

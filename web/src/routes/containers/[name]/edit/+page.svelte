@@ -89,7 +89,7 @@
 
 <svelte:head><title>Edit {title} · {meta.name}</title></svelte:head>
 
-<main>
+<main class="page">
 	<InfoCard
 		{title}
 		href={unit && detailPath(unit, live.units.values())}
@@ -123,12 +123,6 @@
 <Leave bind:url={leaving} onleave={leave} />
 
 <style>
-	main {
-		display: grid;
-		gap: 1rem;
-		margin-bottom: 3.5rem;
-	}
-
 	.buttons {
 		display: flex;
 		gap: 0.5rem;

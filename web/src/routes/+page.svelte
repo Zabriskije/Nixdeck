@@ -127,18 +127,10 @@
 
 <svelte:head><title>{meta.name}</title></svelte:head>
 
-<main>
+<main class="page">
 	{#await info then info}
 		{#if info}<InfoBar {info} />{/if}
 	{/await}
 	{#if system.length}<UsageCard label="System" stats={system} {times} />{/if}
 	<ContainersTable />
 </main>
-
-<style>
-	main {
-		display: grid;
-		gap: 1rem;
-		margin-bottom: 3.5rem;
-	}
-</style>
