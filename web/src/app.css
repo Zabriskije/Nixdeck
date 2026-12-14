@@ -214,6 +214,10 @@ code {
 .page {
 	gap: 1rem;
 	margin-bottom: 1rem;
+
+	@media (width >= 48rem) {
+		margin-bottom: 8rem;
+	}
 }
 
 /* A page that fits the window: its blocks in a column, the ones that may shrink giving way. */
