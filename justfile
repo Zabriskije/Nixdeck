@@ -15,26 +15,30 @@ default:
 install:
     cd web && pnpm install
 
-# Go server on 127.0.0.1:9898 and Vite on localhost:5173, which passes /api to it
-[parallel]
-dev: dev-api dev-web
+# Go server on 127.0.0.1:9898 and Vite on localhost:5173, which passes /api to it; both stop when either does
+dev:
+    #!/usr/bin/env bash
+    set -uo pipefail
+    trap 'trap - EXIT; kill 0 2>/dev/null' EXIT
+    just dev-api & api=$!
+    just dev-web & web=$!
+    while kill -0 $api 2>/dev/null && kill -0 $web 2>/dev/null; do sleep 1; done
 
-# Go server only (with -demo away from Linux). Sign-in as in .env: SYSDECK_DEV_AUTH=none for none,
-# SYSDECK_DEV_PASSWORD for that password, neither to choose one in the browser (the code is in
-# this terminal). Built then run, not `go run`: on Ctrl+C that exits 1 even when the server stops
-# cleanly.
+# Go server only (with -demo away from Linux), signed in with SYSDECK_DEV_PASSWORD from .env.
+# Built then run, not `go run`: on Ctrl+C that exits 1 even when the server stops cleanly.
 dev-api:
     #!/usr/bin/env bash
     set -euo pipefail
     go build -o bin/sysdeck ./cmd/sysdeck
     mkdir -p bin/dev
     args=({{demo}} -state-dir bin/dev)
-    if [ "${SYSDECK_DEV_AUTH:-}" = none ]; then
+    if [ "${SYSDECK_DEV_PASSWORD:-}" = none ]; then
         args+=(-auth none)
     elif [ -n "${SYSDECK_DEV_PASSWORD:-}" ]; then
         # Hashed again only when it changes: a new hash would sign the browser out.
         if [ "$(cat bin/dev/declared.txt 2>/dev/null)" != "$SYSDECK_DEV_PASSWORD" ]; then
-            printf '%s\n' "$SYSDECK_DEV_PASSWORD" | bin/sysdeck hash-password > bin/dev/declared
+            printf '%s\n' "$SYSDECK_DEV_PASSWORD" | bin/sysdeck hash-password > bin/dev/declared.new
+            mv bin/dev/declared.new bin/dev/declared
             printf '%s' "$SYSDECK_DEV_PASSWORD" > bin/dev/declared.txt
         fi
         args+=(-password-file bin/dev/declared)

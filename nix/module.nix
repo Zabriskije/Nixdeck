@@ -184,6 +184,10 @@ in
         message = "services.sysdeck: containersDir and flake are absolute paths.";
       }
       {
+        assertion = cfg.passwordHash == null || lib.hasPrefix "$argon2id$" cfg.passwordHash;
+        message = "services.sysdeck: passwordHash is the hash `sysdeck hash-password` prints, not the password.";
+      }
+      {
         assertion = cfg.auth == "password" || !declared;
         message = ''services.sysdeck: auth = "none" takes no passwordHash or passwordHashFile.'';
       }
