@@ -2,6 +2,7 @@ package systemd
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"time"
 )
@@ -16,7 +17,8 @@ type Demo struct {
 	watchers map[chan Change]struct{}
 }
 
-// NewDemo makes the services: all running but one that failed. A start or stop takes settle.
+// NewDemo makes the services: all running but one that failed. An action is answered after settle
+// and done settle later; immich refuses to restart, to show a refusal.
 func NewDemo(ctx context.Context, settle time.Duration) *Demo {
 	d := &Demo{ctx: ctx, settle: settle, units: map[string]Unit{}, watchers: map[chan Change]struct{}{}}
 	for _, u := range []struct{ name, description, active, sub string }{
@@ -69,7 +71,15 @@ func (d *Demo) set(u Unit, active, sub string) {
 	}
 }
 
-func (d *Demo) Act(_ context.Context, name string, a Action) error {
+func (d *Demo) Act(ctx context.Context, name string, a Action) error {
+	select {
+	case <-time.After(d.settle):
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+	if name == "docker-immich.service" && a == Restart {
+		return errors.New("demo: immich does not restart")
+	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	u, ok := d.units[name]

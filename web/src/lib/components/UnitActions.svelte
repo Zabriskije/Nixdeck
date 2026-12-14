@@ -1,4 +1,5 @@
-<!-- A container's buttons: start or stop, restart, alerts, and the menu. -->
+<!-- A container's buttons: start or stop, restart, alerts, and the menu. With fold, buttons that
+     do not fit go into the menu. -->
 <script lang="ts">
 	import { pending, refused, run } from '#lib/actions.svelte.ts';
 	import type { Action, Unit } from '#lib/api.ts';
@@ -23,8 +24,10 @@
 	import Spinner from './Spinner.svelte';
 	import Tooltip from './Tooltip.svelte';
 
-	let { unit }: { unit: Unit } = $props();
+	let { unit, fold = false }: { unit: Unit; fold?: boolean } = $props();
 	files.load();
+
+	const running = $derived(unit.active === 'active' || unit.active === 'activating');
 </script>
 
 <!-- Without what, a button still to come. -->
@@ -45,16 +48,43 @@
 	</Tooltip>
 {/snippet}
 
-<div class="actions">
-	{#if unit.active === 'active' || unit.active === 'activating'}
-		{@render action('Stop', StopIcon, 'stop')}
-	{:else}
-		{@render action('Start', StartIcon, 'start')}
-	{/if}
-	{@render action('Restart', RestartIcon, 'restart')}
-	{@render action('Alerts', NotificationsIcon)}
+<!-- The same, as an item of the menu. -->
+{#snippet item(name: string, Icon: IconComponent, what?: Action)}
+	<MenuItem
+		icon={Icon}
+		disabled={!what || pending.has(unit.name)}
+		busy={what && pending.get(unit.name) === what}
+		failed={what && refused.get(unit.name)?.action === what}
+		onclick={() => what && run(unit.name, what)}>{name}</MenuItem
+	>
+{/snippet}
+
+<div class="actions" class:fold>
+	<span class="buttons">
+		{#if running}
+			{@render action('Stop', StopIcon, 'stop')}
+		{:else}
+			{@render action('Start', StartIcon, 'start')}
+		{/if}
+		{@render action('Restart', RestartIcon, 'restart')}
+		<span class="separator"></span>
+		{@render action('Alerts', NotificationsIcon)}
+	</span>
 	<Menu label="Open menu">
 		{#snippet trigger()}<MenuIcon />{/snippet}
+		{#if fold}
+			<span class="folded">
+				{#if running}
+					{@render item('Stop', StopIcon, 'stop')}
+				{:else}
+					{@render item('Start', StartIcon, 'start')}
+				{/if}
+				{@render item('Restart', RestartIcon, 'restart')}
+				<hr />
+				{@render item('Alerts', NotificationsIcon)}
+				<hr />
+			</span>
+		{/if}
 		{#if files.of(unit.name)}
 			<MenuItem icon={EditIcon} href="{detailPath(unit, live.units.values())}/edit">Edit</MenuItem>
 		{/if}
@@ -77,6 +107,34 @@
 		}
 		:global(.failed) {
 			color: var(--color-crit);
+		}
+	}
+
+	.buttons {
+		display: contents;
+	}
+
+	.separator {
+		margin-inline: 0.25rem;
+	}
+
+	.folded {
+		display: none;
+	}
+
+	.fold {
+		container: actions / inline-size;
+	}
+
+	/* Narrower than its buttons (four, the separator and the gaps): the menu alone, with them in
+	   it. */
+	@container actions (width < 10.6rem) {
+		.buttons {
+			display: none;
+		}
+
+		.folded {
+			display: contents;
 		}
 	}
 </style>

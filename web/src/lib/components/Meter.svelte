@@ -19,11 +19,13 @@
 		<span>{label ?? percent(value)}</span>
 		{#if widest}<span class="sizer" aria-hidden="true">{widest}</span>{/if}
 	</span>
-	<Bar {value} {idle} />
+	<span class="bar"><Bar {value} {idle} /></span>
 </div>
 
 <style>
+	/* Too narrow for the bar beside its number, a meter shows the number alone. */
 	.meter {
+		container-type: inline-size;
 		display: flex;
 		align-items: center;
 		gap: 1rem;
@@ -49,5 +51,15 @@
 
 	.sizer {
 		visibility: hidden;
+	}
+
+	.bar {
+		display: contents;
+	}
+
+	@container (width < 8.5rem) {
+		.bar {
+			display: none;
+		}
 	}
 </style>

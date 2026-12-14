@@ -130,18 +130,10 @@
 	</CardHead>
 
 	<Table class="containers-table">
-		<colgroup>
-			<col />
-			<col class="meter" />
-			<col class="meter" />
-			<col class="rate" />
-			<col class="rate" />
-			<col class="actions-col" />
-		</colgroup>
 		<thead>
 			<tr>
 				{#each columns as column (column.key)}
-					<th>
+					<th class="col-{column.key}">
 						<Button
 							variant="ghost"
 							class="sort {sort?.key === column.key ? 'sorted' : ''}"
@@ -151,7 +143,7 @@
 						</Button>
 					</th>
 				{/each}
-				<th><span class="sr-only">Actions</span></th>
+				<th class="col-actions"><span class="sr-only">Actions</span></th>
 			</tr>
 		</thead>
 		<tbody>
@@ -160,10 +152,10 @@
 				{@const state = unitState(unit)}
 				<tr
 					class:idle={state === 'idle'}
-					style:height="{rowHeight}px"
+					style:--row-height="{rowHeight}px"
 					onclick={(e) => open(e, unit)}
 				>
-					<td>
+					<td class="col-name">
 						<span class="name">
 							<UnitDot {unit} />
 							<Tooltip text={unit.description || undefined}>
@@ -172,13 +164,13 @@
 							<Unmanaged name={unit.name} />
 						</span>
 					</td>
-					<td
+					<td class="col-cpu"
 						>{#if use}<Meter value={use.cpu} widest={widest.cpu} />{:else}{@render missing(
 								unit,
 								widest.cpu
 							)}{/if}</td
 					>
-					<td>
+					<td class="col-memory">
 						{#if use}
 							<Meter
 								value={memoryTotal ? (use.memory / memoryTotal) * 100 : 0}
@@ -189,7 +181,7 @@
 							{@render missing(unit, widest.memory)}
 						{/if}
 					</td>
-					<td class="tabular">
+					<td class="col-disk tabular">
 						{#if use?.disk}
 							<Tooltip text="Read {rate(use.disk.in)} · Write {rate(use.disk.out)}">
 								<span>{rate(use.disk.in + use.disk.out)}</span>
@@ -198,7 +190,7 @@
 							{@render missing(unit)}
 						{/if}
 					</td>
-					<td class="tabular">
+					<td class="col-net tabular">
 						{#if use?.net}
 							<Tooltip text="Received {rate(use.net.in)} · Sent {rate(use.net.out)}">
 								<span>{rate(use.net.in + use.net.out)}</span>
@@ -207,7 +199,7 @@
 							{@render missing(unit)}
 						{/if}
 					</td>
-					<td class="actions-cell"><UnitActions {unit} /></td>
+					<td class="col-actions actions-cell"><UnitActions {unit} fold /></td>
 				</tr>
 			{:else}
 				<tr>
@@ -222,6 +214,7 @@
 
 <style>
 	:global(.containers) {
+		container: containers / inline-size;
 		padding: var(--card-padding);
 	}
 
@@ -243,21 +236,71 @@
 		color: var(--color-muted);
 	}
 
+	/* As the card narrows, the name keeps --name-min: first the meters give up their width, down
+	   to the number alone, then the columns go, the least telling first; then the actions fold
+	   into their menu and the name takes what is left. Each step is where the name would go
+	   below its least. */
 	:global(.containers-table) {
-		min-width: 62rem;
+		--name-min: 12rem;
+		--meter: 15rem;
+		--meter-min: 10rem;
+		--rate: 8.5rem;
+		--actions: 12.5rem;
+
 		table-layout: fixed;
 	}
 
-	col.meter {
-		width: 15rem;
+	.col-cpu,
+	.col-memory {
+		width: clamp(
+			var(--meter-min),
+			(100cqi - var(--name-min) - 2 * var(--rate) - var(--actions)) / 2,
+			var(--meter)
+		);
 	}
 
-	col.rate {
-		width: 8.5rem;
+	.col-disk,
+	.col-net {
+		width: var(--rate);
 	}
 
-	col.actions-col {
-		width: 11.5rem;
+	.col-actions {
+		width: var(--actions);
+	}
+
+	/* name-min + 2 meter-min + 2 rate + actions */
+	@container containers (width < 61.5rem) {
+		.col-disk {
+			display: none;
+		}
+	}
+
+	/* name-min + 2 meter-min + rate + actions */
+	@container containers (width < 53rem) {
+		.col-net {
+			display: none;
+		}
+	}
+
+	/* name-min + 2 meter-min + actions */
+	@container containers (width < 44.5rem) {
+		.col-memory {
+			display: none;
+		}
+	}
+
+	/* name-min + meter-min + actions */
+	@container containers (width < 34.5rem) {
+		.col-cpu {
+			display: none;
+		}
+	}
+
+	/* name-min + actions: the menu alone is left, as wide as its button and the cell's padding. */
+	@container containers (width < 24.5rem) {
+		.col-actions {
+			width: 4rem;
+		}
 	}
 
 	thead {
@@ -298,6 +341,7 @@
 	}
 
 	tbody tr {
+		height: var(--row-height);
 		cursor: pointer;
 		transition: opacity 150ms;
 
@@ -330,7 +374,7 @@
 	}
 
 	.actions-cell {
-		padding-inline-end: 0.75rem;
+		padding-inline: 1rem 0.75rem;
 		cursor: default;
 	}
 

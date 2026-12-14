@@ -342,7 +342,9 @@
 		gap: 0.375rem;
 		min-width: 8rem;
 		margin: 0.5rem 0;
-		padding: 0.375rem 0.625rem;
+		--inset: 0.625rem;
+
+		padding: 0.375rem var(--inset);
 		/* The time on top keeps the air of its line: the same below, so the edges read even. */
 		padding-bottom: calc(0.375rem + (1lh - 1em) / 2);
 		font-size: 0.75rem;
@@ -389,10 +391,12 @@
 		}
 	}
 
+	/* Its line runs edge to edge, past the box's padding. */
 	.parts {
 		display: grid;
 		gap: 0.375rem;
-		padding-top: 0.375rem;
+		margin-inline: calc(-1 * var(--inset));
+		padding: 0.375rem var(--inset) 0;
 		border-top: 1px solid var(--color-border);
 	}
 

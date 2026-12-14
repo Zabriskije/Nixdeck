@@ -36,10 +36,12 @@
 			>{#if after}{@render after()}{/if}
 		</h1>
 		<div class="row">
-			{#each facts as fact, i (fact.icon)}
-				{#if i > 0}<span class="separator"></span>{/if}
+			{#each facts as fact (fact.icon)}
 				<Tooltip text={fact.label}>
-					<span class="fact"><fact.icon /><span class="trim-text">{fact.value}</span></span>
+					<span class="fact"
+						><span class="separator"></span><fact.icon /><span class="trim-text">{fact.value}</span
+						></span
+					>
 				</Tooltip>
 			{/each}
 		</div>
@@ -58,6 +60,8 @@
 	.main {
 		min-width: 0;
 		margin-inline-end: auto;
+		/* Hides the separator of each line's first fact, which the row pulls past this edge. */
+		overflow-x: clip;
 	}
 
 	h1 {
@@ -80,6 +84,7 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 0.75rem;
+		margin-inline-start: calc(-0.75rem - 1px);
 		font-size: 0.875rem;
 		line-height: 1.25rem;
 		color: var(--color-muted);
@@ -91,14 +96,13 @@
 		align-items: center;
 		gap: 0.375rem;
 
+		/* With the fact's own gap after it, as wide as the row's. */
+		.separator {
+			margin-inline-end: 0.375rem;
+		}
+
 		:global(.icon) {
 			font-size: 1rem;
 		}
-	}
-
-	.separator {
-		width: 1px;
-		height: 1rem;
-		background: var(--color-divider);
 	}
 </style>

@@ -130,6 +130,14 @@ hr {
 	border-top: 1px solid var(--color-border);
 }
 
+/* A thin upright line between things in a row. */
+.separator {
+	flex-shrink: 0;
+	width: 1px;
+	height: 1rem;
+	background: var(--color-divider);
+}
+
 /* Every icon from #lib/icons.ts. */
 .icon {
 	width: 1em;
@@ -175,8 +183,11 @@ code {
 	margin-bottom: 3.5rem;
 }
 
-/* A list that opens over the page (a popover): its box, and each choice in it. */
+/* A list that opens over the page (a popover): its box, and each choice in it, in groups. */
 .popover {
+	/* Where a choice's text starts. */
+	--item-inset: 0.625rem;
+
 	margin: 0;
 	padding: 0.25rem;
 	border: 1px solid var(--color-border);
@@ -186,6 +197,11 @@ code {
 	box-shadow:
 		0 4px 6px -1px oklch(0% 0 0 / 0.1),
 		0 2px 4px -2px oklch(0% 0 0 / 0.1);
+}
+
+.popover hr {
+	/* Edge to edge, past the box's padding. */
+	margin: 0.25rem -0.25rem;
 }
 
 .popover-item {

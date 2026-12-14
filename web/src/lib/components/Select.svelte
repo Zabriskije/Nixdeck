@@ -90,10 +90,10 @@
 			aria-selected={v === value}
 			onclick={() => pick(v)}
 		>
+			{text}
 			<span class="check"
 				>{#if v === value}<SelectedIcon />{/if}</span
 			>
-			{text}
 		</button>
 	{/each}
 </div>
@@ -140,13 +140,15 @@
 
 	.item {
 		gap: 0.5rem;
-		padding: 0.375rem 0.5rem;
+		padding: 0.375rem var(--item-inset);
 		font-size: 0.875rem;
 	}
 
+	/* Kept by every option, so the list is as wide whichever is chosen. */
 	.check {
 		display: inline-flex;
 		width: 1rem;
+		margin-inline-start: auto;
 
 		:global(.icon) {
 			font-size: 1rem;
