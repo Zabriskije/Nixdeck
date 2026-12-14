@@ -30,7 +30,9 @@
 	}
 </script>
 
-<dialog bind:this={dialog} onclose={() => (open = false)} aria-labelledby={id}>
+<!-- Focused itself, so no button shows a focus ring when it opens. -->
+<!-- svelte-ignore a11y_autofocus -->
+<dialog bind:this={dialog} onclose={() => (open = false)} aria-labelledby={id} autofocus>
 	<h2 {id}>{title}</h2>
 	<p>{text}</p>
 	<div class="buttons">
@@ -40,7 +42,11 @@
 </dialog>
 
 <style>
+	/* Centered above the window's bottom fifth, so a little above the middle, and never past its
+	   room there: what does not fit scrolls. */
 	dialog {
+		inset-block: 1rem calc(20dvh + 1rem);
+		max-height: calc(100dvh - 20dvh - 2rem);
 		width: min(24rem, calc(100vw - 2rem));
 		padding: var(--card-padding);
 		border: 1px solid var(--color-border);
@@ -48,6 +54,11 @@
 		background: var(--color-popover);
 		color: var(--color-text);
 		box-shadow: var(--shadow-lg);
+
+		/* Holds the focus only until Tab moves it to a button. */
+		&:focus {
+			outline: none;
+		}
 
 		&::backdrop {
 			background: oklch(0% 0 0 / 0.5);
