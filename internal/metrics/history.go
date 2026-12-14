@@ -28,7 +28,6 @@ type Point struct {
 	Time       time.Time        `json:"-"`
 	System     Usage            `json:"system"`
 	Temp       *float64         `json:"temp,omitempty"`
-	Load       *float64         `json:"load,omitempty"`
 	Unknown    []string         `json:"unknown,omitempty"`
 	Containers Usage            `json:"containers"`
 	Units      map[string]Usage `json:"units,omitempty"`
@@ -51,7 +50,6 @@ func PointOf(at time.Time, s Sample) Point {
 		Time:       at,
 		System:     rounded(s.System.Usage),
 		Temp:       round(s.System.Temp, 10),
-		Load:       round(s.System.Load, 100),
 		Unknown:    s.System.Unknown,
 		Containers: rounded(s.Containers.Usage),
 		Units:      map[string]Usage{},

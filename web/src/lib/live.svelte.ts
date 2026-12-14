@@ -56,7 +56,6 @@ class Live {
 				t: s.t,
 				system: s.system,
 				temp: s.system.temp,
-				load: s.system.load,
 				unknown: s.system.unknown,
 				containers: s.containers,
 				units: s.units,

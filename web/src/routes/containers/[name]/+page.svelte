@@ -46,15 +46,18 @@
 				const u = p.units?.[name];
 				return u && get(u);
 			});
+		const cpu = at((u) => u.cpu);
+		const known = cpu.filter((v) => v !== undefined);
 		return [
 			{
 				icon: CpuIcon,
 				label: 'CPU',
 				value: orNone(use?.cpu, percent),
+				detail: known.length ? `Peak ${percent(Math.max(...known))}` : undefined,
 				chart: {
-					series: [{ label, values: at((u) => u.cpu), color: color(1) }],
+					series: [{ label, values: cpu, color: color(1) }],
 					format: percent,
-					floor: 10
+					floor: 100
 				}
 			},
 			{
@@ -62,7 +65,11 @@
 				label: 'Memory',
 				value: orNone(use?.memory, bytes),
 				detail: use && total ? `${percent((use.memory / total) * 100)} of the machine` : undefined,
-				chart: { series: [{ label, values: at((u) => u.memory), color: color(2) }], format: bytes }
+				chart: {
+					series: [{ label, values: at((u) => u.memory), color: color(2) }],
+					format: bytes,
+					floor: total
+				}
 			},
 			{
 				icon: DiskIoIcon,

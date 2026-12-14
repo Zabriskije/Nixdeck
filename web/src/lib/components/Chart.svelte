@@ -43,7 +43,8 @@
 		format: (value: number) => string;
 		/** The bottom of the scale; the lowest value when not given, 0 when that is not below 0. */
 		min?: number;
-		/** The top of the scale is never below this, so a quiet series stays low. */
+		/** The top of the scale is never below this, so a quiet series stays low: the whole it is a
+		 * part of, where there is one (100 for a percent). */
 		floor?: number;
 		/** The moment hovered, in milliseconds. */
 		hover?: number | null;

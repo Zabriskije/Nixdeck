@@ -38,7 +38,6 @@ func machine() fstest.MapFS {
 	return fstest.MapFS{
 		"proc/stat":    file("cpu  100 0 100 700 100 0 0 0 0 0\ncpu0 1 2 3 4 5 6 7 8\nbtime 1700000000\n"),
 		"proc/meminfo": file("MemTotal:       1000 kB\nMemFree:         100 kB\nMemAvailable:    400 kB\n"),
-		"proc/loadavg": file("0.52 0.40 0.31 1/123 4567\n"),
 		"proc/cpuinfo": file("processor\t: 0\nmodel name\t: Test CPU\nphysical id\t: 0\ncore id\t: 0\n\nprocessor\t: 1\nmodel name\t: Test CPU\nphysical id\t: 0\ncore id\t: 0\n"),
 		"proc/diskstats": file("259 0 nvme0n1 1 0 10 0 1 0 20 0 0 0 0\n" +
 			"259 1 nvme0n1p1 1 0 10 0 1 0 20 0 0 0 0\n" +
@@ -52,6 +51,9 @@ func machine() fstest.MapFS {
 		"sys/class/net/eth0/device":           file(""),
 		"sys/class/hwmon/hwmon0/temp1_input":  file("41000\n"),
 		"sys/class/hwmon/hwmon1/temp1_input":  file("57500\n"),
+		"sys/class/hwmon/hwmon0/temp1_crit":   file("70000\n"),
+		"sys/class/hwmon/hwmon1/temp1_crit":   file("95000\n"),
+		"sys/class/hwmon/hwmon1/temp1_max":    file("85000\n"),
 		"proc/sys/kernel/hostname":            file("box\n"),
 		"proc/sys/kernel/osrelease":           file("6.18.1\n"),
 		"etc/os-release":                      file("NAME=NixOS\nVERSION_ID=\"26.11\"\nPRETTY_NAME=\"NixOS 26.11 (Xantusia)\"\n"),
@@ -128,11 +130,11 @@ func TestLinuxReadsTheMachine(t *testing.T) {
 	if s.System.Temp == nil || *s.System.Temp != 57.5 {
 		t.Errorf("temperature %v, want the hottest, 57.5", s.System.Temp)
 	}
+	if s.System.TempLimit == nil || *s.System.TempLimit != 95 {
+		t.Errorf("temperature limit %v, want the hottest sensor's critical one, 95", s.System.TempLimit)
+	}
 	if s.System.DiskUsed != 30 || s.System.DiskTotal != 100 {
 		t.Errorf("disk space %d of %d", s.System.DiskUsed, s.System.DiskTotal)
-	}
-	if s.System.Load == nil || *s.System.Load != 0.52 {
-		t.Errorf("load %v, want 0.52", s.System.Load)
 	}
 	if len(s.System.Unknown) != 0 {
 		t.Errorf("unknown %v, want nothing", s.System.Unknown)
@@ -264,5 +266,36 @@ func TestGPUName(t *testing.T) {
 	}
 	if got, want := gpus(root), "Intel UHD Graphics, NVIDIA GeForce RTX 4070"; got != want {
 		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+func TestHottestLimit(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		files fstest.MapFS
+		want  float64 // 0 for none
+	}{
+		{"its highest without a critical one", fstest.MapFS{
+			"sys/class/hwmon/hwmon0/temp1_input": file("50000\n"),
+			"sys/class/hwmon/hwmon0/temp1_max":   file("80000\n"),
+		}, 80},
+		{"none when it says neither", fstest.MapFS{
+			"sys/class/hwmon/hwmon0/temp1_input": file("50000\n"),
+		}, 0},
+		{"none when it says 0", fstest.MapFS{
+			"sys/class/hwmon/hwmon0/temp1_input": file("50000\n"),
+			"sys/class/hwmon/hwmon0/temp1_crit":  file("0\n"),
+		}, 0},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			_, limit := hottest(c.files)
+			got := 0.0
+			if limit != nil {
+				got = *limit
+			}
+			if got != c.want {
+				t.Errorf("limit %v, want %v", got, c.want)
+			}
+		})
 	}
 }

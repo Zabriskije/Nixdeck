@@ -67,8 +67,9 @@ type System struct {
 	DiskTotal uint64 `json:"diskTotal"`
 	// Temp is the hottest sensor in °C; nil without sensors.
 	Temp *float64 `json:"temp,omitempty"`
-	// Load is the load average over the last minute.
-	Load *float64 `json:"load,omitempty"`
+	// TempLimit is that sensor's critical temperature in °C, or its highest when it has no
+	// critical one; nil when it says neither.
+	TempLimit *float64 `json:"tempLimit,omitempty"`
 	// Unknown names what this reading has no number for: "cpu", "memory", "space". A nil Disk or
 	// Net is unknown too.
 	Unknown []string `json:"unknown,omitempty"`

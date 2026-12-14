@@ -145,19 +145,17 @@ func (l *Linux) step(ctx context.Context, now time.Time) {
 	var spaceErr error
 	sys.Memory, sys.MemoryTotal = memory(l.root)
 	sys.DiskUsed, sys.DiskTotal, spaceErr = l.space()
-	sys.Temp = hottest(l.root)
-	sys.Load = load(l.root)
+	sys.Temp, sys.TempLimit = hottest(l.root)
 	l.note("the processors' time (/proc/stat)", snap.cpuTotal > 0)
 	l.note("the memory (/proc/meminfo)", sys.MemoryTotal > 0)
 	l.note("the disk space", spaceErr == nil)
 	l.note("the disks (/proc/diskstats)", snap.disk != nil)
 	l.note("the network (/proc/net/dev)", snap.net != nil)
-	l.note("the load (/proc/loadavg)", sys.Load != nil)
 	l.note("the containers from Docker or Podman", enginesErr == nil)
 	if !l.sensed {
 		l.sensed = true
 		if sys.Temp == nil {
-			slog.Info("no temperature sensors: the load average shows in their place")
+			slog.Info("no temperature sensors: the temperature is not shown")
 		}
 	}
 

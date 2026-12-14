@@ -132,32 +132,34 @@ func network(root fs.FS, name string, physical bool) (c counter, ok bool) {
 	return c, lines != nil
 }
 
-// load is the load average over the last minute, from /proc/loadavg; nil when it cannot be read.
-func load(root fs.FS) *float64 {
-	f := strings.Fields(text(root, "proc/loadavg"))
-	if len(f) == 0 {
-		return nil
-	}
-	v, err := strconv.ParseFloat(f[0], 64)
-	if err != nil {
-		return nil
-	}
-	return &v
-}
-
-// hottest is the highest temperature among the sensors, in °C; nil without sensors.
-func hottest(root fs.FS) *float64 {
+// hottest is the highest temperature among the sensors, in °C, and that sensor's limit: its
+// critical temperature, or its highest without one. Nil without sensors, or without a limit.
+func hottest(root fs.FS) (temp, limit *float64) {
 	names, _ := fs.Glob(root, "sys/class/hwmon/*/temp*_input")
 	top := math.Inf(-1)
 	for _, n := range names {
-		v, err := strconv.ParseFloat(text(root, n), 64)
-		if err != nil {
+		v, ok := celsius(root, n)
+		if !ok || v <= top {
 			continue
 		}
-		top = max(top, v/1000)
+		top = v
+		limit = nil
+		base := strings.TrimSuffix(n, "_input")
+		for _, suffix := range []string{"_crit", "_max"} {
+			if l, ok := celsius(root, base+suffix); ok && l > 0 {
+				limit = &l
+				break
+			}
+		}
 	}
 	if math.IsInf(top, -1) {
-		return nil
+		return nil, nil
 	}
-	return &top
+	return &top, limit
+}
+
+// celsius reads a sensor's file, which counts thousandths of a degree.
+func celsius(root fs.FS, name string) (float64, bool) {
+	v, err := strconv.ParseFloat(text(root, name), 64)
+	return v / 1000, err == nil
 }

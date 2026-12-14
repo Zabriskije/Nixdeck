@@ -47,8 +47,6 @@ export type Point = {
 	t: number;
 	system: Usage;
 	temp?: number;
-	/** Load average over the last minute. */
-	load?: number;
 	unknown?: Unknown[];
 	containers: Usage;
 	/** Each container, by its service's name. */
@@ -64,7 +62,8 @@ export type Sample = {
 		diskUsed: number;
 		diskTotal: number;
 		temp?: number;
-		load?: number;
+		/** The hottest sensor's critical temperature, or its highest. */
+		tempLimit?: number;
 		unknown?: Unknown[];
 	};
 	containers: Usage & { running: number; total: number };

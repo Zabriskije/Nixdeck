@@ -2,7 +2,7 @@
 	import { flow, systemInfo, type Point, type Usage } from '#lib/api.ts';
 	import type { Series } from '#lib/components/Chart.svelte';
 	import { bytes, decimal, none, orNone, percent, rate } from '#lib/format.ts';
-	import { CpuIcon, DiskIoIcon, LoadIcon, MemoryIcon, NetIcon, TempIcon } from '#lib/icons.ts';
+	import { CpuIcon, DiskIoIcon, MemoryIcon, NetIcon, TempIcon } from '#lib/icons.ts';
 	import { live } from '#lib/live.svelte.ts';
 	import { meta } from '#lib/meta.ts';
 	import { displayName } from '#lib/units.ts';
@@ -72,14 +72,19 @@
 				label: 'CPU',
 				value: unknown('cpu') ? none : percent(s.cpu),
 				detail: `Containers ${percent(c.cpu)}`,
-				chart: chart((u, x) => (x?.includes('cpu') ? undefined : u.cpu), percent, 1, 10)
+				chart: chart((u, x) => (x?.includes('cpu') ? undefined : u.cpu), percent, 1, 100)
 			},
 			{
 				icon: MemoryIcon,
 				label: 'Memory',
 				value: unknown('memory') ? none : bytes(s.memory),
 				detail: `Containers ${bytes(c.memory)}`,
-				chart: chart((u, x) => (x?.includes('memory') ? undefined : u.memory), bytes, 2)
+				chart: chart(
+					(u, x) => (x?.includes('memory') ? undefined : u.memory),
+					bytes,
+					2,
+					s.memoryTotal
+				)
 			},
 			{
 				icon: DiskIoIcon,
@@ -103,30 +108,16 @@
 			}
 		];
 		if (s.temp !== undefined) {
-			const temps = h.map((p) => p.temp);
-			const known = temps.filter((t) => t !== undefined);
 			stats.push({
 				icon: TempIcon,
 				label: 'Temperature',
 				value: `${decimal(s.temp)} °C`,
+				detail: s.tempLimit === undefined ? undefined : `Limit ${decimal(s.tempLimit)} °C`,
 				chart: {
-					series: [{ label: 'Temperature', values: temps, color: color(5) }],
+					series: [{ label: 'Temperature', values: h.map((p) => p.temp), color: color(5) }],
 					format: (t) => `${decimal(t)} °C`,
-					// Around the readings, not from 0, where a few degrees would not show.
-					min: known.length ? Math.min(...known) - 5 : undefined,
-					floor: known.length ? Math.max(...known) + 5 : undefined
-				}
-			});
-		} else {
-			stats.push({
-				icon: LoadIcon,
-				label: 'Load',
-				value: orNone(s.load, decimal),
-				detail: 'Last minute',
-				chart: {
-					series: [{ label: 'Load', values: h.map((p) => p.load), color: color(4) }],
-					format: decimal,
-					floor: 1
+					min: 0,
+					floor: s.tempLimit ?? 100
 				}
 			});
 		}
