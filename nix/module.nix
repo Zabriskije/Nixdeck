@@ -210,6 +210,8 @@ in
           description = "Sysdeck";
           wantedBy = [ "multi-user.target" ];
           after = [ "network.target" ];
+          # Nix's parser, to check the files before a rebuild.
+          path = lib.optional manages config.nix.package.out;
           serviceConfig = {
             ExecStart = lib.escapeShellArgs (
               [

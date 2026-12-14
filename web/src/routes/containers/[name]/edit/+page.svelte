@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { beforeNavigate, goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { readFile, startRebuild, writeFile, type Run } from '#lib/api.ts';
+	import { readFile, startRebuild, writeFile, type Problem, type Run } from '#lib/api.ts';
 	import Button from '#lib/components/Button.svelte';
 	import Card from '#lib/components/Card.svelte';
 	import InfoCard from '#lib/components/InfoCard.svelte';
@@ -30,6 +30,8 @@
 	let busy = $state(false);
 	/** The rebuild this page follows. */
 	let run = $state<Run | null>(null);
+	/** What is wrong in the text, if the check found anything. */
+	let wrong = $state<Problem | null>(null);
 
 	const changed = $derived(saved !== null && text !== saved);
 
@@ -99,7 +101,7 @@
 				<Button variant="outline" disabled={!changed || busy} onclick={save}>Save</Button>
 				<Button
 					variant="primary"
-					disabled={saved === null || busy || run?.state === 'running'}
+					disabled={saved === null || busy || !!wrong || run?.state === 'running'}
 					onclick={apply}
 				>
 					Save and rebuild
@@ -112,7 +114,7 @@
 		{#if saved === null}
 			{#if !problem}<span class="loading"><Spinner /></span>{/if}
 		{:else}
-			<NixEditor bind:value={text} onsave={save} />
+			<NixEditor bind:value={text} bind:problem={wrong} onsave={save} />
 		{/if}
 	</Card>
 	<Rebuild bind:run />

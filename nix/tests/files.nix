@@ -78,6 +78,14 @@ in
         status = api("-X PUT -d '{\"content\":\"\"}' http://127.0.0.1:9898/api/units/docker-other.service/file")[1]
         assert status == "404", status
 
+    with subtest("checks a file's text with Nix's parser"):
+        body, status = api("-X POST -d '{\"content\":\"{ a = 1; }\"}' http://127.0.0.1:9898/api/check")
+        assert status == "200" and json.loads(body) == {"problem": None}, body
+        body, status = api("-X POST -d '{\"content\":\"{ a = 1 }\"}' http://127.0.0.1:9898/api/check")
+        problem = json.loads(body)["problem"]
+        assert status == "200" and problem["line"] == 1 and problem["column"] == 9, body
+        assert "unexpected" in problem["message"], body
+
     with subtest("rebuilds, and says how it went"):
         body, status = api("-X POST http://127.0.0.1:9898/api/rebuild")
         assert status == "200" and json.loads(body)["state"] == "running", body

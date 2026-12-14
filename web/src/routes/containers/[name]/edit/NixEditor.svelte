@@ -5,11 +5,24 @@
 		HighlightStyle,
 		indentUnit,
 		syntaxHighlighting,
+		syntaxTree,
 		bracketMatching
 	} from '@codemirror/language';
-	import { EditorState } from '@codemirror/state';
+	import { linter, type Diagnostic } from '@codemirror/lint';
 	import {
+		EditorState,
+		RangeSet,
+		RangeSetBuilder,
+		StateEffect,
+		StateField
+	} from '@codemirror/state';
+	import {
+		Decoration,
 		EditorView,
+		GutterMarker,
+		ViewPlugin,
+		gutterLineClass,
+		type DecorationSet,
 		drawSelection,
 		highlightActiveLine,
 		highlightActiveLineGutter,
@@ -19,31 +32,109 @@
 	import { tags } from '@lezer/highlight';
 	import { nix } from '@replit/codemirror-lang-nix';
 	import { untrack } from 'svelte';
+	import { checkNix, type Problem } from '#lib/api.ts';
 
 	let {
 		value = $bindable(),
+		problem = $bindable(null),
 		onsave
 	}: {
 		value: string;
+		/** What is wrong in the text, checked a moment after typing stops. */
+		problem?: Problem | null;
 		/** ⌘S or Ctrl+S. */
 		onsave: () => void;
 	} = $props();
 
-	const colors = HighlightStyle.define([
-		{ tag: tags.comment, color: 'var(--color-muted)', fontStyle: 'italic' },
-		{
-			tag: [tags.keyword, tags.controlKeyword, tags.definitionKeyword],
-			color: 'var(--color-ansi-magenta)'
+	// The line of the problem, its number in red: where it starts, moved along with the edits.
+	const markLine = StateEffect.define<number | null>();
+	const problemLine = StateField.define<number | null>({
+		create: () => null,
+		update(at, tr) {
+			for (const e of tr.effects) if (e.is(markLine)) return e.value;
+			return at === null ? null : tr.changes.mapPos(at);
+		}
+	});
+	class RedNumber extends GutterMarker {
+		elementClass = 'cm-problem-line';
+	}
+	const redNumber = new RedNumber();
+	const problemNumber = gutterLineClass.compute([problemLine], (state) => {
+		const at = state.field(problemLine);
+		return at === null ? RangeSet.empty : RangeSet.of(redNumber.range(state.doc.lineAt(at).from));
+	});
+
+	const check = linter(
+		async (view) => {
+			const doc = view.state.doc;
+			const found = await checkNix(doc.toString());
+			if (view.state.doc !== doc) return [];
+			problem = found ?? null;
+			if (!found) {
+				view.dispatch({ effects: markLine.of(null) });
+				return [];
+			}
+			const line = doc.line(Math.min(Math.max(found.line, 1), doc.lines));
+			const from = Math.min(line.from + found.column - 1, line.to);
+			view.dispatch({ effects: markLine.of(from) });
+			const wrong: Diagnostic = {
+				from,
+				to: Math.min(from + 1, line.to),
+				severity: 'error',
+				message: found.message
+			};
+			return [wrong];
 		},
-		{ tag: [tags.string, tags.special(tags.string)], color: 'var(--color-ansi-green)' },
-		{ tag: [tags.number, tags.bool, tags.null, tags.atom], color: 'var(--color-ansi-yellow)' },
-		{ tag: [tags.propertyName, tags.attributeName], color: 'var(--color-ansi-blue)' },
-		{ tag: [tags.function(tags.variableName), tags.url], color: 'var(--color-ansi-cyan)' },
-		{ tag: tags.invalid, color: 'var(--color-crit)' }
+		{ delay: 500 }
+	);
+
+	const colors = HighlightStyle.define([
+		{ tag: tags.comment, color: 'var(--color-code-comment)' },
+		{ tag: [tags.keyword, tags.bool, tags.null], color: 'var(--color-code-keyword)' },
+		{ tag: tags.controlKeyword, color: 'var(--color-code-control)' },
+		{ tag: [tags.string, tags.literal, tags.url], color: 'var(--color-code-string)' },
+		{ tag: tags.number, color: 'var(--color-code-number)' },
+		{ tag: tags.propertyName, color: 'var(--color-code-variable)' }
 	]);
 
+	// Each bracket in the color of its depth, three in turn. In a string, `${` opens like `{`.
+	const opens = new Set(['{', '[', '(']);
+	const closes = new Set(['}', ']', ')']);
+	const depthMarks = [1, 2, 3].map((n) => Decoration.mark({ class: `cm-bracket-${n}` }));
+	function bracketColors(state: EditorState): DecorationSet {
+		const marks = new RangeSetBuilder<Decoration>();
+		let depth = 0;
+		const mark = (from: number, to: number) =>
+			marks.add(from, to, depthMarks[(((depth % 3) + 3) % 3)]);
+		syntaxTree(state).iterate({
+			enter: (n) => {
+				if (n.name === 'Interpolation') {
+					mark(n.from, n.from + 2);
+					depth++;
+				} else if (opens.has(n.name)) {
+					mark(n.from, n.to);
+					depth++;
+				} else if (closes.has(n.name)) {
+					depth--;
+					mark(n.from, n.to);
+				}
+			}
+		});
+		return marks.finish();
+	}
+	const brackets = ViewPlugin.define(
+		(view) => ({
+			decorations: bracketColors(view.state),
+			update(u) {
+				if (u.docChanged || syntaxTree(u.state) !== syntaxTree(u.startState))
+					this.decorations = bracketColors(u.state);
+			}
+		}),
+		{ decorations: (p) => p.decorations }
+	);
+
 	const look = EditorView.theme({
-		'&': { height: '100%', color: 'var(--color-text)', backgroundColor: 'transparent' },
+		'&': { height: '100%', color: 'var(--color-code-text)', backgroundColor: 'transparent' },
 		'&.cm-focused': { outline: 'none' },
 		'.cm-scroller': {
 			fontFamily: 'var(--font-mono)',
@@ -56,9 +147,33 @@
 		'.cm-gutters': {
 			border: 'none',
 			backgroundColor: 'transparent',
-			color: 'var(--color-muted)',
-			paddingInlineStart: '0.5rem'
+			color: 'var(--color-code-line-number)'
 		},
+		'.cm-lineNumbers .cm-gutterElement': { paddingInlineStart: 'calc(0.5rem + 5px)' },
+		'.cm-activeLineGutter': { color: 'var(--color-code-line-number-active)' },
+		'.cm-problem-line': { color: 'var(--color-crit)' },
+		'.cm-lintRange-error': {
+			backgroundImage: 'none',
+			textDecoration: 'underline wavy var(--color-crit)',
+			textUnderlineOffset: '3px'
+		},
+		'.cm-lintPoint-error:after': { borderBottomColor: 'var(--color-crit)' },
+		'.cm-tooltip': {
+			border: '1px solid var(--color-border)',
+			borderRadius: 'var(--radius-md)',
+			backgroundColor: 'var(--color-popover)',
+			color: 'var(--color-text)',
+			overflow: 'hidden'
+		},
+		'.cm-diagnostic': {
+			padding: '0.375rem 0.75rem',
+			fontFamily: 'var(--font-sans)',
+			fontSize: '0.8125rem'
+		},
+		'.cm-diagnostic-error': { borderLeft: '3px solid var(--color-crit)' },
+		'.cm-bracket-1, .cm-bracket-1 > span': { color: 'var(--color-code-bracket-1)' },
+		'.cm-bracket-2, .cm-bracket-2 > span': { color: 'var(--color-code-bracket-2)' },
+		'.cm-bracket-3, .cm-bracket-3 > span': { color: 'var(--color-code-bracket-3)' },
 		'.cm-activeLine, .cm-activeLineGutter': {
 			backgroundColor: 'color-mix(in oklch, var(--color-accent) 60%, transparent)'
 		},
@@ -100,6 +215,10 @@
 					]),
 					nix(),
 					syntaxHighlighting(colors),
+					brackets,
+					problemLine,
+					problemNumber,
+					check,
 					look,
 					EditorView.updateListener.of((u) => {
 						if (u.docChanged) value = u.state.doc.toString();

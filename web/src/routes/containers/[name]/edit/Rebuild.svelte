@@ -86,8 +86,8 @@ comes, and how it ended. -->
 		display: inline-flex;
 
 		:global(svg) {
-			transform-origin: 17% 83%;
-			animation: strike 0.9s infinite;
+			transform-origin: 18% 82%;
+			animation: strike 0.42s infinite;
 		}
 	}
 
@@ -97,15 +97,7 @@ comes, and how it ended. -->
 			rotate: -45deg;
 			animation-timing-function: ease-in;
 		}
-		40% {
-			rotate: 0deg;
-			animation-timing-function: ease-out;
-		}
-		50% {
-			rotate: -8deg;
-			animation-timing-function: ease-in;
-		}
-		58% {
+		45% {
 			rotate: 0deg;
 			animation-timing-function: ease-in-out;
 		}

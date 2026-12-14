@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"maps"
-	"strings"
 	"sync"
 	"time"
 
@@ -13,8 +12,8 @@ import (
 )
 
 // Demo is a made-up folder of containers' files and a rebuild that takes a few seconds, for
-// working without NixOS: `sysdeck -demo`. The rebuild fails when a file's braces do not pair up,
-// as a Nix syntax error would.
+// working without NixOS: `sysdeck -demo`. Its check finds brackets without their pair, and the
+// rebuild fails on such a file, as a Nix syntax error would.
 type Demo struct {
 	mu      sync.Mutex
 	paths   map[string]string
@@ -86,26 +85,30 @@ func (d *Demo) Start(ctx context.Context) (systemd.Run, error) {
 	}
 	d.run = systemd.Run{State: systemd.Running, Started: time.Now()}
 	d.lines = nil
-	broken := ""
+	broken, problem := "", (*Problem)(nil)
 	for unit, content := range d.files {
-		if strings.Count(content, "{") != strings.Count(content, "}") {
-			broken = d.paths[unit]
+		if p := pairs(content); p != nil {
+			broken, problem = d.paths[unit], p
 		}
 	}
-	go d.play(context.WithoutCancel(ctx), broken)
+	go d.play(context.WithoutCancel(ctx), broken, problem)
 	return d.run, nil
 }
 
+func (d *Demo) Check(_ context.Context, content string) (*Problem, error) {
+	return pairs(content), nil
+}
+
 // play writes the rebuild's lines one after the other, then ends it.
-func (d *Demo) play(ctx context.Context, broken string) {
+func (d *Demo) play(ctx context.Context, broken string, problem *Problem) {
 	script := []string{
 		"Starting Rebuild the system for Sysdeck...",
 		"building the system configuration...",
 	}
 	if broken != "" {
 		script = append(script,
-			"error: syntax error, unexpected end of file",
-			fmt.Sprintf("       at %s:9:1:", broken),
+			"error: "+problem.Message,
+			fmt.Sprintf("       at %s:%d:%d:", broken, problem.Line, problem.Column),
 			"sysdeck-rebuild.service: Main process exited, code=exited, status=1/FAILURE",
 			"sysdeck-rebuild.service: Failed with result 'exit-code'.",
 		)

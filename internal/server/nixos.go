@@ -13,14 +13,16 @@ import (
 	"github.com/zabriskije/sysdeck/internal/systemd"
 )
 
-// Nix is the editing of the containers' files and the rebuild; zero when the app has no folder.
+// Nix is the editing of the containers' files, their check and the rebuild; zero when the app
+// has no folder.
 type Nix struct {
 	Files   nixos.Files
+	Check   nixos.Checker
 	Rebuild nixos.Rebuilder
 }
 
 func (n Nix) on() bool {
-	return n.Files != nil && n.Rebuild != nil
+	return n.Files != nil && n.Check != nil && n.Rebuild != nil
 }
 
 // maxFile is the largest file the app takes to write.
@@ -79,18 +81,47 @@ func writeFile(n Nix) http.HandlerFunc {
 		if nixOff(w, n) {
 			return
 		}
-		var body struct {
-			Content *string `json:"content"`
-		}
-		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxFile)).Decode(&body); err != nil || body.Content == nil {
-			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "content: the file's text, up to 1 MiB"})
+		content, ok := fileText(w, r)
+		if !ok {
 			return
 		}
 		name := r.PathValue("name")
-		if fileDone(w, name, n.Files.Write(name, *body.Content)) {
+		if fileDone(w, name, n.Files.Write(name, content)) {
 			w.WriteHeader(http.StatusNoContent)
 		}
 	}
+}
+
+// checkFile answers what is wrong in a file's text, if anything: {"problem": null} when nothing.
+func checkFile(n Nix) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if nixOff(w, n) {
+			return
+		}
+		content, ok := fileText(w, r)
+		if !ok {
+			return
+		}
+		problem, err := n.Check.Check(r.Context(), content)
+		if err != nil {
+			slog.Error("check a file", "error", err)
+			writeJSON(w, http.StatusBadGateway, map[string]string{"error": "could not check the file"})
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"problem": problem})
+	}
+}
+
+// fileText reads a file's text from the body, {"content": "..."}, or answers that it is missing.
+func fileText(w http.ResponseWriter, r *http.Request) (string, bool) {
+	var body struct {
+		Content *string `json:"content"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxFile)).Decode(&body); err != nil || body.Content == nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "content: the file's text, up to 1 MiB"})
+		return "", false
+	}
+	return *body.Content, true
 }
 
 // fileDone answers a failed read or write of a file, and reports whether it succeeded.

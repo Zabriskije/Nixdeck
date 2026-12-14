@@ -94,7 +94,7 @@ func run(listen string, demo bool, containerUnits []string, containersDir, files
 	var nix server.Nix
 	if demo {
 		n := nixos.NewDemo()
-		nix = server.Nix{Files: n, Rebuild: n}
+		nix = server.Nix{Files: n, Check: n, Rebuild: n}
 		units = systemd.NewDemo(ctx, time.Second)
 		logs = journal.NewDemo(units)
 		d := metrics.NewDemo(ctx, units, 2*time.Second)
@@ -114,7 +114,7 @@ func run(listen string, demo bool, containerUnits []string, containersDir, files
 			if err != nil {
 				return err
 			}
-			nix = server.Nix{Files: dir, Rebuild: nixos.NewRebuild(bus)}
+			nix = server.Nix{Files: dir, Check: nixos.Parser{}, Rebuild: nixos.NewRebuild(bus)}
 		}
 		src := metrics.NewLinux(ctx, os.DirFS("/"), units, containers.System(), 2*time.Second)
 		stats = metrics.NewRecorder(ctx, src, recordEvery, recordSpan, nil)

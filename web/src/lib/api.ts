@@ -206,6 +206,24 @@ export async function writeFile(name: string, content: string): Promise<string |
 	}
 }
 
+/** What is wrong in a Nix file's text, and where (lines and columns count from 1). */
+export type Problem = { line: number; column: number; message: string };
+
+/** Checks a Nix file's text: what is wrong in it, null when nothing, undefined when it could not
+ * be checked. */
+export async function checkNix(content: string): Promise<Problem | null | undefined> {
+	try {
+		const res = await request('/api/check', {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ content })
+		});
+		return res.ok ? (await res.json()).problem : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
 /** A rebuild of the system: how it went and when it started (ms since 1970, 0: never). */
 export type Run = { state: 'idle' | 'running' | 'succeeded' | 'failed'; started: number };
 

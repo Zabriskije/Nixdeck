@@ -54,6 +54,21 @@
 	--color-ansi-cyan: light-dark(oklch(55% 0.1 215), oklch(80% 0.11 210));
 	--color-ansi-white: var(--color-text);
 
+	/* The code editor: VS Code's Modern themes, comments and line numbers in gray. Brackets take
+	the three colors in turn, by depth. */
+	--color-code-text: light-dark(oklch(35.232% 0 0), oklch(84.522% 0 0));
+	--color-code-comment: oklch(47.478% 0 0);
+	--color-code-string: light-dark(oklch(45.866% 0.175 27.74), oklch(71.043% 0.083 43.17));
+	--color-code-keyword: light-dark(oklch(45.201% 0.313 264.05), oklch(67.134% 0.112 245.54));
+	--color-code-control: light-dark(oklch(55.948% 0.274 316.44), oklch(70.239% 0.109 329.42));
+	--color-code-variable: light-dark(oklch(28.571% 0.178 264.19), oklch(86.321% 0.08 232.08));
+	--color-code-number: light-dark(oklch(54.813% 0.122 160.17), oklch(82.259% 0.059 134.91));
+	--color-code-line-number: oklch(47.478% 0 0);
+	--color-code-line-number-active: light-dark(oklch(30.114% 0.176 270.78), oklch(84.522% 0 0));
+	--color-code-bracket-1: light-dark(oklch(47.723% 0.287 264.37), oklch(88.677% 0.182 95.33));
+	--color-code-bracket-2: light-dark(oklch(58.536% 0.163 143.14), oklch(70.213% 0.181 328.71));
+	--color-code-bracket-3: light-dark(oklch(42.393% 0.105 45.57), oklch(68.402% 0.176 247.45));
+
 	--radius: 0.8rem;
 	--radius-md: calc(var(--radius) - 2px);
 	--radius-sm: calc(var(--radius) - 4px);

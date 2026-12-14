@@ -22,6 +22,7 @@ func TestNixOff(t *testing.T) {
 		{"GET", "/api/files"},
 		{"GET", "/api/units/docker-caddy.service/file"},
 		{"PUT", "/api/units/docker-caddy.service/file"},
+		{"POST", "/api/check"},
 		{"POST", "/api/rebuild"},
 		{"GET", "/api/rebuild"},
 	} {
@@ -33,7 +34,7 @@ func TestNixOff(t *testing.T) {
 
 func TestFilesAndRebuild(t *testing.T) {
 	demo := nixos.NewDemo()
-	h := New(builtUI, &fakeUnits{}, nil, nil, nil, nil, Nix{demo, demo})
+	h := New(builtUI, &fakeUnits{}, nil, nil, nil, nil, Nix{demo, demo, demo})
 
 	if rec := send(t, h, "GET", "/api/files", ""); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"docker-caddy.service":"/home/demo/nixos/containers/caddy.nix"`) {
 		t.Errorf("GET /api/files = %d %s", rec.Code, rec.Body.String())
@@ -49,6 +50,13 @@ func TestFilesAndRebuild(t *testing.T) {
 	}
 	if rec := send(t, h, "PUT", "/api/units/docker-caddy.service/file", `{}`); rec.Code != http.StatusBadRequest {
 		t.Errorf("PUT without content = %d, want 400", rec.Code)
+	}
+
+	if rec := send(t, h, "POST", "/api/check", `{"content":"{ a = 1; }"}`); rec.Code != http.StatusOK || rec.Body.String() != "{\"problem\":null}\n" {
+		t.Errorf("POST /api/check, right = %d %q", rec.Code, rec.Body.String())
+	}
+	if rec := send(t, h, "POST", "/api/check", `{"content":"{ a = 1;"}`); !strings.Contains(rec.Body.String(), `"line":1,"column":9`) {
+		t.Errorf("POST /api/check, wrong = %d %s", rec.Code, rec.Body.String())
 	}
 
 	if rec := send(t, h, "GET", "/api/rebuild", ""); !strings.Contains(rec.Body.String(), `"state":"idle"`) {
