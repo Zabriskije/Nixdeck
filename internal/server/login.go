@@ -69,16 +69,20 @@ type sessionState struct {
 
 func session(gate *auth.Gate) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		_, in := current(r)
-		state := sessionState{Auth: "none", SignedIn: true}
-		if gate != nil {
-			state = sessionState{Auth: "browser", Setup: gate.Code() != "", SignedIn: in}
-			if gate.Declared() {
-				state.Auth = "declared"
-			}
-		}
-		writeJSON(w, http.StatusOK, state)
+		writeJSON(w, http.StatusOK, stateOf(gate, r))
 	}
+}
+
+func stateOf(gate *auth.Gate, r *http.Request) sessionState {
+	if gate == nil {
+		return sessionState{Auth: "none", SignedIn: true}
+	}
+	_, in := current(r)
+	state := sessionState{Auth: "browser", Setup: gate.Code() != "", SignedIn: in}
+	if gate.Declared() {
+		state.Auth = "declared"
+	}
+	return state
 }
 
 var errNoLogin = map[string]string{"error": "no login on this machine"}

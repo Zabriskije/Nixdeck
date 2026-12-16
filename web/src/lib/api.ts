@@ -1,5 +1,6 @@
 // What the Go server sends (internal/systemd, internal/metrics) and how to ask for it.
 
+import { take } from './initial.ts';
 import { session } from './session.svelte.ts';
 
 /** fetch, for the API: a 401 means the sign-in ran out, and the login page comes back. */
@@ -93,6 +94,8 @@ export type SystemInfo = {
 
 /** What the machine is, or null where the server does not measure. */
 export async function systemInfo(): Promise<SystemInfo | null> {
+	const seeded = take('system');
+	if (seeded) return seeded;
 	const res = await request('/api/system');
 	return res.ok ? res.json() : null;
 }

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/zabriskije/sysdeck/internal/journal"
@@ -179,7 +178,7 @@ func followRebuild(n Nix) http.HandlerFunc {
 		}
 		w.Header().Set("Content-Type", "text/event-stream")
 		w.Header().Set("Cache-Control", "no-cache")
-		send, done := sender(w, strings.Contains(r.Header.Get("Accept-Encoding"), "gzip"))
+		send, done := sender(w, r)
 		defer done()
 		if !send("run", toRun(last)) || last.State == systemd.Idle {
 			return

@@ -2,7 +2,7 @@
 	import Card from '#lib/components/Card.svelte';
 	import Chart, { type Series } from '#lib/components/Chart.svelte';
 	import type { IconComponent } from '#lib/icons.ts';
-	import { historySpan } from '#lib/live.svelte.ts';
+	import { historySpan } from '#lib/history.ts';
 
 	export type Stat = {
 		icon: IconComponent;

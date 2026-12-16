@@ -184,6 +184,29 @@ func TestEventsSendTheNumbers(t *testing.T) {
 	}
 }
 
+func TestEventsHistoryAfter(t *testing.T) {
+	start := time.UnixMilli(1_000_000)
+	var points []metrics.Point
+	for i := range 4 {
+		points = append(points, metrics.Point{Time: start.Add(time.Duration(i) * 5 * time.Second), System: metrics.Usage{CPU: float64(i)}})
+	}
+	for _, c := range []struct {
+		after string
+		want  int
+	}{
+		{"", 4},
+		{"nope", 4},
+		{"0", 4},
+		{"1005000", 2}, // the second point: the page has it
+		{"1007000", 2},
+		{"1015000", 0},
+	} {
+		if got := pointsAfter(points, c.after); len(got) != c.want || (c.want > 0 && !got[0].Time.Equal(points[4-c.want].Time)) {
+			t.Errorf("after %q: got %d points, want the last %d", c.after, len(got), c.want)
+		}
+	}
+}
+
 func TestAct(t *testing.T) {
 	for _, c := range []struct {
 		name   string

@@ -2,8 +2,11 @@
 package server
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
 	"io/fs"
+	"log/slog"
 	"net/http"
 	"path"
 	"strings"
@@ -11,6 +14,7 @@ import (
 	"github.com/zabriskije/sysdeck/internal/auth"
 	"github.com/zabriskije/sysdeck/internal/journal"
 	"github.com/zabriskije/sysdeck/internal/meta"
+	"github.com/zabriskije/sysdeck/internal/metrics"
 	"github.com/zabriskije/sysdeck/internal/systemd"
 )
 
@@ -45,7 +49,7 @@ func New(ui fs.FS, units systemd.Manager, stats Stats, logs journal.Reader, gate
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not found"})
 	})
-	mux.Handle("/", frontEnd(ui))
+	mux.Handle("/", frontEnd(ui, gate, units, stats))
 	return http.NewCrossOriginProtection().Handler(guard(gate, proxies, mux))
 }
 
@@ -56,20 +60,17 @@ func health(w http.ResponseWriter, r *http.Request) {
 // frontEnd serves the files the web build made. A path that names no file gets index.html, so
 // the front end's router decides what shows; assets under _app/immutable carry their hash in the
 // name and are cached for good.
-func frontEnd(ui fs.FS) http.Handler {
+func frontEnd(ui fs.FS, gate *auth.Gate, units systemd.Manager, stats Stats) http.Handler {
 	files := http.FileServerFS(ui)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if _, err := fs.Stat(ui, "index.html"); err != nil {
+		page, err := fs.ReadFile(ui, "index.html")
+		if err != nil {
 			http.Error(w, "The front end is not built: run `just build`.", http.StatusServiceUnavailable)
 			return
 		}
 		name := strings.TrimPrefix(path.Clean(r.URL.Path), "/")
-		if name == "" {
-			name = "index.html"
-		}
-		if info, err := fs.Stat(ui, name); err != nil || info.IsDir() {
-			w.Header().Set("Cache-Control", "no-cache")
-			http.ServeFileFS(w, r, ui, "index.html")
+		if info, err := fs.Stat(ui, name); name == "" || name == "index.html" || err != nil || info.IsDir() {
+			servePage(w, r, page, gate, units, stats)
 			return
 		}
 		if strings.HasPrefix(name, "_app/immutable/") {
@@ -79,6 +80,62 @@ func frontEnd(ui fs.FS) http.Handler {
 		}
 		files.ServeHTTP(w, r)
 	})
+}
+
+// initial is what the page carries, so the front end draws it without first asking: the session
+// and, once signed in, what /api/system and the event stream would send first. What could not be
+// read is left out, and the front end asks for it.
+type initial struct {
+	Session sessionState     `json:"session"`
+	Units   []systemd.Unit   `json:"units,omitempty"`
+	System  *metrics.Info    `json:"system,omitempty"`
+	History []metrics.Point  `json:"history,omitempty"`
+	Stats   *metrics.Reading `json:"stats,omitempty"`
+}
+
+// servePage sends index.html with initial in it. It holds this browser's data, so no cache keeps it.
+func servePage(w http.ResponseWriter, r *http.Request, page []byte, gate *auth.Gate, units systemd.Manager, stats Stats) {
+	data := initial{Session: stateOf(gate, r)}
+	if data.Session.SignedIn {
+		ctx := r.Context()
+		if list, err := units.Units(ctx); err == nil {
+			data.Units = list
+		}
+		if stats != nil {
+			if info, err := stats.Info(ctx); err == nil {
+				data.System = &info
+			}
+			data.History = stats.History()
+			watch, stop := context.WithCancel(ctx)
+			select {
+			case reading := <-stats.Watch(watch):
+				data.Stats = &reading
+			default:
+			}
+			stop()
+		}
+	}
+	// Marshal escapes <, > and &, so the JSON cannot close the script element.
+	body, err := json.Marshal(data)
+	if err != nil {
+		slog.Error("write the page's data", "error", err)
+		body = []byte("null")
+	}
+	script := append([]byte(`<script type="application/json" id="initial">`), body...)
+	script = append(script, "</script></head>"...)
+	page = bytes.Replace(page, []byte("</head>"), script, 1)
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	if r.Method == http.MethodHead {
+		return
+	}
+	// The last hour of numbers is most of it, and a fifth of that compressed.
+	if gz := gzipped(w, r); gz != nil {
+		_, _ = gz.Write(page)
+		_ = gz.Close()
+		return
+	}
+	_, _ = w.Write(page)
 }
 
 func writeJSON(w http.ResponseWriter, status int, body any) {

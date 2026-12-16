@@ -1,6 +1,8 @@
 // How this machine signs in and whether this browser is: /api/session, /api/login, /api/logout,
 // /api/setup and /api/password.
 
+import { take } from './initial.ts';
+
 /** none: no sign-in; declared: a password the configuration sets; browser: one chosen here. */
 export type Auth = 'none' | 'declared' | 'browser';
 
@@ -32,8 +34,8 @@ class Session {
 	/** Asks the server; while it does not answer, asks again every few seconds. */
 	async check() {
 		try {
-			const res = await fetch('/api/session');
-			const body: { auth: Auth; setup: boolean; signedIn: boolean } = await res.json();
+			const body: { auth: Auth; setup: boolean; signedIn: boolean } =
+				take('session') ?? (await (await fetch('/api/session')).json());
 			this.auth = body.auth;
 			this.setup = body.setup;
 			this.signedIn = body.signedIn;

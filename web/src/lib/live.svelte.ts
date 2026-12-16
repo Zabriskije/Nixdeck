@@ -1,11 +1,11 @@
 // The containers and their numbers, kept current by the server's event stream (/api/events).
 
+import { untrack } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
 import type { Point, Sample, Unit } from './api.ts';
+import { extend } from './history.ts';
+import { take } from './initial.ts';
 import { session } from './session.svelte.ts';
-
-/** How far back the history goes, in milliseconds: as far as the server keeps it. */
-export const historySpan = 60 * 60 * 1000;
 
 class Live {
 	units = new SvelteMap<string, Unit>();
@@ -21,12 +21,21 @@ class Live {
 	/**
 	 * Opens the stream once. EventSource reconnects by itself after a dropped connection, and starts
 	 * again from a snapshot; an answer other than the stream (signed out, or a proxy's error page)
-	 * closes it for good, so then the session is checked and the stream opened again.
+	 * closes it for good, so then the session is checked and the stream opened again. What it reads
+	 * is not tracked: called in an effect, the data it brings would otherwise open it again.
 	 */
 	connect() {
+		untrack(() => this.#open());
+	}
+
+	#open() {
 		this.#wanted = true;
 		if (this.#source) return;
-		const source = new EventSource('/api/events');
+		this.#seed();
+		// The points the page carried are not sent again; on a reconnect the URL stays, and the
+		// points since come again, which extend takes once.
+		const last = this.history.at(-1);
+		const source = new EventSource(last ? `/api/events?after=${last.t}` : '/api/events');
 		source.addEventListener('error', () => {
 			if (source.readyState !== EventSource.CLOSED) return;
 			this.#source = null;
@@ -45,7 +54,7 @@ class Live {
 			this.units.set(u.name, u);
 		});
 		source.addEventListener('history', (e) => {
-			this.history = JSON.parse(e.data);
+			this.history = extend(this.history, JSON.parse(e.data));
 		});
 		source.addEventListener('stats', (e) => {
 			const s: Sample = JSON.parse(e.data);
@@ -61,9 +70,20 @@ class Live {
 				units: s.units,
 				states: s.states
 			};
-			this.history = [...this.history.filter((p) => p.t > s.t - historySpan), point];
+			this.history = extend(this.history, [point]);
 		});
 		this.#source = source;
+	}
+
+	/** Starts from what the page carries, while the stream opens. */
+	#seed() {
+		const list = take('units');
+		if (!list) return;
+		this.units.clear();
+		for (const u of list) this.units.set(u.name, u);
+		this.history = take('history') ?? [];
+		this.stats = take('stats') ?? null;
+		this.ready = true;
 	}
 
 	disconnect() {

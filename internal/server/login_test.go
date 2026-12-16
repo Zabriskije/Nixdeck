@@ -10,7 +10,8 @@ import (
 	"github.com/zabriskije/sysdeck/internal/auth"
 )
 
-func gated(t *testing.T) http.Handler {
+// newGate asks for the password hunter22.
+func newGate(t *testing.T) *auth.Gate {
 	t.Helper()
 	p, err := auth.ParsePassword(auth.Hash("hunter22"))
 	if err != nil {
@@ -21,7 +22,12 @@ func gated(t *testing.T) http.Handler {
 		t.Fatal(err)
 	}
 	gate.FailDelay = 0
-	return New(builtUI, &fakeUnits{}, nil, nil, gate, nil, Nix{})
+	return gate
+}
+
+func gated(t *testing.T) http.Handler {
+	t.Helper()
+	return New(builtUI, &fakeUnits{}, nil, nil, newGate(t), nil, Nix{})
 }
 
 func request(h http.Handler, method, target, body string, cookies ...*http.Cookie) *httptest.ResponseRecorder {

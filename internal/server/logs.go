@@ -5,7 +5,6 @@ import (
 	"log/slog"
 	"net/http"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/zabriskije/sysdeck/internal/journal"
@@ -34,7 +33,7 @@ func logsOf(units systemd.Manager, reader journal.Reader) http.HandlerFunc {
 		}
 		w.Header().Set("Content-Type", "text/event-stream")
 		w.Header().Set("Cache-Control", "no-cache")
-		send, done := sender(w, strings.Contains(r.Header.Get("Accept-Encoding"), "gzip"))
+		send, done := sender(w, r)
 		defer done()
 		if !send("past", past) {
 			return

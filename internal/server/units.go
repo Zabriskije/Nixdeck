@@ -9,6 +9,8 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -84,7 +86,8 @@ const keepAlive = 25 * time.Second
 // events streams the services as Server-Sent Events:
 //   - snapshot: the whole list, first and again after systemd reloads;
 //   - unit: one service's new state;
-//   - history: the recent points (metrics.Point), once, when stats is not nil;
+//   - history: the recent points (metrics.Point), once, when stats is not nil; with ?after= (ms
+//     since 1970) only those after it, as the page already carries the ones before;
 //   - stats: the latest numbers (metrics.Reading), then each new reading.
 //
 // When the stream ends the browser's EventSource reconnects and starts again from a snapshot.
@@ -100,7 +103,7 @@ func events(units systemd.Manager, stats Stats) http.HandlerFunc {
 		}
 		w.Header().Set("Content-Type", "text/event-stream")
 		w.Header().Set("Cache-Control", "no-cache")
-		send, done := sender(w, strings.Contains(r.Header.Get("Accept-Encoding"), "gzip"))
+		send, done := sender(w, r)
 		defer done()
 
 		snapshot := func() bool {
@@ -116,7 +119,7 @@ func events(units systemd.Manager, stats Stats) http.HandlerFunc {
 		}
 		var readings <-chan metrics.Reading
 		if stats != nil {
-			if !send("history", stats.History()) {
+			if !send("history", pointsAfter(stats.History(), r.URL.Query().Get("after"))) {
 				return
 			}
 			readings = stats.Watch(ctx)
@@ -153,18 +156,43 @@ func events(units systemd.Manager, stats Stats) http.HandlerFunc {
 	}
 }
 
+// gzipped is a writer that compresses into w, when the browser takes it: then the caller closes
+// it at the end. Nil: the browser does not, and the answer goes as it is.
+func gzipped(w http.ResponseWriter, r *http.Request) *gzip.Writer {
+	if !strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
+		return nil
+	}
+	w.Header().Set("Content-Encoding", "gzip")
+	w.Header().Add("Vary", "Accept-Encoding")
+	return gzip.NewWriter(w)
+}
+
+// pointsAfter is the points after the time after names, in milliseconds since 1970; all of them
+// when it names none.
+func pointsAfter(points []metrics.Point, after string) []metrics.Point {
+	ms, err := strconv.ParseInt(after, 10, 64)
+	if err != nil {
+		return points
+	}
+	t := time.UnixMilli(ms)
+	i, _ := slices.BinarySearchFunc(points, t, func(p metrics.Point, t time.Time) int {
+		if p.Time.After(t) {
+			return 1
+		}
+		return -1
+	})
+	return points[i:]
+}
+
 // sender starts the stream and gives what writes one event and flushes it, and what ends the
 // stream. An empty event is a comment, which keeps the stream alive and shows nothing. Sending
 // reports whether the browser is still there. Compressed, the first hour of numbers is a fifth.
-func sender(w http.ResponseWriter, compress bool) (send func(event string, data any) bool, done func()) {
+func sender(w http.ResponseWriter, r *http.Request) (send func(event string, data any) bool, done func()) {
 	flush := http.NewResponseController(w)
 	out := io.Writer(w)
 	flushAll := flush.Flush
 	done = func() {}
-	if compress {
-		w.Header().Set("Content-Encoding", "gzip")
-		w.Header().Add("Vary", "Accept-Encoding")
-		gz := gzip.NewWriter(w)
+	if gz := gzipped(w, r); gz != nil {
 		out = gz
 		flushAll = func() error {
 			if err := gz.Flush(); err != nil {
