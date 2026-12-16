@@ -115,7 +115,7 @@
 			{#if live.ready}
 				<p>No container named “{page.params.name}”.</p>
 			{:else}
-				<span class="loading"><Spinner /></span>
+				<Spinner placeholder />
 			{/if}
 		</Card>
 	{/if}
@@ -128,11 +128,5 @@
 		height: 9.25rem;
 		color: var(--color-muted);
 		font-size: 0.875rem;
-	}
-
-	.loading {
-		display: inline-flex;
-		font-size: 2.5rem;
-		opacity: 0.6;
 	}
 </style>

@@ -176,7 +176,7 @@
 			{#if failed}
 				<p class="empty">Could not read the logs.</p>
 			{:else if !loaded}
-				<p class="empty"><span class="loading"><Spinner /></span></p>
+				<p class="empty"><Spinner placeholder /></p>
 			{:else if !shown.length && !more}
 				<p class="empty">{lines.length ? 'No lines match.' : 'Nothing logged in this time.'}</p>
 			{:else if loadingOlder}
@@ -347,12 +347,6 @@
 		color: var(--color-muted);
 		font-family: var(--font-sans);
 		font-size: 0.875rem;
-	}
-
-	.loading {
-		display: inline-flex;
-		font-size: 2.5rem;
-		opacity: 0.6;
 	}
 
 	.frame :global(.latest) {

@@ -1,19 +1,37 @@
 <script lang="ts">
 	import { LoadingIcon } from '#lib/icons.ts';
+
+	let {
+		placeholder = false
+	}: {
+		/**
+		 * Stands in for content still to come: large and faint, in the middle of what holds it, and
+		 * shown only once the wait is long enough to notice, so a quick answer does not flash it.
+		 */
+		placeholder?: boolean;
+	} = $props();
 </script>
 
-<!-- The loading glyph, turning; sized by the font like every icon. -->
-<span class="spinner" role="status" aria-label="Loading"><LoadingIcon /></span>
+<!-- The loading glyph, which moves by itself; sized by the font like every icon. -->
+<span class="spinner" class:placeholder role="status" aria-label="Loading"><LoadingIcon /></span>
 
 <style>
 	.spinner {
 		display: inline-flex;
-		animation: spin 1s linear infinite;
 	}
 
-	@keyframes spin {
+	.placeholder {
+		margin: auto;
+		font-size: 2.5rem;
+		animation: appear 0.2s ease-out 0.3s both;
+	}
+
+	@keyframes appear {
+		from {
+			opacity: 0;
+		}
 		to {
-			rotate: 360deg;
+			opacity: 0.6;
 		}
 	}
 </style>

@@ -111,7 +111,7 @@
 </script>
 
 {#snippet noRows()}
-	{#if live.ready}No containers found.{:else}<span class="loading"><Spinner /></span>{/if}
+	{#if live.ready}No containers found.{:else}<Spinner placeholder />{/if}
 {/snippet}
 
 <!-- A number a container has not got: why, when it runs; with an empty bar where the column has
@@ -387,11 +387,5 @@
 	.actions-cell {
 		padding-inline: 1rem 0.75rem;
 		cursor: default;
-	}
-
-	.loading {
-		display: inline-flex;
-		font-size: 2.5rem;
-		opacity: 0.6;
 	}
 </style>

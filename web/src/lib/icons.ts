@@ -28,7 +28,7 @@ export { default as HostnameIcon } from '~icons/lucide/monitor';
 export { default as KeyIcon } from '~icons/lucide/key-round';
 export { default as LatestIcon } from '~icons/lucide/arrow-down-to-line';
 export { default as LightThemeIcon } from '~icons/lucide/sun';
-export { default as LoadingIcon } from '~icons/lucide/loader-circle';
+export { default as LoadingIcon } from '~icons/svg-spinners/dot-revolve';
 export { default as LockIcon } from '~icons/lucide/lock';
 export { default as LogsIcon } from '~icons/lucide/scroll-text';
 export { default as MemoryIcon } from '~icons/lucide/memory-stick';

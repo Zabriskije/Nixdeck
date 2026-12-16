@@ -156,7 +156,7 @@
 	{#if problem}<p class="problem">{problem}</p>{/if}
 	<Card class="edit-file">
 		{#if saved === null}
-			{#if !problem}<span class="loading"><Spinner /></span>{/if}
+			{#if !problem}<Spinner placeholder />{/if}
 		{:else}
 			<NixEditor bind:value={text} bind:problem={wrong} onsave={save} />
 		{/if}
@@ -193,11 +193,5 @@
 		flex-direction: column;
 		min-height: calc(10 * 1.3rem + 1.5rem + 2px);
 		overflow: hidden;
-	}
-
-	.loading {
-		align-self: center;
-		padding: 3rem 0;
-		color: var(--color-muted);
 	}
 </style>
