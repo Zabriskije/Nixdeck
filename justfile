@@ -64,6 +64,14 @@ test:
     go test {{go}}
     cd web && pnpm test
 
+# Browser tests (Playwright, in web/e2e/) on the binary built now, with the demo's data and their own server on 9897
+test-e2e *args: build
+    cd web && pnpm exec playwright test {{args}}
+
+# The built app on the browser tests' data (web/e2e/data/, made if missing), on 127.0.0.1:9897: a sandbox to try a change
+dev-test: build
+    cd web && node e2e/data.ts --if-missing --serve
+
 # NixOS VM tests, on Linux with Nix: here, or on an SSH host (argument or SYSDECK_TEST_HOST)
 test-vm host=env("SYSDECK_TEST_HOST", ""):
     #!/usr/bin/env bash

@@ -1,0 +1,80 @@
+// Where things sit and how big they are, measured: never a comparison of screenshots.
+import type { Locator, Page } from '@playwright/test';
+import { expect, holdBack, test } from './fixtures.ts';
+
+const pages: [string, (page: Page) => Locator][] = [
+	['/', (page) => page.getByRole('link', { name: 'caddy', exact: true })],
+	['/containers/caddy', (page) => page.locator('.log-view .line').first()],
+	['/containers/caddy/edit', (page) => page.locator('.cm-content')],
+	['/settings/account', (page) => page.getByText('This browser')]
+];
+
+for (const [path, loaded] of pages) {
+	test(`${path} fits the window, from a phone up`, async ({ page }) => {
+		for (const width of [320, 375, 768, 1024, 1440]) {
+			await page.setViewportSize({ width, height: 800 });
+			await page.goto(path);
+			await expect(loaded(page)).toBeVisible();
+			const spill = await page.evaluate(() => {
+				const width = document.documentElement.clientWidth;
+				const out = [...document.querySelectorAll('.card, header, main')].filter(
+					(e) => e.getBoundingClientRect().right > width + 0.5
+				);
+				return { page: document.documentElement.scrollWidth - width, cards: out.length };
+			});
+			expect(spill, `at ${width}px`).toEqual({ page: 0, cards: 0 });
+		}
+	});
+}
+
+/** The distance between the centers of inner and outer, on each axis. */
+async function offCenter(inner: Locator, outer: Locator) {
+	const a = (await inner.boundingBox())!;
+	const b = (await outer.boundingBox())!;
+	return {
+		x: Math.abs(a.x + a.width / 2 - (b.x + b.width / 2)),
+		y: Math.abs(a.y + a.height / 2 - (b.y + b.height / 2))
+	};
+}
+
+test('a placeholder spinner sits in the middle of what waits', async ({ page }) => {
+	const file = await holdBack(page, /\/api\/units\/[^/]+\/file$/);
+	await page.goto('/containers/caddy/edit');
+	const spinner = page.locator('.edit-file [role=status]');
+	await expect(spinner).toBeVisible();
+	const off = await offCenter(spinner, page.locator('.edit-file'));
+	expect(off.x).toBeLessThan(2);
+	expect(off.y).toBeLessThan(2);
+	file();
+	await expect(spinner).toHaveCount(0);
+});
+
+test('a filter that matches nothing keeps the columns and the card’s height', async ({ page }) => {
+	await page.goto('/');
+	await expect(page.getByRole('link', { name: 'caddy', exact: true })).toBeVisible();
+	const card = page.locator('.card.containers');
+	const columns = page.locator('.containers-table th');
+	const height = (await card.boundingBox())!.height;
+	const count = await columns.count();
+	await page.getByRole('textbox').fill('nothing-is-called-this');
+	await expect(page.getByText('No containers found.')).toBeVisible();
+	await expect(columns).toHaveCount(count);
+	expect((await card.boundingBox())!.height).toBeCloseTo(height, 0);
+});
+
+test('a chart’s tip stays inside the window at its edges', async ({ page, hasTouch }) => {
+	test.skip(hasTouch, 'hovered with a mouse');
+	await page.goto('/');
+	const chart = page.locator('.chart').first();
+	await expect(chart.locator('path.line').first()).toBeVisible();
+	const box = (await chart.boundingBox())!;
+	const width = page.viewportSize()!.width;
+	for (const x of [box.x + 1, box.x + box.width - 1]) {
+		await page.mouse.move(x, box.y + box.height / 2);
+		const tip = page.locator('.tip:popover-open').first();
+		await expect(tip).toBeVisible();
+		const t = (await tip.boundingBox())!;
+		expect(t.x).toBeGreaterThanOrEqual(0);
+		expect(t.x + t.width).toBeLessThanOrEqual(width);
+	}
+});

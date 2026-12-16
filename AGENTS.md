@@ -11,11 +11,14 @@ Operating manual for Sysdeck, a web app to see and run the containers NixOS decl
 | One side only | `just dev-api` / `just dev-web` |
 | Build the binary (`bin/sysdeck`, front end included) | `just build` |
 | Tests | `just test` |
+| Browser tests: the binary built, with the demo, on their own server (127.0.0.1:9897; arguments go to Playwright) | `just test-e2e [args]` |
+| The built app on the browser tests' data (127.0.0.1:9897, made first if missing) | `just dev-test` |
+| Install the browsers the browser tests drive (once per Playwright upgrade) | `cd web && pnpm exec playwright install chromium webkit` |
 | NixOS VM tests, on Linux with Nix (here, or on an SSH host: argument or `SYSDECK_TEST_HOST` in `.env`) | `just test-vm [host]` |
 | Format, vet, lint, type checks | `just check` |
 | Format everything | `just fmt` |
 
-Go (version in `go.mod`), Node 24+, pnpm, `just`, `golangci-lint`. Run `just check` and `just test` before every commit. Oxlint and Oxfmt are pinned exact while pre-1.0: upgrade deliberately and review the reformat diff.
+Go (version in `go.mod`), Node 24+, pnpm, `just`, `golangci-lint`. Run `just check` and `just test` before every commit. Oxlint and Oxfmt are pinned exact while pre-1.0: upgrade deliberately and review the reformat diff. Playwright is pinned exact too, as its browsers go with its version: upgrade it deliberately, then install them.
 
 ## Layout
 
@@ -30,7 +33,7 @@ Go (version in `go.mod`), Node 24+, pnpm, `just`, `golangci-lint`. Run `just che
 - `internal/auth/`: the password (an argon2id hash, which `sysdeck hash-password` prints), declared by the configuration or chosen in the browser with a one-time code from the log (then kept in `password` in the state folder), and the sessions: one per signed-in browser, with the address it was last used from (`X-Forwarded-For` believed only from `-trusted-proxies`), kept in `sessions.json` in the state folder with only the hash of the cookie's token. A session ends when its browser signs out, is signed out from another, goes unused for the chosen timeout (a page left open keeps it in use) or the password changes.
 - `internal/meta/`: facts about the app itself; the name is written once, in `meta.Name`.
 - `flake.nix` and `nix/`: the package, the NixOS module (`nix/module.nix`: it names the containers' services to the app and to the polkit rule, the only ones it may start, stop and restart, gives it the `systemd-journal` group, and the `docker` and `podman` groups when those engines are on, by default counts a container killed to stop as stopped, not failed, and signs in with `passwordHash` or `passwordHashFile`, which reaches the app as a systemd credential, with a password chosen in the browser when neither is set, or with none, `auth = "none"`; `trustedProxies` names the proxies in front; with `containersDir`, `user` and `flake` the app runs as the folder's owner, edits the files there and may start `sysdeck-rebuild.service`, which runs `nixos-rebuild switch` as root), the dev shell and the VM tests (`nix/tests/`).
-- `web/`: the front end, SvelteKit with `adapter-static` and an `index.html` fallback, drawn in the browser only (`ssr = false`).
+- `web/`: the front end, SvelteKit with `adapter-static` and an `index.html` fallback, drawn in the browser only (`ssr = false`). Its browser tests are in `web/e2e/`.
 
 ## The law: fixes live in the component
 
@@ -61,7 +64,18 @@ A recipe (markup shape, style block, behavioral fix, Go helper) needed in more t
 
 - `just test`: Go unit tests, next to the code as `*_test.go`, and the front end's Vitest tests (`*.test.ts`). HTTP through `httptest`, files in `t.TempDir()`, the system through fakes. They pass on a fresh checkout with nothing built or running.
 - `just test-vm`: NixOS VM tests (`runNixOSTest`), for what only a real system shows (D-Bus, polkit, rebuild). They run on a Linux machine with Nix and never touch it: through SSH the working tree is copied to a temporary folder there and removed after. A local flake sees only files git knows: `git add` new ones first.
-- When a change needs a test: a unit test beside the module for the rule it adds or alters; a bug fixed gets a test that fails without the fix. When unsure, say so and propose it.
+- `just test-e2e`: the app in Chromium, WebKit and a phone's WebKit (Playwright), in `web/e2e/`, on `sysdeck -demo` with the data `e2e/data.ts` makes. Run at the end of a piece of work or after a large change, asked first. Every page a test opens fails it on an error in the console. The projects run at once against one server: each acts on and edits only its own containers (`owned()` in `fixtures.ts`), and what changes the whole server (the first password, a rebuild) runs on a server of the test's own (`server.ts`).
+
+When a change needs a test, and which:
+
+- A rule in Go or in `$lib` (parsing, shaping, formatting): a unit test beside the module.
+- A new page, tab, editor or dialog: open it in `e2e/pages.spec.ts`.
+- A layout change: a measured check in `e2e/layout.spec.ts` (sizes, positions, overflow), never a screenshot comparison.
+- What only a finger does: `e2e/touch.spec.ts`, on the phone.
+- A bug fixed: a test that fails without the fix, in whichever suite reaches it.
+- When unsure whether a change needs one, say so and propose it.
+
+**`web/e2e/data/` is the agent's sandbox**, for trying a change in the app (`just dev-test`): made-up data, never a copy of a real machine's, signed in with the password `e2e/data.ts` prints. A real machine is only ever read.
 
 ## Working rules
 

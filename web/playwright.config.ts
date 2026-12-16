@@ -1,0 +1,40 @@
+import { defineConfig, devices } from '@playwright/test';
+import { BINARY, TEST_PORT, TEST_SESSION, serverArgs } from './e2e/data.ts';
+
+const signedIn = { storageState: TEST_SESSION };
+
+export default defineConfig({
+	testDir: 'e2e',
+	outputDir: 'e2e/results',
+	fullyParallel: true,
+	forbidOnly: true,
+	reporter: 'list',
+	use: { baseURL: `http://127.0.0.1:${TEST_PORT}` },
+	projects: [
+		{ name: 'sign-in', testMatch: /sign-in\.setup\.ts/ },
+		{
+			name: 'chromium',
+			use: { ...devices['Desktop Chrome'], ...signedIn },
+			dependencies: ['sign-in']
+		},
+		{
+			name: 'webkit',
+			use: { ...devices['Desktop Safari'], ...signedIn },
+			dependencies: ['sign-in']
+		},
+		// A phone, for what only touch and a narrow window show.
+		{
+			name: 'phone',
+			use: { ...devices['iPhone 15'], ...signedIn },
+			dependencies: ['sign-in'],
+			testMatch: /(layout|touch)\.spec\.ts/
+		}
+	],
+	// The binary `just test-e2e` builds, on data made fresh every run. With the test server
+	// already up, the run stops instead of making the data again under it.
+	webServer: {
+		command: `node e2e/data.ts && exec ${BINARY} ${serverArgs().join(' ')}`,
+		url: `http://127.0.0.1:${TEST_PORT}/api/health`,
+		reuseExistingServer: false
+	}
+});

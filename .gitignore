@@ -2,24 +2,31 @@
 .DS_Store
 Thumbs.db
 
-# Node
-node_modules/
+# Go
+bin/
 
-# FE builds
+# Front end
+node_modules/
 internal/ui/dist/*
 !internal/ui/dist/.gitkeep
 .svelte-kit/
 
-# BE builds
-bin/
-
 # Vite
 vite.config.ts.timestamp-*
 
-# Others
-todo/
+# E2E
+web/e2e/data/
+web/e2e/results/
+
+# Env
 *.env
 !.env.example
+
+# Agents
 AGENTS.override.md
 CLAUDE.local.md
+
+# Others
+todo/
 TODO.md
+todo.md
