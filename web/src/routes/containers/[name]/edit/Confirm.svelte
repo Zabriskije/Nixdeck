@@ -19,9 +19,12 @@
 
 	const id = $props.id();
 	let dialog = $state<HTMLDialogElement>();
+	// Focused itself, so no button shows a focus ring when it opens: Chromium leaves autofocus on
+	// the dialog unheeded and focuses its first button.
 	$effect(() => {
-		if (open) dialog?.showModal();
-		else dialog?.close();
+		if (!open) return dialog?.close();
+		dialog?.showModal();
+		dialog?.focus();
 	});
 
 	function confirm() {
@@ -30,9 +33,7 @@
 	}
 </script>
 
-<!-- Focused itself, so no button shows a focus ring when it opens. -->
-<!-- svelte-ignore a11y_autofocus -->
-<dialog bind:this={dialog} onclose={() => (open = false)} aria-labelledby={id} autofocus>
+<dialog bind:this={dialog} onclose={() => (open = false)} aria-labelledby={id} tabindex="-1">
 	<h2 {id}>{title}</h2>
 	<p>{text}</p>
 	<div class="buttons">
