@@ -1,1 +1,5 @@
-{ "disabled": ["off.nix"], "manual": ["idle"] }
+{
+  "disabled": ["off.nix"],
+  "manual": ["idle", "one", "two"],
+  "manualGroups": { "pair": ["front", "back"] }
+}

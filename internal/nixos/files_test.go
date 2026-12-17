@@ -20,12 +20,12 @@ func TestFiles(t *testing.T) {
 	}
 	list := filepath.Join(root, "files.json")
 	// As the module names them: from where the flake's copy in the store starts.
-	data := `{"docker-caddy.service": "containers/caddy.nix", "docker-out.service": "flake.nix", "docker-sneaky.service": "containers/../flake.nix"}`
+	data := `{"units": {"docker-caddy.service": "containers/caddy.nix", "docker-out.service": "flake.nix", "docker-sneaky.service": "containers/../flake.nix"}}`
 	if err := os.WriteFile(list, []byte(data), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
-	files, err := NewFiles(root, "containers", list)
+	files, err := NewFiles(root, "containers", list, &fakeGit{})
 	if err != nil {
 		t.Fatal(err)
 	}

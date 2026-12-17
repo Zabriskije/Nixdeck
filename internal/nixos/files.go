@@ -10,23 +10,42 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 )
 
 // Dir is the folder of the containers' files on disk, with the file of each container declared
-// there (as the NixOS module lists them).
+// there and what each file the folder's function imports declares (as the NixOS module lists
+// them).
 type Dir struct {
+	dir   string
 	paths map[string]string
+	files map[string]facts
+	git   Git
+	mu    sync.Mutex
 }
 
-// NewFiles reads the list of files, a JSON object from service to file, and keeps those inside
-// dir. The module names the folder and the files from where the flake's copy in the store starts,
-// which on disk is root (see SourceRoot).
-func NewFiles(root, dir, list string) (*Dir, error) {
+// facts is what the last rebuild found in a file of the folder (the NixOS module's `describe`).
+type facts struct {
+	Containers     []string `json:"containers"`
+	Group          string   `json:"group"`
+	DependsOutside []string `json:"dependsOutside"`
+	Dependents     []string `json:"dependents"`
+	Unmanaged      string   `json:"unmanaged"`
+}
+
+// NewFiles reads the list of files the NixOS module writes: each editable container's service
+// and its file ("units"), and what each file of the folder declares ("folder"). It keeps the
+// files inside dir. The module names the folder and the files from where the flake's copy in the
+// store starts, which on disk is root (see SourceRoot).
+func NewFiles(root, dir, list string, git Git) (*Dir, error) {
 	data, err := os.ReadFile(list)
 	if err != nil {
 		return nil, fmt.Errorf("read the containers' files: %w", err)
 	}
-	var all map[string]string
+	var all struct {
+		Units  map[string]string `json:"units"`
+		Folder map[string]facts  `json:"folder"`
+	}
 	if err := json.Unmarshal(data, &all); err != nil {
 		return nil, fmt.Errorf("read the containers' files: %w", err)
 	}
@@ -35,13 +54,18 @@ func NewFiles(root, dir, list string) (*Dir, error) {
 		slog.Warn("the containers' folder is not on disk", "folder", dir)
 	}
 	inside := dir + string(filepath.Separator)
-	paths := make(map[string]string, len(all))
-	for unit, path := range all {
+	d := &Dir{dir: dir, paths: map[string]string{}, files: map[string]facts{}, git: git}
+	for unit, path := range all.Units {
 		if path = onDisk(root, path); strings.HasPrefix(path, inside) {
-			paths[unit] = path
+			d.paths[unit] = path
 		}
 	}
-	return &Dir{paths}, nil
+	for path, f := range all.Folder {
+		if path = onDisk(root, path); filepath.Dir(path) == dir {
+			d.files[filepath.Base(path)] = f
+		}
+	}
+	return d, nil
 }
 
 func onDisk(root, path string) string {
@@ -74,8 +98,7 @@ func (d *Dir) Read(unit string) (string, error) {
 	return string(data), err
 }
 
-// Write replaces the file whole, through a new one renamed over it, so a failure leaves the old
-// one as it was. The new file keeps the old one's permissions.
+// Write replaces the file whole, keeping its permissions.
 func (d *Dir) Write(unit, content string) error {
 	path, ok := d.paths[unit]
 	if !ok {
@@ -85,6 +108,12 @@ func (d *Dir) Write(unit, content string) error {
 	if err != nil {
 		return err
 	}
+	return replace(path, content, info.Mode().Perm())
+}
+
+// replace writes a file through a new one renamed over it, so a failure leaves the old one as it
+// was.
+func replace(path, content string, perm os.FileMode) error {
 	tmp, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".*")
 	if err != nil {
 		return err
@@ -94,7 +123,7 @@ func (d *Dir) Write(unit, content string) error {
 		_ = tmp.Close()
 		return err
 	}
-	if err := tmp.Chmod(info.Mode().Perm()); err != nil {
+	if err := tmp.Chmod(perm); err != nil {
 		_ = tmp.Close()
 		return err
 	}

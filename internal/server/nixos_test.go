@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -20,6 +21,8 @@ func TestNixOff(t *testing.T) {
 	h := New(builtUI, &fakeUnits{}, nil, nil, nil, nil, Nix{})
 	for _, c := range []struct{ method, path string }{
 		{"GET", "/api/files"},
+		{"GET", "/api/folder"},
+		{"PUT", "/api/folder/caddy.nix/state"},
 		{"GET", "/api/units/docker-caddy.service/file"},
 		{"PUT", "/api/units/docker-caddy.service/file"},
 		{"POST", "/api/check"},
@@ -34,7 +37,7 @@ func TestNixOff(t *testing.T) {
 
 func TestFilesAndRebuild(t *testing.T) {
 	demo := nixos.NewDemo()
-	h := New(builtUI, &fakeUnits{}, nil, nil, nil, nil, Nix{demo, demo, demo})
+	h := New(builtUI, &fakeUnits{}, nil, nil, nil, nil, Nix{demo, demo, demo, demo})
 
 	if rec := send(t, h, "GET", "/api/files", ""); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"docker-caddy.service":"/home/demo/nixos/containers/caddy.nix"`) {
 		t.Errorf("GET /api/files = %d %s", rec.Code, rec.Body.String())
@@ -72,6 +75,48 @@ func TestFilesAndRebuild(t *testing.T) {
 	for _, want := range []string{"event: run\ndata: {\"state\":\"running\"", "event: past", "Finished Rebuild", "event: run\ndata: {\"state\":\"succeeded\""} {
 		if !strings.Contains(body, want) {
 			t.Errorf("the stream has no %q:\n%s", want, body)
+		}
+	}
+}
+
+// fakeFolder answers SetState with err.
+type fakeFolder struct {
+	nixos.Folder
+	err error
+}
+
+func (f fakeFolder) SetState(context.Context, string, nixos.State) error { return f.err }
+
+func TestSetState(t *testing.T) {
+	demo := nixos.NewDemo()
+	h := New(builtUI, &fakeUnits{}, nil, nil, nil, nil, Nix{demo, demo, demo, demo})
+	if rec := send(t, h, "PUT", "/api/folder/caddy.nix/state", `{"state":"manual"}`); rec.Code != http.StatusNoContent {
+		t.Errorf("PUT a state = %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := send(t, h, "GET", "/api/folder", ""); !strings.Contains(rec.Body.String(), `"name":"caddy.nix","path":"/home/demo/nixos/containers/caddy.nix","state":"manual"`) {
+		t.Errorf("GET /api/folder after PUT = %d %s", rec.Code, rec.Body.String())
+	}
+
+	for _, c := range []struct {
+		err  error
+		body string
+		code int
+		want string
+	}{
+		{nil, `{"state":"off"}`, http.StatusBadRequest, "autostart, manual or disabled"},
+		{nixos.ErrNotManaged, `{"state":"manual"}`, http.StatusNotFound, "not in the containers' folder"},
+		{nixos.ErrNotBuilt, `{"state":"manual"}`, http.StatusConflict, "rebuild first"},
+		{&nixos.UnmanagedError{Reason: nixos.UnmanagedNoGroup}, `{"state":"manual"}`, http.StatusConflict, `"unmanaged":"noGroup"`},
+		{&nixos.DependentsError{Names: []string{"app"}}, `{"state":"disabled"}`, http.StatusConflict, `"dependents":["app"]`},
+	} {
+		err := c.err
+		if err == nil {
+			err = nixos.ErrUnknownState
+		}
+		h := New(builtUI, &fakeUnits{}, nil, nil, nil, nil, Nix{demo, fakeFolder{err: err}, demo, demo})
+		rec := send(t, h, "PUT", "/api/folder/x.nix/state", c.body)
+		if rec.Code != c.code || !strings.Contains(rec.Body.String(), c.want) {
+			t.Errorf("SetState fails with %v: %d %s, want %d with %s", err, rec.Code, rec.Body.String(), c.code, c.want)
 		}
 	}
 }

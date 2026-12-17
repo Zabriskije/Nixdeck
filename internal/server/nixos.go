@@ -16,12 +16,13 @@ import (
 // has no folder.
 type Nix struct {
 	Files   nixos.Files
+	Folder  nixos.Folder
 	Check   nixos.Checker
 	Rebuild nixos.Rebuilder
 }
 
 func (n Nix) on() bool {
-	return n.Files != nil && n.Check != nil && n.Rebuild != nil
+	return n.Files != nil && n.Folder != nil && n.Check != nil && n.Rebuild != nil
 }
 
 // maxFile is the largest file the app takes to write.
@@ -135,6 +136,61 @@ func fileDone(w http.ResponseWriter, name string, err error) bool {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "could not read or write the file"})
 	}
 	return false
+}
+
+// listFolder answers the folder's files, what each declares and its state.
+func listFolder(n Nix) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if nixOff(w, n) {
+			return
+		}
+		files, err := n.Folder.List()
+		if err != nil {
+			slog.Error("read the containers' folder", "error", err)
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "could not read the folder"})
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"files": files})
+	}
+}
+
+// setState writes a file's state, {"state": "autostart" | "manual" | "disabled"}, for the next
+// rebuild.
+func setState(n Nix) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if nixOff(w, n) {
+			return
+		}
+		var body struct {
+			State nixos.State `json:"state"`
+		}
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<10)).Decode(&body); err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "state: autostart, manual or disabled"})
+			return
+		}
+		name := r.PathValue("file")
+		err := n.Folder.SetState(r.Context(), name, body.State)
+		var unmanaged *nixos.UnmanagedError
+		var dependents *nixos.DependentsError
+		switch {
+		case err == nil:
+			slog.Info("state set", "file", name, "state", body.State)
+			w.WriteHeader(http.StatusNoContent)
+		case errors.Is(err, nixos.ErrUnknownState):
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "state: autostart, manual or disabled"})
+		case errors.Is(err, nixos.ErrNotManaged):
+			writeJSON(w, http.StatusNotFound, map[string]string{"error": "not in the containers' folder"})
+		case errors.Is(err, nixos.ErrNotBuilt):
+			writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
+		case errors.As(err, &unmanaged):
+			writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error(), "unmanaged": unmanaged.Reason})
+		case errors.As(err, &dependents):
+			writeJSON(w, http.StatusConflict, map[string]any{"error": err.Error(), "dependents": dependents.Names})
+		default:
+			slog.Error("set a file's state", "file", name, "error", err)
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "could not write the state"})
+		}
+	}
 }
 
 func startRebuild(n Nix) http.HandlerFunc {

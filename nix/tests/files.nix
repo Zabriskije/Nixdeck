@@ -41,10 +41,12 @@ in
 
       virtualisation.oci-containers = {
         backend = "docker";
-        # Declared here, not in the folder: shown and run, not edited.
+        # Declared here, not in the folder: shown and run, not edited. It needs a container of
+        # the folder, which cannot be Disabled then.
         containers.other = {
           image = "ticker:latest";
           imageFile = image;
+          dependsOn = [ "edited" ];
         };
       };
     };
@@ -66,18 +68,57 @@ in
     with subtest("runs as the folder's owner"):
         machine.succeed("ps -o user= -C sysdeck | grep -x alice")
 
+    folder = "/srv/repo/nix/tests/folder"
+
     with subtest("imports the folder as sysdeck.json says"):
-        machine.fail("systemctl is-active docker-idle.service")
+        for unit in ["docker-idle", "docker-one", "docker-front", "docker-back", "pair.target"]:
+            machine.fail(f"systemctl is-active {unit}")
         machine.fail("systemctl cat docker-off.service")
+
+    with subtest("tells what each file of the folder is, and its state"):
+        body, status = api("http://127.0.0.1:9898/api/folder")
+        assert status == "200", status
+        files = {f["name"]: f for f in json.loads(body)["files"]}
+        assert sorted(files) == ["edited.nix", "idle.nix", "loose.nix", "off.nix", "pair.nix"], files
+        expect = {
+            "edited.nix": ("autostart", True, ["edited"], None, None, ["other"]),
+            "idle.nix": ("manual", True, ["idle"], None, None, None),
+            "loose.nix": ("manual", True, ["one", "two"], None, "noGroup", None),
+            "off.nix": ("disabled", False, [], None, None, None),
+            "pair.nix": ("manual", True, ["back", "front"], "pair", None, None),
+        }
+        for name, (state, built, containers, group, unmanaged, dependents) in expect.items():
+            f = files[name]
+            got = (f["state"], f["built"], sorted(f["containers"]), f.get("group"), f.get("unmanaged"), f.get("dependents"))
+            assert got == (state, built, containers, group, unmanaged, dependents), (name, f)
+
+    with subtest("writes a state in sysdeck.json, and refuses what would break the rebuild"):
+        def state(name, value):
+            return api(f"-X PUT -d '{{\"state\":\"{value}\"}}' http://127.0.0.1:9898/api/folder/{name}/state")
+
+        body, status = state("edited.nix", "disabled")
+        assert status == "409" and json.loads(body)["dependents"] == ["other"], body
+        body, status = state("loose.nix", "manual")
+        assert status == "409" and json.loads(body)["unmanaged"] == "noGroup", body
+
+        assert state("idle.nix", "autostart")[1] == "204"
+        written = json.loads(machine.succeed(f"cat {folder}/sysdeck.json"))
+        assert written == {
+            "disabled": ["off.nix"],
+            "manual": ["one", "two"],
+            "manualGroups": {"pair": ["front", "back"]},
+        }, written
+        machine.succeed(f"stat -c %U {folder}/sysdeck.json | grep -x alice")
+        # A flake sees only what git knows.
+        machine.succeed("runuser -u alice -- git -C /srv/repo ls-files --error-unmatch nix/tests/folder/sysdeck.json")
 
     with subtest("edits the file of a container in the folder, and only that"):
         body, status = api("http://127.0.0.1:9898/api/files")
         assert status == "200", status
         files = json.loads(body)["files"]
-        folder = "/srv/repo/nix/tests/folder"
         assert files == {
-            "docker-edited.service": f"{folder}/edited.nix",
-            "docker-idle.service": f"{folder}/idle.nix",
+            f"docker-{name}.service": f"{folder}/{file}.nix"
+            for name, file in [("edited", "edited"), ("idle", "idle"), ("one", "loose"), ("two", "loose"), ("front", "pair"), ("back", "pair")]
         }, files
 
         body, status = api("http://127.0.0.1:9898/api/units/docker-edited.service/file")

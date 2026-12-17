@@ -4,6 +4,9 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"path/filepath"
+	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -18,6 +21,7 @@ type Demo struct {
 	mu      sync.Mutex
 	paths   map[string]string
 	files   map[string]string
+	states  map[string]State
 	run     systemd.Run
 	lines   []journal.Entry
 	waiting []chan struct{}
@@ -25,7 +29,7 @@ type Demo struct {
 
 // NewDemo makes the files of all the demo's containers but jellyfin, declared elsewhere.
 func NewDemo() *Demo {
-	d := &Demo{paths: map[string]string{}, files: map[string]string{}, run: systemd.Run{State: systemd.Idle}}
+	d := &Demo{paths: map[string]string{}, files: map[string]string{}, states: map[string]State{}, run: systemd.Run{State: systemd.Idle}}
 	for name, image := range map[string]string{
 		"caddy":   "caddy:2",
 		"glance":  "glanceapp/glance",
@@ -187,4 +191,36 @@ func (d *Demo) Follow(ctx context.Context, started time.Time, last int) (journal
 		}
 	}()
 	return journal.Page{Lines: past}, out, nil
+}
+
+// List gives one file per container, each a container alone.
+func (d *Demo) List() ([]File, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	var out []File
+	for unit, path := range d.paths {
+		name := strings.TrimSuffix(strings.TrimPrefix(unit, "docker-"), ".service")
+		state := d.states[filepath.Base(path)]
+		if state == "" {
+			state = Autostart
+		}
+		out = append(out, File{Name: filepath.Base(path), Path: path, State: state, Built: true, Containers: []string{name}})
+	}
+	slices.SortFunc(out, func(a, b File) int { return strings.Compare(a.Name, b.Name) })
+	return out, nil
+}
+
+func (d *Demo) SetState(_ context.Context, name string, state State) error {
+	if state != Autostart && state != Manual && state != Disabled {
+		return ErrUnknownState
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	for _, path := range d.paths {
+		if filepath.Base(path) == name {
+			d.states[name] = state
+			return nil
+		}
+	}
+	return ErrNotManaged
 }
