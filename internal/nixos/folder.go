@@ -70,9 +70,6 @@ type Folder interface {
 var (
 	// ErrUnknownState: not Autostart, Manual or Disabled.
 	ErrUnknownState = errors.New("unknown state")
-	// ErrNotBuilt: what the file declares is not known before a rebuild imports it, and Manual
-	// needs its containers.
-	ErrNotBuilt = errors.New("the file is not in the system yet: rebuild first")
 )
 
 // UnmanagedError: the file's state is not the app's to change, for Reason (Unmanaged*).
@@ -90,12 +87,12 @@ func (e *DependentsError) Error() string {
 // StatesFile is the name of the states' file in the folder, which the NixOS module reads.
 const StatesFile = "sysdeck.json"
 
-// states is sysdeck.json: a container or a group in one list at most, one without an entry
-// Autostart.
+// states is sysdeck.json: files of the folder, each in one list at most, one in none
+// Autostart. The NixOS module reads the containers of the Manual ones from the files themselves,
+// so a file edited keeps its state.
 type states struct {
-	Disabled     []string            `json:"disabled,omitempty"`
-	Manual       []string            `json:"manual,omitempty"`
-	ManualGroups map[string][]string `json:"manualGroups,omitempty"`
+	Disabled []string `json:"disabled,omitempty"`
+	Manual   []string `json:"manual,omitempty"`
 }
 
 func readStates(dir string) (states, error) {
@@ -113,15 +110,11 @@ func readStates(dir string) (states, error) {
 	return s, nil
 }
 
-func (s states) of(name string, f facts) State {
+func (s states) of(name string) State {
 	switch {
 	case slices.Contains(s.Disabled, name):
 		return Disabled
-	case f.Group != "":
-		if _, ok := s.ManualGroups[f.Group]; ok {
-			return Manual
-		}
-	case len(f.Containers) > 0 && !slices.ContainsFunc(f.Containers, func(c string) bool { return !slices.Contains(s.Manual, c) }):
+	case slices.Contains(s.Manual, name):
 		return Manual
 	}
 	return Autostart
@@ -146,7 +139,7 @@ func (d *Dir) List() ([]File, error) {
 		file := File{
 			Name:           name,
 			Path:           filepath.Join(d.dir, name),
-			State:          s.of(name, f),
+			State:          s.of(name),
 			Built:          built,
 			Containers:     f.Containers,
 			Group:          f.Group,
@@ -182,31 +175,26 @@ func (d *Dir) SetState(ctx context.Context, name string, state State) error {
 	switch {
 	case built && f.Unmanaged != "":
 		return &UnmanagedError{f.Unmanaged}
-	case !built && state == Manual:
-		return ErrNotBuilt
 	case state == Disabled && len(f.Dependents) > 0:
 		return &DependentsError{f.Dependents}
 	}
 
-	s.Disabled = slices.DeleteFunc(s.Disabled, func(n string) bool { return n == name })
-	s.Manual = slices.DeleteFunc(s.Manual, func(c string) bool { return slices.Contains(f.Containers, c) })
-	delete(s.ManualGroups, f.Group)
-	switch {
-	case state == Disabled:
+	// Files no longer in the folder (renamed or deleted by hand) go too: the rebuild would stop on
+	// them.
+	keep := func(n string) bool {
+		_, err := os.Stat(filepath.Join(d.dir, n))
+		return n == name || err != nil
+	}
+	s.Disabled = slices.DeleteFunc(s.Disabled, keep)
+	s.Manual = slices.DeleteFunc(s.Manual, keep)
+	switch state {
+	case Disabled:
 		s.Disabled = append(s.Disabled, name)
-	case state == Manual && f.Group != "":
-		if s.ManualGroups == nil {
-			s.ManualGroups = map[string][]string{}
-		}
-		s.ManualGroups[f.Group] = slices.Clone(f.Containers)
-	case state == Manual:
-		s.Manual = append(s.Manual, f.Containers...)
+	case Manual:
+		s.Manual = append(s.Manual, name)
 	}
 	slices.Sort(s.Disabled)
 	slices.Sort(s.Manual)
-	if len(s.ManualGroups) == 0 {
-		s.ManualGroups = nil
-	}
 	return d.writeStates(ctx, s)
 }
 

@@ -103,11 +103,7 @@ in
 
         assert state("idle.nix", "autostart")[1] == "204"
         written = json.loads(machine.succeed(f"cat {folder}/sysdeck.json"))
-        assert written == {
-            "disabled": ["off.nix"],
-            "manual": ["one", "two"],
-            "manualGroups": {"pair": ["front", "back"]},
-        }, written
+        assert written == {"disabled": ["off.nix"], "manual": ["loose.nix", "pair.nix"]}, written
         machine.succeed(f"stat -c %U {folder}/sysdeck.json | grep -x alice")
         # A flake sees only what git knows.
         machine.succeed("runuser -u alice -- git -C /srv/repo ls-files --error-unmatch nix/tests/folder/sysdeck.json")

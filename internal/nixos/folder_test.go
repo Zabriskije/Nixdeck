@@ -95,14 +95,9 @@ func TestFolderStates(t *testing.T) {
     "new.nix"
   ],
   "manual": [
-    "glance"
-  ],
-  "manualGroups": {
-    "homepage": [
-      "web",
-      "db"
-    ]
-  }
+    "glance.nix",
+    "homepage.nix"
+  ]
 }
 `
 	if got := statesJSON(t, dir); got != want {
@@ -123,7 +118,7 @@ func TestFolderStates(t *testing.T) {
 		}
 	}
 
-	// One list at most: a group Disabled leaves manualGroups.
+	// One list at most: a file Disabled leaves "manual".
 	if err := d.SetState(ctx, "homepage.nix", Disabled); err != nil {
 		t.Fatal(err)
 	}
@@ -153,8 +148,8 @@ func TestFolderRefuses(t *testing.T) {
 	if err := d.SetState(ctx, "redis.nix", Manual); err != nil {
 		t.Errorf("Manual with a container outside needing it: %v, want nil (it still starts it)", err)
 	}
-	if err := d.SetState(ctx, "new.nix", Manual); !errors.Is(err, ErrNotBuilt) {
-		t.Errorf("Manual on a file not built yet: %v, want ErrNotBuilt", err)
+	if err := d.SetState(ctx, "new.nix", Manual); err != nil {
+		t.Errorf("Manual on a file not built yet: %v, want nil (the module reads its containers)", err)
 	}
 	for _, name := range []string{"gone.nix", "../stack/glance.nix", "sysdeck.json"} {
 		if err := d.SetState(ctx, name, Manual); !errors.Is(err, ErrNotManaged) {
@@ -164,8 +159,8 @@ func TestFolderRefuses(t *testing.T) {
 	if err := d.SetState(ctx, "glance.nix", "off"); !errors.Is(err, ErrUnknownState) {
 		t.Errorf("an unknown state: %v", err)
 	}
-	if got := statesJSON(t, dir); got != "{\n  \"manual\": [\n    \"redis\"\n  ]\n}\n" {
-		t.Errorf("sysdeck.json after the refusals = %s, want only redis's Manual", got)
+	if got := statesJSON(t, dir); got != "{\n  \"manual\": [\n    \"new.nix\",\n    \"redis.nix\"\n  ]\n}\n" {
+		t.Errorf("sysdeck.json after the refusals = %s, want only new.nix and redis.nix Manual", got)
 	}
 }
 
@@ -197,5 +192,19 @@ func TestGitTrack(t *testing.T) {
 	}
 	if out, err := exec.Command("git", "-C", repo, "ls-files", "--error-unmatch", StatesFile).CombinedOutput(); err != nil {
 		t.Errorf("sysdeck.json not tracked after Track: %s", out)
+	}
+}
+
+func TestFolderDropsGoneFiles(t *testing.T) {
+	d, dir, _ := folder(t, []string{"glance.nix", "redis.nix"}, list)
+	stale := `{"disabled": ["old.nix"], "manual": ["redis.nix", "renamed.nix"]}`
+	if err := os.WriteFile(filepath.Join(dir, StatesFile), []byte(stale), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.SetState(t.Context(), "glance.nix", Manual); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := statesJSON(t, dir), "{\n  \"manual\": [\n    \"glance.nix\",\n    \"redis.nix\"\n  ]\n}\n"; got != want {
+		t.Errorf("sysdeck.json = %s, want %s: files no longer in the folder dropped", got, want)
 	}
 }

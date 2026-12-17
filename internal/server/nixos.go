@@ -180,8 +180,6 @@ func setState(n Nix) http.HandlerFunc {
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "state: autostart, manual or disabled"})
 		case errors.Is(err, nixos.ErrNotManaged):
 			writeJSON(w, http.StatusNotFound, map[string]string{"error": "not in the containers' folder"})
-		case errors.Is(err, nixos.ErrNotBuilt):
-			writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
 		case errors.As(err, &unmanaged):
 			writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error(), "unmanaged": unmanaged.Reason})
 		case errors.As(err, &dependents):

@@ -240,15 +240,15 @@ in
       }
       {
         assertion = !manages || (cfg.user != null && cfg.flake != null);
-        message = "services.sysdeck: sysdeck.lib.containers needs user and flake.";
+        message = "services.sysdeck: sysdeck.lib.containers needs services.sysdeck.user and services.sysdeck.flake: the user who owns the folder, and the flake's folder.";
       }
       {
         assertion = !manages || lib.hasPrefix "/" cfg.flake;
-        message = "services.sysdeck: flake is an absolute path.";
+        message = ''services.sysdeck: flake is the flake's folder as an absolute path, like "/home/alice/nixos".'';
       }
       {
         assertion = !manages || dir != null;
-        message = "services.sysdeck: the folder given to sysdeck.lib.containers is inside the flake (./folder).";
+        message = "services.sysdeck: the folder given to sysdeck.lib.containers is not inside the flake: pass it as a path from a file of the flake, like ./containers.";
       }
       {
         assertion = cfg.passwordHash == null || lib.hasPrefix "$argon2id$" cfg.passwordHash;

@@ -105,7 +105,6 @@ func TestSetState(t *testing.T) {
 	}{
 		{nil, `{"state":"off"}`, http.StatusBadRequest, "autostart, manual or disabled"},
 		{nixos.ErrNotManaged, `{"state":"manual"}`, http.StatusNotFound, "not in the containers' folder"},
-		{nixos.ErrNotBuilt, `{"state":"manual"}`, http.StatusConflict, "rebuild first"},
 		{&nixos.UnmanagedError{Reason: nixos.UnmanagedNoGroup}, `{"state":"manual"}`, http.StatusConflict, `"unmanaged":"noGroup"`},
 		{&nixos.DependentsError{Names: []string{"app"}}, `{"state":"disabled"}`, http.StatusConflict, `"dependents":["app"]`},
 	} {
