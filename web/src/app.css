@@ -284,6 +284,10 @@ code {
 	}
 }
 
+.popover-item + .popover-item {
+	margin-top: 0.125rem;
+}
+
 .tabular {
 	font-variant-numeric: tabular-nums;
 }
