@@ -7,7 +7,8 @@
 	import Notice from './Notice.svelte';
 	import Tooltip from './Tooltip.svelte';
 
-	let { name }: { name: string } = $props();
+	/** size: the state's dot's on its line, which the icon is sized from. */
+	let { name, size = '0.5rem' }: { name: string; size?: string } = $props();
 	files.load();
 
 	const file = $derived(files.fileOf(name));
@@ -15,16 +16,18 @@
 
 {#if files.outside(name)}
 	<Tooltip text={outside}>
-		<span class="unmanaged" role="img" aria-label="Not managed"><UnmanagedIcon /></span>
+		<span class="unmanaged" style:--size={size} role="img" aria-label="Not managed"
+			><UnmanagedIcon /></span
+		>
 	</Tooltip>
 {:else if file?.built && file.unmanaged}
-	<Notice text={unmanaged(file.unmanaged)} />
+	<Notice text={unmanaged(file.unmanaged)} {size} />
 {/if}
 
 <style>
 	.unmanaged {
 		display: inline-flex;
 		color: var(--color-muted);
-		font-size: 0.875rem;
+		font-size: calc(var(--size) * 1.75);
 	}
 </style>

@@ -51,7 +51,7 @@
 		<svelte:element this={`h${level}`} class="heading">
 			{#if lead}{@render lead()}{/if}<span class="title"
 				><Tooltip whole={title}
-					><span class="trim-text ellipsis"
+					><span class="trim-text-x ellipsis"
 						>{#if href}<a {href}>{title}</a>{:else}{title}{/if}</span
 					></Tooltip
 				></span
@@ -64,9 +64,9 @@
 						text={fact.label}
 						whole={fact.label ? `${fact.label}: ${fact.value}` : fact.value}
 						>{#if fact.onclick}<button type="button" class="body link" onclick={fact.onclick}
-								><fact.icon /><span class="trim-text ellipsis">{fact.value}</span></button
+								><fact.icon /><span class="trim-text-x ellipsis">{fact.value}</span></button
 							>{:else}<span class="body"
-								><fact.icon /><span class="trim-text ellipsis">{fact.value}</span></span
+								><fact.icon /><span class="trim-text-x ellipsis">{fact.value}</span></span
 							>{/if}</Tooltip
 					></span
 				>
@@ -109,6 +109,9 @@
 		display: flex;
 		align-items: center;
 		gap: 0.625rem;
+		/* The title ends at its small letters, so what sits beside it centers on them: this gives
+		   its capitals their room back, where they were. */
+		padding-top: calc(1cap - 1ex);
 		margin-bottom: 1.125rem;
 		font-size: 1.6rem;
 		font-weight: 600;

@@ -145,6 +145,7 @@
 		<InfoCard title={title ?? ''} {facts}>
 			{#snippet after()}{#if group}<GroupMark file={group.file} size="0.625rem" />{:else}<Unmanaged
 						name={unit.name}
+						size="0.625rem"
 					/>{/if}{/snippet}
 			{#snippet lead()}{#if group}<FileDot
 						file={group.file}

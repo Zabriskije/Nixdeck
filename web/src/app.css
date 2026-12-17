@@ -298,6 +298,12 @@ code {
 	text-box: trim-both cap alphabetic;
 }
 
+/* The same, ending at the small letters: what sits beside it in a row then centers on them, as
+   names are mostly small letters. */
+.trim-text-x {
+	text-box: trim-both ex alphabetic;
+}
+
 /* One line, ending in an ellipsis when it does not fit. Clipped across only, so the letters
    below the baseline stay. */
 .ellipsis {
