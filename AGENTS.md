@@ -14,7 +14,7 @@ Operating manual for Sysdeck, a web app to see and run the containers NixOS decl
 | Browser tests: the binary built, with the demo, on their own server (127.0.0.1:9897; arguments go to Playwright) | `just test-e2e [args]` |
 | The built app on the browser tests' data (127.0.0.1:9897, made first if missing) | `just dev-test` |
 | Install the browsers the browser tests drive (once per Playwright upgrade) | `cd web && pnpm exec playwright install chromium webkit` |
-| NixOS VM tests, on Linux with Nix (here, or on an SSH host: argument or `SYSDECK_TEST_HOST` in `.env`) | `just test-vm [host]` |
+| NixOS VM tests, on Linux with Nix (here, or on an SSH host: argument or `SYSDECK_TEST_HOST` in `.env`; `SYSDECK_TEST_JOBS` at once, 2 by default) | `just test-vm [host]` |
 | Format, vet, lint, type checks | `just check` |
 | Format everything | `just fmt` |
 

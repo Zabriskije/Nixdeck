@@ -72,14 +72,16 @@ test-e2e *args: build
 dev-test: build
     cd web && node e2e/data.ts --if-missing --serve
 
-# NixOS VM tests, on Linux with Nix: here, or on an SSH host (argument or SYSDECK_TEST_HOST)
+# NixOS VM tests, on Linux with Nix: here, or on an SSH host (argument or SYSDECK_TEST_HOST),
+# SYSDECK_TEST_JOBS tests at once (2 by default; some start two VMs)
 test-vm host=env("SYSDECK_TEST_HOST", ""):
     #!/usr/bin/env bash
     set -euo pipefail
     host='{{host}}'
+    jobs="${SYSDECK_TEST_JOBS:-2}"
     if [ -z "$host" ]; then
         [ "$(uname -s)" = Linux ] && command -v nix >/dev/null || { echo "The VM tests need Linux with Nix: run 'just test-vm <ssh host>' or set SYSDECK_TEST_HOST in .env"; exit 1; }
-        exec nix flake check -L
+        exec nix flake check -L --max-jobs "$jobs"
     fi
     # One SSH connection for the whole run: a password is asked once.
     sock=$(mktemp -d /tmp/sysdeck-ssh.XXXXXX)
@@ -91,7 +93,7 @@ test-vm host=env("SYSDECK_TEST_HOST", ""):
     git ls-files -z -co --exclude-standard | while IFS= read -r -d '' f; do [ -e "$f" ] && printf '%s\0' "$f"; done \
         | COPYFILE_DISABLE=1 tar --no-xattrs --no-mac-metadata --null -T - -cf - \
         | remote tar -xf - -C "$dir"
-    remote "nix flake check -L path:$dir"
+    remote "nix flake check -L --max-jobs $jobs path:$dir"
 
 # Format, vet, lint and type checks, Go and front end
 check:

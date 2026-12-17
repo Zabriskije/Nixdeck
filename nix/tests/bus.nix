@@ -94,15 +94,16 @@ in
         machine.succeed("systemctl stop fresh.service sample.service && systemctl start sample.service")
         machine.fail("grep -qE 'fresh|sample' /tmp/events")
 
+    # Docker under several VMs at once can take a while to stop and start a container.
     with subtest("stops, starts and restarts through polkit"):
         assert act("docker-ticker.service", "stop") == "202"
-        machine.wait_until_fails("systemctl is-active docker-ticker.service", timeout=30)
+        machine.wait_until_fails("systemctl is-active docker-ticker.service", timeout=90)
         assert act("docker-ticker.service", "start") == "202"
-        machine.wait_until_succeeds("systemctl is-active docker-ticker.service", timeout=30)
+        machine.wait_until_succeeds("systemctl is-active docker-ticker.service", timeout=90)
         pid = machine.succeed("systemctl show -P MainPID docker-ticker.service")
         assert act("docker-ticker.service", "restart") == "202"
         machine.wait_until_succeeds(
-            f"test $(systemctl show -P MainPID docker-ticker.service) != {pid}", timeout=30
+            f"test $(systemctl show -P MainPID docker-ticker.service) != {pid}", timeout=90
         )
         assert act("docker-idle.service", "start") == "202"
         machine.wait_until_succeeds("systemctl is-active docker-idle.service", timeout=60)
