@@ -25,3 +25,17 @@ func TestParse(t *testing.T) {
 		}
 	}
 }
+
+func TestUnitOf(t *testing.T) {
+	units := []string{"docker-web.service", "docker-db.service"}
+	for line, want := range map[string]string{
+		`{"_SYSTEMD_UNIT":"docker-db.service"}`:                                        "docker-db.service",
+		`{"_SYSTEMD_UNIT":"init.scope","UNIT":"docker-web.service"}`:                   "docker-web.service",
+		`{"_SYSTEMD_UNIT":"docker.service","OBJECT_SYSTEMD_UNIT":"docker-db.service"}`: "docker-db.service",
+		`{"_SYSTEMD_UNIT":"docker.service"}`:                                           "",
+	} {
+		if got := unitOf([]byte(line), units); got != want {
+			t.Errorf("%s: got %q, want %q", line, got, want)
+		}
+	}
+}

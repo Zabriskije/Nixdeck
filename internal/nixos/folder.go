@@ -38,6 +38,9 @@ type File struct {
 	Units []string `json:"units"`
 	// Group is the file's target, without ".target", when the file is a group.
 	Group string `json:"group,omitempty"`
+	// Needs is what each container needs in the file (dependsOn), when it does: stopping or
+	// restarting one does the same to those that need it.
+	Needs map[string][]string `json:"needs,omitempty"`
 	// Unmanaged says why the app may not change the file's state, when it may not.
 	Unmanaged *Unmanaged `json:"unmanaged,omitempty"`
 	// DependsOutside names the containers outside the file its containers need; Dependents
@@ -185,22 +188,7 @@ func (d *Dir) List() ([]File, error) {
 			continue
 		}
 		f, built := d.files[name]
-		file := File{
-			Name:           name,
-			Path:           filepath.Join(d.dir, name),
-			State:          s.of(name),
-			Built:          built,
-			Containers:     f.Containers,
-			Units:          f.Units,
-			Group:          f.Group,
-			Unmanaged:      f.Unmanaged,
-			DependsOutside: f.DependsOutside,
-			Dependents:     f.Dependents,
-		}
-		if file.Containers == nil {
-			file.Containers, file.Units = []string{}, []string{}
-		}
-		out = append(out, file)
+		out = append(out, f.file(name, filepath.Join(d.dir, name), s.of(name), built))
 	}
 	return out, nil
 }

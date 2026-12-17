@@ -38,6 +38,7 @@ func main() {
 	listen := flag.String("listen", "127.0.0.1:9898", "address to listen on")
 	demo := flag.Bool("demo", false, "show made-up containers instead of the system's (no systemd needed)")
 	units := flag.String("containers", "", "the containers' services, comma separated (docker-caddy.service,...); the NixOS module sets it")
+	groups := flag.String("groups", "", "the groups' targets, comma separated, which the app may start, stop and restart; the NixOS module sets it")
 	authMode := flag.String("auth", "password", "`password` to sign in with one, or none: anyone who reaches the app has full control of the containers")
 	passwordFile := flag.String("password-file", "", "`file` with the password's hash, as hash-password prints it; empty: chosen in the browser")
 	trusted := flag.String("trusted-proxies", "127.0.0.1,::1", "the proxies in front, comma separated addresses and networks (172.17.0.0/16): only from them is X-Forwarded-For believed")
@@ -73,7 +74,8 @@ func main() {
 		slog.Error(meta.Name + " stopped: -containers-dir, -files and -flake go together")
 		os.Exit(1)
 	}
-	if err := run(*listen, *demo, strings.FieldsFunc(*units, func(r rune) bool { return r == ',' }), *flake, *containersDir, *files, gate, proxies); err != nil {
+	list := func(s string) []string { return strings.FieldsFunc(s, func(r rune) bool { return r == ',' }) }
+	if err := run(*listen, *demo, list(*units), list(*groups), *flake, *containersDir, *files, gate, proxies); err != nil {
 		slog.Error(meta.Name+" stopped", "error", err)
 		os.Exit(1)
 	}
@@ -85,7 +87,7 @@ const (
 	recordSpan  = time.Hour
 )
 
-func run(listen string, demo bool, containerUnits []string, flake, containersDir, files string, gate *auth.Gate, proxies server.Proxies) error {
+func run(listen string, demo bool, containerUnits, groupTargets []string, flake, containersDir, files string, gate *auth.Gate, proxies server.Proxies) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
@@ -104,7 +106,7 @@ func run(listen string, demo bool, containerUnits []string, flake, containersDir
 		if len(containerUnits) == 0 {
 			slog.Warn("no containers given: set -containers, or enable the NixOS module")
 		}
-		bus, err := systemd.Connect(ctx, containerUnits)
+		bus, err := systemd.Connect(ctx, containerUnits, groupTargets)
 		if err != nil {
 			return fmt.Errorf("%w (no systemd here? run with -demo)", err)
 		}

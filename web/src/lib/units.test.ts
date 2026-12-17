@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { Unit } from './api.ts';
-import { detailPath, displayName, stateName, tally, unitAt, unitState } from './units.ts';
+import {
+	detailPath,
+	displayName,
+	groupName,
+	stateName,
+	tally,
+	unitAt,
+	unitState
+} from './units.ts';
 
 const unit = (active: string): Unit => ({
 	name: 'docker-plex-server.service',
@@ -61,5 +69,16 @@ describe('tally', () => {
 
 	it('says all are running when they are', () => {
 		expect(tally(of('active', 'active'), 0)).toBe('All running');
+	});
+});
+
+describe('groupName', () => {
+	it.each([
+		['docker-compose-paperless-root', 'paperless'],
+		['podman-compose-media-root.target', 'media'],
+		['homepage', 'homepage'],
+		['homepage.target', 'homepage']
+	])('%s is %s', (target, name) => {
+		expect(groupName(target)).toBe(name);
 	});
 });

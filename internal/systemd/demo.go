@@ -3,6 +3,8 @@ package systemd
 import (
 	"context"
 	"errors"
+	"maps"
+	"slices"
 	"sync"
 	"time"
 )
@@ -17,6 +19,21 @@ type Demo struct {
 	watchers map[chan Change]struct{}
 }
 
+// DemoGroup is the demo's group: its target, and its containers' services, all running.
+const DemoGroup = "docker-compose-paperless-root.target"
+
+// demoRequires is each service's that need others (dependsOn), as systemd binds them: one starts
+// with those it needs, and stops and restarts with them.
+var demoRequires = map[string][]string{
+	"docker-jellyfin.service":      {"docker-caddy.service"},
+	"docker-paperless-web.service": {"docker-paperless-db.service", "docker-paperless-redis.service"},
+}
+
+// demoGroups is the services attached to each target.
+var demoGroups = map[string][]string{
+	DemoGroup: {"docker-paperless-db.service", "docker-paperless-redis.service", "docker-paperless-web.service"},
+}
+
 // NewDemo makes the services: all running but one that failed. An action is answered after settle
 // and done settle later; immich refuses to restart, to show a refusal.
 func NewDemo(ctx context.Context, settle time.Duration) *Demo {
@@ -28,11 +45,47 @@ func NewDemo(ctx context.Context, settle time.Duration) *Demo {
 		{"docker-immich.service", "Container immich", "active", "running"},
 		{"docker-jellyfin.service", "Container jellyfin", "failed", "failed"},
 		{"docker-ntfy.service", "Container ntfy", "active", "running"},
+		{"docker-paperless-db.service", "Container paperless-db", "active", "running"},
+		{"docker-paperless-redis.service", "Container paperless-redis", "active", "running"},
+		{"docker-paperless-web.service", "Container paperless-web", "active", "running"},
 		{"docker-uptime-kuma.service", "Container uptime-kuma", "active", "running"},
 	} {
 		d.units[u.name] = Unit{u.name, u.description, "loaded", u.active, u.sub}
 	}
 	return d
+}
+
+// touched is the services an action on name reaches, as systemd's: a target's on all its
+// services; a start also on those they need, a stop or restart also on those needing them that
+// run.
+func (d *Demo) touched(name string, a Action) []string {
+	seen := map[string]bool{}
+	var walk func(string)
+	walk = func(n string) {
+		if seen[n] {
+			return
+		}
+		seen[n] = true
+		if a == Start {
+			for _, r := range demoRequires[n] {
+				walk(r)
+			}
+			return
+		}
+		for other, needs := range demoRequires {
+			if slices.Contains(needs, n) && d.units[other].ActiveState == "active" {
+				walk(other)
+			}
+		}
+	}
+	if members, ok := demoGroups[name]; ok {
+		for _, m := range members {
+			walk(m)
+		}
+	} else {
+		walk(name)
+	}
+	return slices.Sorted(maps.Keys(seen))
 }
 
 func (d *Demo) Units(context.Context) ([]Unit, error) {
@@ -84,14 +137,25 @@ func (d *Demo) Act(ctx context.Context, name string, a Action) error {
 	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	u, ok := d.units[name]
-	if !ok || !a.Valid() {
+	_, unit := d.units[name]
+	_, group := demoGroups[name]
+	if (!unit && !group) || !a.Valid() {
 		return ErrNoUnit
 	}
-	if a == Stop {
-		d.set(u, "deactivating", "stop-sigterm")
-	} else {
-		d.set(u, "activating", "start")
+	var acted []string
+	for _, n := range d.touched(name, a) {
+		u := d.units[n]
+		switch {
+		case a == Stop && u.ActiveState == "active":
+			d.set(u, "deactivating", "stop-sigterm")
+		case a == Start && u.ActiveState == "active":
+			continue
+		case a == Stop:
+			continue
+		default:
+			d.set(u, "activating", "start")
+		}
+		acted = append(acted, n)
 	}
 	time.AfterFunc(d.settle, func() {
 		d.mu.Lock()
@@ -99,10 +163,12 @@ func (d *Demo) Act(ctx context.Context, name string, a Action) error {
 		if d.ctx.Err() != nil {
 			return
 		}
-		if a == Stop {
-			d.set(d.units[name], "inactive", "dead")
-		} else {
-			d.set(d.units[name], "active", "running")
+		for _, n := range acted {
+			if a == Stop {
+				d.set(d.units[n], "inactive", "dead")
+			} else {
+				d.set(d.units[n], "active", "running")
+			}
 		}
 	})
 	return nil

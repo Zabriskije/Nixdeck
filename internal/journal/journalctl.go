@@ -18,10 +18,10 @@ import (
 // systemd-journal group.
 type Journalctl struct{}
 
-func (Journalctl) Follow(ctx context.Context, unit string, since time.Time, last int) (Page, <-chan []Entry, error) {
+func (Journalctl) Follow(ctx context.Context, units []string, since time.Time, last int) (Page, <-chan []Entry, error) {
 	// First what is there, to know where it ends; then what comes after it.
 	var past []Entry
-	err := run(ctx, []string{"--since=@" + strconv.FormatInt(since.Unix(), 10), "--lines=" + strconv.Itoa(last)}, unit,
+	err := run(ctx, []string{"--since=@" + strconv.FormatInt(since.Unix(), 10), "--lines=" + strconv.Itoa(last)}, units,
 		func(e Entry) { past = append(past, e) })
 	if err != nil {
 		return Page{}, nil, err
@@ -33,24 +33,24 @@ func (Journalctl) Follow(ctx context.Context, unit string, since time.Time, last
 	out := make(chan []Entry, 16)
 	go func() {
 		defer close(out)
-		err := run(ctx, []string{"--follow", "--lines=all", after}, unit, func(e Entry) {
+		err := run(ctx, []string{"--follow", "--lines=all", after}, units, func(e Entry) {
 			select {
 			case out <- []Entry{e}:
 			case <-ctx.Done():
 			}
 		})
 		if err != nil && ctx.Err() == nil {
-			slog.Warn("follow the journal", "unit", unit, "error", err)
+			slog.Warn("follow the journal", "units", units, "error", err)
 		}
 	}()
 	return Page{Lines: nonNil(past), More: len(past) == last}, out, nil
 }
 
-func (Journalctl) Before(ctx context.Context, unit, cursor string, since time.Time, n int) (Page, error) {
+func (Journalctl) Before(ctx context.Context, units []string, cursor string, since time.Time, n int) (Page, error) {
 	// Backwards from the cursor, which comes first; journalctl takes no --since with it.
 	var older []Entry
 	more := false
-	err := run(ctx, []string{"--cursor=" + cursor, "--reverse", "--lines=" + strconv.Itoa(n+2)}, unit, func(e Entry) {
+	err := run(ctx, []string{"--cursor=" + cursor, "--reverse", "--lines=" + strconv.Itoa(n+2)}, units, func(e Entry) {
 		switch {
 		case e.Cursor == cursor:
 		case e.Time.Before(since):
@@ -75,14 +75,44 @@ func nonNil(e []Entry) []Entry {
 	return e
 }
 
-// run calls journalctl for unit with args and hands over each entry.
-func run(ctx context.Context, args []string, unit string, each func(Entry)) error {
-	args = append([]string{"--unit=" + unit, "--output=json", "--output-fields=MESSAGE"}, args...)
+// run calls journalctl for units with args and hands over each entry, with its unit when more.
+func run(ctx context.Context, args []string, units []string, each func(Entry)) error {
+	var match []string
+	for _, u := range units {
+		match = append(match, "--unit="+u)
+	}
+	fields := "--output-fields=MESSAGE"
+	if len(units) > 1 {
+		fields += "," + strings.Join(unitFields, ",")
+	}
+	args = append(append(match, "--output=json", fields), args...)
 	return journalctl(ctx, args, func(line []byte) {
 		if e, ok := parse(line); ok {
+			if len(units) > 1 {
+				e.Unit = unitOf(line, units)
+			}
 			each(e)
 		}
 	})
+}
+
+// unitFields are where an entry names its unit, as --unit matches them: the unit's own lines,
+// systemd's about it, and those of a process acting on it (a container engine).
+var unitFields = []string{"_SYSTEMD_UNIT", "UNIT", "OBJECT_SYSTEMD_UNIT"}
+
+// unitOf is the one of units an entry is from, or "" when it does not say.
+func unitOf(line []byte, units []string) string {
+	var raw map[string]json.RawMessage
+	if json.Unmarshal(line, &raw) != nil {
+		return ""
+	}
+	for _, f := range unitFields {
+		var v string
+		if json.Unmarshal(raw[f], &v) == nil && slices.Contains(units, v) {
+			return v
+		}
+	}
+	return ""
 }
 
 // journalctl runs journalctl with args and hands over each line it writes.

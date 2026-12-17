@@ -87,6 +87,8 @@ let
     {
       containers = inFile;
       units = map (name: "${oci.containers.${name}.serviceName}.service") inFile;
+      # What each container needs in the file (dependsOn), when it does: stopping one stops those.
+      needs = lib.filterAttrs (_: n: n != [ ]) (lib.genAttrs inFile (name: lib.intersectLists inFile oci.containers.${name}.dependsOn));
       group = if lib.length targets == 1 then group else null;
       inherit dependsOutside;
       # Declared elsewhere and needing one of these: they would be left without it.
@@ -129,10 +131,15 @@ let
         else
           null;
     };
+  folder = lib.listToAttrs (map (file: lib.nameValuePair (inSource file) (describe file)) folderFiles);
   files = {
     units = unitFiles;
-    folder = lib.listToAttrs (map (file: lib.nameValuePair (inSource file) (describe file)) folderFiles);
+    inherit folder;
   };
+  # The groups' targets the app may start, stop and restart: those of the files it manages.
+  groups = lib.mapAttrsToList (_: f: "${f.group}.target") (
+    lib.filterAttrs (_: f: f.group != null && f.unmanaged == null) folder
+  );
 in
 {
   options.services.sysdeck = {
@@ -290,7 +297,7 @@ in
           return;
         }
         var unit = action.lookup("unit"), verb = action.lookup("verb");
-        if ((${builtins.toJSON units}.indexOf(unit) >= 0 && ["start", "stop", "restart"].indexOf(verb) >= 0) ||
+        if ((${builtins.toJSON (units ++ groups)}.indexOf(unit) >= 0 && ["start", "stop", "restart"].indexOf(verb) >= 0) ||
             (${builtins.toJSON manages} && unit == "sysdeck-rebuild.service" && verb == "start")) {
           return polkit.Result.YES;
         }
@@ -334,6 +341,8 @@ in
                 dir
                 "-files"
                 (pkgs.writeText "sysdeck-files.json" (builtins.toJSON files))
+                "-groups"
+                (lib.concatStringsSep "," groups)
               ]
             );
             DynamicUser = !manages;

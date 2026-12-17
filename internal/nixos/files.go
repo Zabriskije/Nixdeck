@@ -26,12 +26,26 @@ type Dir struct {
 
 // facts is what the last rebuild found in a file of the folder (the NixOS module's `describe`).
 type facts struct {
-	Containers     []string    `json:"containers"`
-	Units          []string    `json:"units"`
-	Group          string      `json:"group"`
-	DependsOutside []string    `json:"dependsOutside"`
-	Dependents     []Dependent `json:"dependents"`
-	Unmanaged      *Unmanaged  `json:"unmanaged"`
+	Containers     []string            `json:"containers"`
+	Units          []string            `json:"units"`
+	Group          string              `json:"group"`
+	Needs          map[string][]string `json:"needs"`
+	DependsOutside []string            `json:"dependsOutside"`
+	Dependents     []Dependent         `json:"dependents"`
+	Unmanaged      *Unmanaged          `json:"unmanaged"`
+}
+
+// file is a file of the folder with what the last rebuild found in it, when built.
+func (f facts) file(name, path string, state State, built bool) File {
+	file := File{
+		Name: name, Path: path, State: state, Built: built,
+		Containers: f.Containers, Units: f.Units, Group: f.Group, Needs: f.Needs,
+		Unmanaged: f.Unmanaged, DependsOutside: f.DependsOutside, Dependents: f.Dependents,
+	}
+	if file.Containers == nil {
+		file.Containers, file.Units = []string{}, []string{}
+	}
+	return file
 }
 
 // NewFiles reads the list of files the NixOS module writes: each editable container's service

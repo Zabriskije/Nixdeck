@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/zabriskije/sysdeck/internal/systemd"
@@ -52,7 +53,64 @@ func past(unit string, n int64, since time.Time, count int) Page {
 	return Page{Lines: lines, More: !at(unit, n).Time.Before(since)}
 }
 
-func (d *Demo) Follow(ctx context.Context, unit string, since time.Time, last int) (Page, <-chan []Entry, error) {
+func (d *Demo) Follow(ctx context.Context, units []string, since time.Time, last int) (Page, <-chan []Entry, error) {
+	if len(units) == 1 {
+		return d.follow(ctx, units[0], since, last)
+	}
+	// Each unit's lines, labelled, its cursors made the group's: "unit:n".
+	var pages []Page
+	out := make(chan []Entry, 16)
+	var wg sync.WaitGroup
+	for _, unit := range units {
+		page, lines, err := d.follow(ctx, unit, since, last)
+		if err != nil {
+			return Page{}, nil, err
+		}
+		pages = append(pages, labelled(unit, page))
+		wg.Go(func() {
+			for e := range lines {
+				select {
+				case out <- labelled(unit, Page{Lines: e}).Lines:
+				case <-ctx.Done():
+					return
+				}
+			}
+		})
+	}
+	go func() {
+		wg.Wait()
+		close(out)
+	}()
+	return merged(pages, last), out, nil
+}
+
+// labelled is a unit's page as part of a group's: each line with its unit, and a cursor that
+// says which.
+func labelled(unit string, p Page) Page {
+	lines := make([]Entry, len(p.Lines))
+	for i, e := range p.Lines {
+		e.Unit, e.Cursor = unit, unit+":"+e.Cursor
+		lines[i] = e
+	}
+	return Page{Lines: lines, More: p.More}
+}
+
+// merged is the last n of the pages' lines, in time order.
+func merged(pages []Page, n int) Page {
+	var all []Entry
+	more := false
+	for _, p := range pages {
+		all = append(all, p.Lines...)
+		more = more || p.More
+	}
+	slices.SortStableFunc(all, func(a, b Entry) int { return a.Time.Compare(b.Time) })
+	if len(all) > n {
+		all, more = all[len(all)-n:], true
+	}
+	return Page{Lines: nonNil(all), More: more}
+}
+
+func (d *Demo) follow(ctx context.Context, unit string, since time.Time, last int) (Page, <-chan []Entry, error) {
 	state, err := d.state(ctx, unit)
 	if err != nil {
 		return Page{}, nil, err
@@ -110,7 +168,33 @@ func (d *Demo) Follow(ctx context.Context, unit string, since time.Time, last in
 	return page, out, nil
 }
 
-func (d *Demo) Before(ctx context.Context, unit, cursor string, since time.Time, n int) (Page, error) {
+func (d *Demo) Before(ctx context.Context, units []string, cursor string, since time.Time, n int) (Page, error) {
+	if len(units) == 1 {
+		return d.before(ctx, units[0], cursor, since, n)
+	}
+	from, pos, ok := strings.Cut(cursor, ":")
+	if !ok || !slices.Contains(units, from) {
+		return Page{}, fmt.Errorf("not a cursor: %q", cursor)
+	}
+	line, err := strconv.ParseInt(pos, 10, 64)
+	if err != nil {
+		return Page{}, fmt.Errorf("not a cursor: %q", cursor)
+	}
+	// Every unit's lines before that one's time.
+	until := at(from, line).Time
+	var pages []Page
+	for _, unit := range units {
+		if _, err := d.state(ctx, unit); err != nil {
+			return Page{}, err
+		}
+		p := past(unit, until.UnixNano()/int64(step), since, n+1)
+		p.Lines = slices.DeleteFunc(p.Lines, func(e Entry) bool { return !e.Time.Before(until) })
+		pages = append(pages, labelled(unit, p))
+	}
+	return merged(pages, n), nil
+}
+
+func (d *Demo) before(ctx context.Context, unit, cursor string, since time.Time, n int) (Page, error) {
 	if _, err := d.state(ctx, unit); err != nil {
 		return Page{}, err
 	}

@@ -195,8 +195,10 @@ export type FolderFile = {
 	containers: string[];
 	/** The containers' services. */
 	units: string[];
-	/** Its target, when the file is a group. */
+	/** Its target, without `.target`, when the file is a group. */
 	group?: string;
+	/** What each container needs in the file (`dependsOn`), when it does. */
+	needs?: Record<string, string[]>;
 	/** Why the app may not change its state. */
 	unmanaged?: Unmanaged;
 	dependsOutside?: string[];

@@ -94,6 +94,7 @@ in
             got = (f["state"], f["built"], sorted(f["containers"]), f.get("group"), f.get("unmanaged"), f.get("dependents"))
             assert got == (state, built, containers, group, unmanaged, dependents), (name, f)
             assert sorted(f["units"]) == [f"docker-{c}.service" for c in containers], (name, f)
+        assert files["pair.nix"]["needs"] == {"front": ["back"]}, files["pair.nix"]
 
     def rebuild(changes):
         body, status = api(f"-X POST -d '{json.dumps(changes)}' http://127.0.0.1:9898/api/rebuild")
@@ -159,5 +160,22 @@ in
     with subtest("still runs the containers through polkit"):
         status = api("-X POST http://127.0.0.1:9898/api/units/docker-other.service/restart")[1]
         assert status == "202", status
+
+    with subtest("runs a group by its target, through polkit, and reads its containers' logs together"):
+        status = api("-X POST http://127.0.0.1:9898/api/units/pair.target/start")[1]
+        assert status == "202", status
+        machine.wait_for_unit("docker-front.service")
+        machine.wait_for_unit("docker-back.service")
+        machine.wait_until_succeeds("journalctl -u docker-front.service -u docker-back.service | grep -c tick | grep -v '^[0-3]$'")
+        stream = machine.succeed("curl -s -N --max-time 5 http://127.0.0.1:9898/api/units/pair.target/logs || true")
+        for unit in ["docker-front.service", "docker-back.service"]:
+            assert f'"u":"{unit}"' in stream, stream
+        # Only the groups the app manages, not any target.
+        assert api("-X POST http://127.0.0.1:9898/api/units/multi-user.target/stop")[1] == "404"
+        assert api("http://127.0.0.1:9898/api/units/multi-user.target/logs")[1] == "404"
+        status = api("-X POST http://127.0.0.1:9898/api/units/pair.target/stop")[1]
+        assert status == "202", status
+        machine.wait_until_fails("systemctl is-active docker-front.service")
+        machine.wait_until_fails("systemctl is-active docker-back.service")
   '';
 }

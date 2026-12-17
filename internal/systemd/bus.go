@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 
 	"github.com/godbus/dbus/v5"
 )
@@ -22,10 +23,13 @@ type Bus struct {
 	conn  *dbus.Conn
 	names []string
 	known map[string]bool
+	// actable is known with the groups' targets.
+	actable map[string]bool
 }
 
-// Connect opens a connection to the system bus, for the services named (the containers' ones).
-func Connect(ctx context.Context, names []string) (*Bus, error) {
+// Connect opens a connection to the system bus, for the services named (the containers' ones)
+// and the groups' targets, which are acted on but not listed.
+func Connect(ctx context.Context, names, groups []string) (*Bus, error) {
 	conn, err := dbus.ConnectSystemBus(dbus.WithContext(ctx))
 	if err != nil {
 		return nil, fmt.Errorf("connect to the D-Bus system bus: %w", err)
@@ -34,7 +38,11 @@ func Connect(ctx context.Context, names []string) (*Bus, error) {
 	for _, n := range names {
 		known[n] = true
 	}
-	return &Bus{conn: conn, names: names, known: known}, nil
+	actable := maps.Clone(known)
+	for _, g := range groups {
+		actable[g] = true
+	}
+	return &Bus{conn: conn, names: names, known: known, actable: actable}, nil
 }
 
 // Close closes the connection.
@@ -196,7 +204,7 @@ var methods = map[Action]string{Start: "StartUnit", Stop: "StopUnit", Restart: "
 
 // Act goes through polkit: systemd asks it whether this process's user may act on the unit.
 func (b *Bus) Act(ctx context.Context, name string, a Action) error {
-	if !a.Valid() || !b.known[name] {
+	if !a.Valid() || !b.actable[name] {
 		return ErrNoUnit
 	}
 	err := b.conn.Object(busName, managerPath).

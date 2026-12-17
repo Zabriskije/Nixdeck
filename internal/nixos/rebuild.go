@@ -77,5 +77,5 @@ func (r *Rebuild) Start(ctx context.Context) (systemd.Run, error) {
 }
 
 func (r *Rebuild) Follow(ctx context.Context, started time.Time, last int) (journal.Page, <-chan []journal.Entry, error) {
-	return r.journal.Follow(ctx, RebuildUnit, started, last)
+	return r.journal.Follow(ctx, []string{RebuildUnit}, started, last)
 }

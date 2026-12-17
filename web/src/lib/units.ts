@@ -55,6 +55,11 @@ export function displayName(u: Pick<Unit, 'name'>): string {
 	return u.name.replace(/^(docker|podman)-/, '').replace(/\.service$/, '');
 }
 
+/** A group's name, from its target: compose2nix's `docker-compose-<project>-root` is the project. */
+export function groupName(target: string): string {
+	return target.replace(/\.target$/, '').replace(/^(docker|podman)-compose-(.+)-root$/, '$2');
+}
+
 /** Where a container's page is: under its name, or its service's when another has the same. */
 export function detailPath(u: Pick<Unit, 'name'>, all: Iterable<Pick<Unit, 'name'>> = []): string {
 	const name = displayName(u);
