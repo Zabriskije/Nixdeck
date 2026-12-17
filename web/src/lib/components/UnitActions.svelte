@@ -31,14 +31,13 @@
 	const running = $derived(unit.active === 'active' || unit.active === 'activating');
 
 	const verbs: Record<Action, string> = { start: 'starts', stop: 'stops', restart: 'restarts' };
-	/** The action's name, with the other containers of the file it reaches. */
+	/** The action's name, with the other containers it reaches: a group's, from its containers. */
 	function named(name: string, what?: Action): string {
-		const file = what && files.fileOf(unit.name);
-		if (!file || !what || !file.units.includes(unit.name)) return name;
-		const others = reached(file, unit.name, what, (u) => {
-			const active = live.units.get(u)?.active;
-			return active === 'active' || active === 'activating';
-		});
+		if (!what) return name;
+		const from = unit.name.endsWith('.target')
+			? (files.fileOf(unit.name)?.units ?? [])
+			: [unit.name];
+		const others = reached(from, what, live.units.values());
 		if (!others.length) return name;
 		return `${name}: also ${verbs[what]} ${others.map((u) => `\`${displayName({ name: u })}\``).join(', ')}`;
 	}

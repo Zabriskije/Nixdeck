@@ -50,7 +50,7 @@ func NewDemo(ctx context.Context, settle time.Duration) *Demo {
 		{"docker-paperless-web.service", "Container paperless-web", "active", "running"},
 		{"docker-uptime-kuma.service", "Container uptime-kuma", "active", "running"},
 	} {
-		d.units[u.name] = Unit{u.name, u.description, "loaded", u.active, u.sub}
+		d.units[u.name] = Unit{u.name, u.description, "loaded", u.active, u.sub, demoRequires[u.name]}
 	}
 	return d
 }

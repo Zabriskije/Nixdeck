@@ -19,6 +19,9 @@ type Unit struct {
 	// SubState the unit type's own detail of it (running, exited, dead…).
 	ActiveState string `json:"active"`
 	SubState    string `json:"sub"`
+	// Needs is the containers' services it needs (dependsOn): systemd starts them with it, and
+	// stops and restarts it with them.
+	Needs []string `json:"needs,omitempty"`
 }
 
 // Change is one thing that happened to the services.

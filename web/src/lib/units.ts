@@ -1,4 +1,4 @@
-import type { Action, FolderFile, Unit } from './api.ts';
+import type { Action, Unit } from './api.ts';
 
 /** The color a service's state shows in: running, on the way, failed, or stopped. */
 export function unitState(u: Pick<Unit, 'active'>): 'good' | 'warn' | 'crit' | 'idle' {
@@ -61,32 +61,33 @@ export function groupName(target: string): string {
 }
 
 /**
- * The other containers of a file an action on one of them reaches, as systemd does with what each
- * needs (`dependsOn`): a start starts what it needs that is not running, a stop or restart stops
- * or restarts what needs it that is running. Services, in the file's order.
+ * The other containers an action on some reaches, as systemd does with what each needs
+ * (`dependsOn`): a start starts what they need that is not running, a stop or restart stops or
+ * restarts what needs them that is running. Services, in the order of all.
  */
 export function reached(
-	file: Pick<FolderFile, 'containers' | 'units' | 'needs'>,
-	unit: string,
+	from: string[],
 	action: Action,
-	running: (unit: string) => boolean
+	all: Iterable<Pick<Unit, 'name' | 'active' | 'needs'>>
 ): string[] {
-	const needs = file.needs ?? {};
-	const container = (u: string) => file.containers[file.units.indexOf(u)];
+	const units = [...all];
+	const running = (u: Pick<Unit, 'active'>) => u.active === 'active' || u.active === 'activating';
 	const next =
 		action === 'start'
-			? (c: string) => needs[c] ?? []
-			: (c: string) => Object.keys(needs).filter((n) => needs[n].includes(c));
+			? (n: string) => units.find((u) => u.name === n)?.needs ?? []
+			: (n: string) => units.filter((u) => u.needs?.includes(n)).map((u) => u.name);
 	const seen = new Set<string>();
-	const walk = (c: string) => {
-		for (const n of next(c)) {
-			if (seen.has(n) || n === container(unit)) continue;
-			seen.add(n);
-			walk(n);
+	const walk = (n: string) => {
+		for (const o of next(n)) {
+			if (seen.has(o) || from.includes(o)) continue;
+			seen.add(o);
+			walk(o);
 		}
 	};
-	walk(container(unit));
-	return file.units.filter((u) => seen.has(container(u)) && running(u) === (action !== 'start'));
+	from.forEach(walk);
+	return units
+		.filter((u) => seen.has(u.name) && running(u) === (action !== 'start'))
+		.map((u) => u.name);
 }
 
 /** A group's state as one container's: running when all its containers are. */

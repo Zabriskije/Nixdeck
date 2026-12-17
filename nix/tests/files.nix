@@ -94,7 +94,13 @@ in
             got = (f["state"], f["built"], sorted(f["containers"]), f.get("group"), f.get("unmanaged"), f.get("dependents"))
             assert got == (state, built, containers, group, unmanaged, dependents), (name, f)
             assert sorted(f["units"]) == [f"docker-{c}.service" for c in containers], (name, f)
-        assert files["pair.nix"]["needs"] == {"front": ["back"]}, files["pair.nix"]
+
+    with subtest("names what each container needs, in the folder or not"):
+        body, _ = api("http://127.0.0.1:9898/api/units")
+        needs = {u["name"]: u.get("needs") for u in json.loads(body)}
+        assert needs["docker-front.service"] == ["docker-back.service"], needs
+        assert needs["docker-other.service"] == ["docker-edited.service"], needs
+        assert needs["docker-back.service"] is None, needs
 
     def rebuild(changes):
         body, status = api(f"-X POST -d '{json.dumps(changes)}' http://127.0.0.1:9898/api/rebuild")

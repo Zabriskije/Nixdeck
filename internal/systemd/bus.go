@@ -25,11 +25,12 @@ type Bus struct {
 	known map[string]bool
 	// actable is known with the groups' targets.
 	actable map[string]bool
+	needs   map[string][]string
 }
 
 // Connect opens a connection to the system bus, for the services named (the containers' ones)
-// and the groups' targets, which are acted on but not listed.
-func Connect(ctx context.Context, names, groups []string) (*Bus, error) {
+// and the groups' targets, which are acted on but not listed, with what each service needs.
+func Connect(ctx context.Context, names, groups []string, needs map[string][]string) (*Bus, error) {
 	conn, err := dbus.ConnectSystemBus(dbus.WithContext(ctx))
 	if err != nil {
 		return nil, fmt.Errorf("connect to the D-Bus system bus: %w", err)
@@ -42,7 +43,7 @@ func Connect(ctx context.Context, names, groups []string) (*Bus, error) {
 	for _, g := range groups {
 		actable[g] = true
 	}
-	return &Bus{conn: conn, names: names, known: known, actable: actable}, nil
+	return &Bus{conn: conn, names: names, known: known, actable: actable, needs: needs}, nil
 }
 
 // Close closes the connection.
@@ -77,7 +78,7 @@ func (b *Bus) Units(ctx context.Context) ([]Unit, error) {
 		if r.LoadState == "not-found" {
 			continue
 		}
-		units = append(units, Unit{r.Name, r.Description, r.LoadState, r.ActiveState, r.SubState})
+		units = append(units, Unit{r.Name, r.Description, r.LoadState, r.ActiveState, r.SubState, b.needs[r.Name]})
 	}
 	sortUnits(units)
 	return units, nil
@@ -96,7 +97,7 @@ func unit(ctx context.Context, conn *dbus.Conn, path dbus.ObjectPath) (Unit, err
 		s, _ := props[key].Value().(string)
 		return s
 	}
-	return Unit{str("Id"), str("Description"), str("LoadState"), str("ActiveState"), str("SubState")}, nil
+	return Unit{Name: str("Id"), Description: str("Description"), LoadState: str("LoadState"), ActiveState: str("ActiveState"), SubState: str("SubState")}, nil
 }
 
 // Watch opens a connection of its own, so its signals reach only this watcher.
@@ -141,6 +142,7 @@ func (b *Bus) Watch(ctx context.Context) (<-chan Change, error) {
 					return
 				}
 				c, ok := toChange(ctx, conn, s, b.known)
+				c.Unit.Needs = b.needs[c.Unit.Name]
 				if !ok {
 					continue
 				}

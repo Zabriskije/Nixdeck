@@ -87,26 +87,44 @@ describe('groupName', () => {
 });
 
 describe('reached', () => {
-	// web needs db and redis; db needs disk.
-	const file = {
-		containers: ['disk', 'db', 'redis', 'web'],
-		units: ['d-disk', 'd-db', 'd-redis', 'd-web'],
-		needs: { web: ['db', 'redis'], db: ['disk'] }
-	};
-	const all = () => true;
-	const none = () => false;
+	// web needs db and redis; db needs disk; app, from elsewhere, needs web.
+	const units = (active: (n: string) => string) =>
+		[
+			{ name: 'd-app', needs: ['d-web'] },
+			{ name: 'd-disk' },
+			{ name: 'd-db', needs: ['d-disk'] },
+			{ name: 'd-redis' },
+			{ name: 'd-web', needs: ['d-db', 'd-redis'] }
+		].map((u) => ({ ...u, active: active(u.name) }));
+	const all = units(() => 'active');
+	const none = units(() => 'inactive');
 
 	it('stops and restarts what needs it, through what needs that, when running', () => {
-		expect(reached(file, 'd-disk', 'stop', all)).toEqual(['d-db', 'd-web']);
-		expect(reached(file, 'd-redis', 'restart', all)).toEqual(['d-web']);
-		expect(reached(file, 'd-disk', 'stop', (u) => u !== 'd-web')).toEqual(['d-db']);
-		expect(reached(file, 'd-web', 'stop', all)).toEqual([]);
+		expect(reached(['d-disk'], 'stop', all)).toEqual(['d-app', 'd-db', 'd-web']);
+		expect(reached(['d-redis'], 'restart', all)).toEqual(['d-app', 'd-web']);
+		expect(
+			reached(
+				['d-disk'],
+				'stop',
+				units((n) => (n === 'd-app' ? 'failed' : 'active'))
+			)
+		).toEqual(['d-db', 'd-web']);
+		expect(reached(['d-app'], 'stop', all)).toEqual([]);
 	});
 
 	it('starts what it needs that is not running', () => {
-		expect(reached(file, 'd-web', 'start', none)).toEqual(['d-disk', 'd-db', 'd-redis']);
-		expect(reached(file, 'd-web', 'start', (u) => u === 'd-db')).toEqual(['d-disk', 'd-redis']);
-		expect(reached({ ...file, needs: undefined }, 'd-web', 'start', none)).toEqual([]);
+		expect(reached(['d-web'], 'start', none)).toEqual(['d-disk', 'd-db', 'd-redis']);
+		expect(
+			reached(
+				['d-web'],
+				'start',
+				units((n) => (n === 'd-db' ? 'active' : 'inactive'))
+			)
+		).toEqual(['d-disk', 'd-redis']);
+	});
+
+	it('from a group, only what is outside it', () => {
+		expect(reached(['d-disk', 'd-db', 'd-redis', 'd-web'], 'stop', all)).toEqual(['d-app']);
 	});
 });
 

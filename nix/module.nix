@@ -12,6 +12,10 @@ let
   oci = config.virtualisation.oci-containers;
   # The services oci-containers makes, one per container: the only ones the app shows and runs.
   units = map (name: "${oci.backend}-${name}.service") (lib.attrNames oci.containers);
+  # What each container's service needs (dependsOn), for the app: unit=needed+needed.
+  needs = lib.mapAttrsToList (name: c: "${oci.backend}-${name}.service=${lib.concatMapStringsSep "+" (d: "${oci.backend}-${d}.service") c.dependsOn}") (
+    lib.filterAttrs (_: c: c.dependsOn != [ ]) oci.containers
+  );
   declared = cfg.passwordHash != null || cfg.passwordHashFile != null;
   passwordFile =
     if cfg.passwordHash != null then
@@ -87,8 +91,6 @@ let
     {
       containers = inFile;
       units = map (name: "${oci.containers.${name}.serviceName}.service") inFile;
-      # What each container needs in the file (dependsOn), when it does: stopping one stops those.
-      needs = lib.filterAttrs (_: n: n != [ ]) (lib.genAttrs inFile (name: lib.intersectLists inFile oci.containers.${name}.dependsOn));
       group = if lib.length targets == 1 then group else null;
       inherit dependsOutside;
       # Declared elsewhere and needing one of these: they would be left without it.
@@ -323,6 +325,8 @@ in
                 cfg.listen
                 "-containers"
                 (lib.concatStringsSep "," units)
+                "-needs"
+                (lib.concatStringsSep "," needs)
                 "-auth"
                 cfg.auth
                 "-trusted-proxies"

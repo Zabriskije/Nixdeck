@@ -38,6 +38,7 @@ func main() {
 	listen := flag.String("listen", "127.0.0.1:9898", "address to listen on")
 	demo := flag.Bool("demo", false, "show made-up containers instead of the system's (no systemd needed)")
 	units := flag.String("containers", "", "the containers' services, comma separated (docker-caddy.service,...); the NixOS module sets it")
+	needs := flag.String("needs", "", "what each container's service needs, comma separated (docker-app.service=docker-db.service+docker-redis.service,...); the NixOS module sets it")
 	groups := flag.String("groups", "", "the groups' targets, comma separated, which the app may start, stop and restart; the NixOS module sets it")
 	authMode := flag.String("auth", "password", "`password` to sign in with one, or none: anyone who reaches the app has full control of the containers")
 	passwordFile := flag.String("password-file", "", "`file` with the password's hash, as hash-password prints it; empty: chosen in the browser")
@@ -75,7 +76,7 @@ func main() {
 		os.Exit(1)
 	}
 	list := func(s string) []string { return strings.FieldsFunc(s, func(r rune) bool { return r == ',' }) }
-	if err := run(*listen, *demo, list(*units), list(*groups), *flake, *containersDir, *files, gate, proxies); err != nil {
+	if err := run(*listen, *demo, list(*units), list(*groups), parseNeeds(*needs), *flake, *containersDir, *files, gate, proxies); err != nil {
 		slog.Error(meta.Name+" stopped", "error", err)
 		os.Exit(1)
 	}
@@ -87,7 +88,19 @@ const (
 	recordSpan  = time.Hour
 )
 
-func run(listen string, demo bool, containerUnits, groupTargets []string, flake, containersDir, files string, gate *auth.Gate, proxies server.Proxies) error {
+// parseNeeds reads -needs: unit=needed+needed, comma separated.
+func parseNeeds(s string) map[string][]string {
+	needs := map[string][]string{}
+	for entry := range strings.SplitSeq(s, ",") {
+		unit, needed, ok := strings.Cut(entry, "=")
+		if ok && unit != "" && needed != "" {
+			needs[unit] = strings.Split(needed, "+")
+		}
+	}
+	return needs
+}
+
+func run(listen string, demo bool, containerUnits, groupTargets []string, needs map[string][]string, flake, containersDir, files string, gate *auth.Gate, proxies server.Proxies) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
@@ -106,7 +119,7 @@ func run(listen string, demo bool, containerUnits, groupTargets []string, flake,
 		if len(containerUnits) == 0 {
 			slog.Warn("no containers given: set -containers, or enable the NixOS module")
 		}
-		bus, err := systemd.Connect(ctx, containerUnits, groupTargets)
+		bus, err := systemd.Connect(ctx, containerUnits, groupTargets, needs)
 		if err != nil {
 			return fmt.Errorf("%w (no systemd here? run with -demo)", err)
 		}

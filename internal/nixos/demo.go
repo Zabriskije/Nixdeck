@@ -145,9 +145,7 @@ func NewDemo() *Demo {
   };
 }
 `
-	paperless := facts{Group: strings.TrimSuffix(systemd.DemoGroup, ".target"), Needs: map[string][]string{
-		"paperless-web": {"paperless-db", "paperless-redis"},
-	}}
+	paperless := facts{Group: strings.TrimSuffix(systemd.DemoGroup, ".target")}
 	for _, c := range []string{"paperless-db", "paperless-redis", "paperless-web"} {
 		paperless.Containers = append(paperless.Containers, c)
 		paperless.Units = append(paperless.Units, "docker-"+c+".service")

@@ -3,6 +3,7 @@ package systemd
 import (
 	"context"
 	"errors"
+	"reflect"
 	"testing"
 
 	"github.com/godbus/dbus/v5"
@@ -36,7 +37,7 @@ func TestToChange(t *testing.T) {
 	}
 	for _, c := range cases {
 		got, ok := toChange(context.Background(), nil, &c.signal, known)
-		if got != c.want || ok != c.ok {
+		if !reflect.DeepEqual(got, c.want) || ok != c.ok {
 			t.Errorf("%s: got %+v %v, want %+v %v", c.label, got, ok, c.want, c.ok)
 		}
 	}
