@@ -1,10 +1,13 @@
 package nixos
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"maps"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 )
@@ -16,8 +19,9 @@ type Dir struct {
 }
 
 // NewFiles reads the list of files, a JSON object from service to file, and keeps those inside
-// dir.
-func NewFiles(dir, list string) (*Dir, error) {
+// dir. The module names the folder and the files from where the flake's copy in the store starts,
+// which on disk is root (see SourceRoot).
+func NewFiles(root, dir, list string) (*Dir, error) {
 	data, err := os.ReadFile(list)
 	if err != nil {
 		return nil, fmt.Errorf("read the containers' files: %w", err)
@@ -26,14 +30,35 @@ func NewFiles(dir, list string) (*Dir, error) {
 	if err := json.Unmarshal(data, &all); err != nil {
 		return nil, fmt.Errorf("read the containers' files: %w", err)
 	}
-	root := filepath.Clean(dir) + string(filepath.Separator)
+	dir = onDisk(root, dir)
+	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
+		slog.Warn("the containers' folder is not on disk", "folder", dir)
+	}
+	inside := dir + string(filepath.Separator)
 	paths := make(map[string]string, len(all))
 	for unit, path := range all {
-		if path = filepath.Clean(path); strings.HasPrefix(path, root) {
+		if path = onDisk(root, path); strings.HasPrefix(path, inside) {
 			paths[unit] = path
 		}
 	}
 	return &Dir{paths}, nil
+}
+
+func onDisk(root, path string) string {
+	if filepath.IsAbs(path) {
+		return filepath.Clean(path)
+	}
+	return filepath.Join(root, path)
+}
+
+// SourceRoot is where the flake's copy in the store starts, on disk: the top of the git
+// repository the flake is in, which may be a parent of it, or the flake itself outside git.
+func SourceRoot(ctx context.Context, flake string) string {
+	out, err := exec.CommandContext(ctx, "git", "-C", flake, "rev-parse", "--show-toplevel").Output()
+	if err != nil {
+		return filepath.Clean(flake)
+	}
+	return strings.TrimSpace(string(out))
 }
 
 func (d *Dir) Paths() map[string]string {

@@ -22,29 +22,34 @@ let
   manages = cfg.containersDir != null;
   # The user the app runs as: the folder's owner when it edits files there, else one of its own.
   user = if manages then cfg.user else "sysdeck";
-  # Where each container is declared, as the flake's copy in the store names it, back on disk.
+  # Where each container is declared, but by `sysdeck.lib.containers` itself (Manual).
   defined =
     name:
     lib.unique (
       map (d: toString d.file) (
-        lib.filter (d: d.value ? ${name}) options.virtualisation.oci-containers.containers.definitionsWithLocations
+        lib.filter (
+          d: d.file != "sysdeck containers" && d.value ? ${name}
+        ) options.virtualisation.oci-containers.containers.definitionsWithLocations
       )
     );
-  onDisk =
-    file:
+  # A path in the flake's copy in the store, from where the copy starts: the app finds it on disk
+  # from there (the top of the flake's git repository, or the flake).
+  inSource =
+    path:
     let
-      inFlake = builtins.match "${builtins.storeDir}/[^/]+/(.*)" file;
+      inFlake = builtins.match "${builtins.storeDir}/[^/]+/(.*)" (toString path);
     in
-    if inFlake == null then null else "${cfg.flake}/${lib.head inFlake}";
+    if inFlake == null then null else lib.head inFlake;
+  dir = inSource cfg.containersDir;
   # The containers declared in one file, in the folder: the ones the app may edit.
-  files = lib.filterAttrs (_: path: path != null && lib.hasPrefix "${cfg.containersDir}/" path) (
+  files = lib.filterAttrs (_: path: path != null && lib.hasPrefix "${dir}/" path) (
     lib.mapAttrs' (
       name: _:
       let
         where = defined name;
       in
       lib.nameValuePair "${oci.backend}-${name}.service" (
-        if lib.length where == 1 then onDisk (lib.head where) else null
+        if lib.length where == 1 then inSource (lib.head where) else null
       )
     ) oci.containers
   );
@@ -78,8 +83,8 @@ in
         `password`: with the one `passwordHash` or `passwordHashFile` sets. With neither, it is
         chosen in the browser on the first visit, with a one-time code the app writes to its log
         (`journalctl -u sysdeck`), and changed later in Settings. To choose it again from the
-        start, delete `/var/lib/private/sysdeck/password` (`/var/lib/sysdeck/password` with
-        `containersDir`) and restart the service.
+        start, delete `/var/lib/private/sysdeck/password` (`/var/lib/sysdeck/password` when it
+        edits the containers' files) and restart the service.
 
         `none`: no sign-in, for a machine where something in front already asks for one (a VPN,
         an authenticating proxy). Anyone who reaches the app has full control of the containers.
@@ -123,14 +128,14 @@ in
     };
 
     containersDir = lib.mkOption {
-      type = lib.types.nullOr lib.types.str;
+      type = lib.types.nullOr lib.types.path;
       default = null;
-      example = "/home/alice/nixos/containers";
+      internal = true;
       description = ''
-        The folder, inside the flake, whose containers the app may edit and apply. Each `.nix`
-        file in it must be imported by the configuration; a container is editable when it is
-        declared in one of them alone. Unset, the app only shows and runs the containers. Needs
-        `user` and `flake`.
+        The folder whose containers the app may edit and apply, set by importing
+        `sysdeck.lib.containers ./folder` (the folder inside the flake). It imports every `.nix`
+        file there, and a container is editable when it is declared in one of them alone. Without
+        it, the app only shows and runs the containers. Needs `user` and `flake`.
       '';
     };
 
@@ -139,7 +144,7 @@ in
       default = null;
       example = "alice";
       description = ''
-        With `containersDir`: the user the app runs as, the folder's owner, so the files it writes
+        With `sysdeck.lib.containers`: the user the app runs as, the folder's owner, so the files it writes
         stay theirs. That user can then also start, stop and restart the containers and rebuild
         the system without a password, as the app can.
       '';
@@ -149,7 +154,7 @@ in
       type = lib.types.nullOr lib.types.str;
       default = null;
       example = "/home/alice/nixos";
-      description = "With `containersDir`: the folder of the flake to rebuild the system from.";
+      description = "With `sysdeck.lib.containers`: the folder of the flake to rebuild the system from.";
     };
 
     host = lib.mkOption {
@@ -177,11 +182,15 @@ in
       }
       {
         assertion = !manages || (cfg.user != null && cfg.flake != null);
-        message = "services.sysdeck: containersDir needs user and flake.";
+        message = "services.sysdeck: sysdeck.lib.containers needs user and flake.";
       }
       {
-        assertion = !manages || (lib.hasPrefix "/" cfg.containersDir && lib.hasPrefix "/" cfg.flake);
-        message = "services.sysdeck: containersDir and flake are absolute paths.";
+        assertion = !manages || lib.hasPrefix "/" cfg.flake;
+        message = "services.sysdeck: flake is an absolute path.";
+      }
+      {
+        assertion = !manages || dir != null;
+        message = "services.sysdeck: the folder given to sysdeck.lib.containers is inside the flake (./folder).";
       }
       {
         assertion = cfg.passwordHash == null || lib.hasPrefix "$argon2id$" cfg.passwordHash;
@@ -214,8 +223,11 @@ in
           description = "Sysdeck";
           wantedBy = [ "multi-user.target" ];
           after = [ "network.target" ];
-          # Nix's parser, to check the files before a rebuild.
-          path = lib.optional manages config.nix.package.out;
+          # Nix's parser, to check the files before a rebuild; git, to find the flake's repository.
+          path = lib.optionals manages [
+            config.nix.package.out
+            pkgs.gitMinimal
+          ];
           serviceConfig = {
             ExecStart = lib.escapeShellArgs (
               [
@@ -236,8 +248,10 @@ in
                 "%d/password"
               ]
               ++ lib.optionals manages [
+                "-flake"
+                cfg.flake
                 "-containers-dir"
-                cfg.containersDir
+                dir
                 "-files"
                 (pkgs.writeText "sysdeck-files.json" (builtins.toJSON files))
               ]

@@ -3,6 +3,7 @@ package nixos
 import (
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 )
@@ -18,14 +19,13 @@ func TestFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	list := filepath.Join(root, "files.json")
-	outside := filepath.Join(root, "flake.nix")
-	sneaky := filepath.Join(dir, "..", "flake.nix")
-	data := `{"docker-caddy.service": "` + caddy + `", "docker-out.service": "` + outside + `", "docker-sneaky.service": "` + sneaky + `"}`
+	// As the module names them: from where the flake's copy in the store starts.
+	data := `{"docker-caddy.service": "containers/caddy.nix", "docker-out.service": "flake.nix", "docker-sneaky.service": "containers/../flake.nix"}`
 	if err := os.WriteFile(list, []byte(data), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
-	files, err := NewFiles(dir, list)
+	files, err := NewFiles(root, "containers", list)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,5 +53,30 @@ func TestFiles(t *testing.T) {
 	entries, _ := os.ReadDir(dir)
 	if len(entries) != 1 {
 		t.Errorf("the folder holds %d files after Write, want 1: no temporary left", len(entries))
+	}
+}
+
+func TestSourceRoot(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("no git")
+	}
+	repo := t.TempDir()
+	flake := filepath.Join(repo, "nixos")
+	if err := os.Mkdir(flake, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if got := SourceRoot(t.Context(), flake); got != flake {
+		t.Errorf("outside git: SourceRoot = %q, want the flake, %q", got, flake)
+	}
+	if out, err := exec.Command("git", "init", "-q", repo).CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v: %s", err, out)
+	}
+	// The temporary folder may sit behind a link (macOS): git names the real one.
+	want, err := filepath.EvalSymlinks(repo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := SourceRoot(t.Context(), flake); got != want {
+		t.Errorf("flake in a subfolder of its repository: SourceRoot = %q, want the repository, %q", got, want)
 	}
 }

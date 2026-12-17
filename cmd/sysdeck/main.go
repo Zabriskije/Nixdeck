@@ -41,8 +41,9 @@ func main() {
 	authMode := flag.String("auth", "password", "`password` to sign in with one, or none: anyone who reaches the app has full control of the containers")
 	passwordFile := flag.String("password-file", "", "`file` with the password's hash, as hash-password prints it; empty: chosen in the browser")
 	trusted := flag.String("trusted-proxies", "127.0.0.1,::1", "the proxies in front, comma separated addresses and networks (172.17.0.0/16): only from them is X-Forwarded-For believed")
-	containersDir := flag.String("containers-dir", "", "`folder` of the containers' Nix files the app may edit and apply; empty: none (the NixOS module sets it)")
+	containersDir := flag.String("containers-dir", "", "`folder` of the containers' Nix files the app may edit and apply, from where the flake's copy in the store starts; empty: none (the NixOS module sets it)")
 	files := flag.String("files", "", "`file` naming each editable container's Nix file, a JSON object from service to file; the NixOS module writes it")
+	flake := flag.String("flake", "", "`folder` of the flake the system is built from, which -containers-dir and -files are in")
 	stateDir := flag.String("state-dir", "", "`folder` the app keeps its data in, so sign-ins and a password chosen in the browser outlive a restart")
 	flag.Usage = func() {
 		out := flag.CommandLine.Output()
@@ -68,11 +69,11 @@ func main() {
 		slog.Warn("no password set: open http://" + *listen + " and enter code " + gate.Code())
 	}
 
-	if (*containersDir == "") != (*files == "") {
-		slog.Error(meta.Name + " stopped: -containers-dir and -files go together")
+	if (*containersDir == "") != (*files == "") || (*containersDir == "") != (*flake == "") {
+		slog.Error(meta.Name + " stopped: -containers-dir, -files and -flake go together")
 		os.Exit(1)
 	}
-	if err := run(*listen, *demo, strings.FieldsFunc(*units, func(r rune) bool { return r == ',' }), *containersDir, *files, gate, proxies); err != nil {
+	if err := run(*listen, *demo, strings.FieldsFunc(*units, func(r rune) bool { return r == ',' }), *flake, *containersDir, *files, gate, proxies); err != nil {
 		slog.Error(meta.Name+" stopped", "error", err)
 		os.Exit(1)
 	}
@@ -84,7 +85,7 @@ const (
 	recordSpan  = time.Hour
 )
 
-func run(listen string, demo bool, containerUnits []string, containersDir, files string, gate *auth.Gate, proxies server.Proxies) error {
+func run(listen string, demo bool, containerUnits []string, flake, containersDir, files string, gate *auth.Gate, proxies server.Proxies) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
@@ -110,7 +111,7 @@ func run(listen string, demo bool, containerUnits []string, containersDir, files
 		defer func() { _ = bus.Close() }()
 		units = bus
 		if containersDir != "" {
-			dir, err := nixos.NewFiles(containersDir, files)
+			dir, err := nixos.NewFiles(nixos.SourceRoot(ctx, flake), containersDir, files)
 			if err != nil {
 				return err
 			}

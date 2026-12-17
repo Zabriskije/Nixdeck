@@ -3,6 +3,6 @@
 {
   virtualisation.oci-containers.containers.edited = {
     image = "ticker:latest";
-    imageFile = import ./image.nix pkgs;
+    imageFile = import ../image.nix pkgs;
   };
 }
