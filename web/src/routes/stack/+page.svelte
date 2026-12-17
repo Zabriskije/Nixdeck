@@ -14,6 +14,8 @@
 	} from '#lib/api.ts';
 	import Button from '#lib/components/Button.svelte';
 	import Card from '#lib/components/Card.svelte';
+	import GroupMark from '#lib/components/GroupMark.svelte';
+	import PendingDot from '#lib/components/PendingDot.svelte';
 	import FileDot from '#lib/components/FileDot.svelte';
 	import InfoCard, { type Fact } from '#lib/components/InfoCard.svelte';
 	import Notice from '#lib/components/Notice.svelte';
@@ -229,18 +231,15 @@
 							class={f.name === selected ? 'current' : ''}
 							aria-current={f.name === selected ? 'page' : undefined}
 						>
-							<FileDot file={f} />
+							<FileDot file={f} count={!f.group} />
 							<span class="name ellipsis">{fileTitle(f.name)}</span>
+							{#if f.group}<GroupMark file={f} />{/if}
 							<StatePill state={f.state} />
 							{@const notice = blocker(f)}
 							{#if notice}
 								<Notice text={notice} />
 							{/if}
-							{#if pending(f.name)}
-								<Tooltip text="Changed, not applied yet">
-									<span class="pending" role="img" aria-label="Changed"></span>
-								</Tooltip>
-							{/if}
+							{#if pending(f.name)}<PendingDot end />{/if}
 						</Button>
 					{/each}
 				</nav>
@@ -264,8 +263,10 @@
 						level={2}
 						wrap
 					>
-						{#snippet lead()}<FileDot {file} size="0.625rem" />{/snippet}
-						{#snippet after()}<StatePill state={file.state} />{/snippet}
+						{#snippet lead()}<FileDot {file} size="0.625rem" count={!file.group} />{/snippet}
+						{#snippet after()}{#if file.group}<GroupMark {file} size="0.625rem" />{/if}<StatePill
+								state={file.state}
+							/>{#if pending(file.name)}<PendingDot size="0.625rem" />{/if}{/snippet}
 						{#snippet end()}
 							<div class="controls">
 								<Tooltip text="Discard the changes">
@@ -360,15 +361,6 @@
 
 	.name {
 		min-width: 0;
-	}
-
-	.pending {
-		display: block;
-		width: 0.375rem;
-		height: 0.375rem;
-		margin-inline-start: auto;
-		border-radius: var(--radius-full);
-		background: var(--color-warn);
 	}
 
 	.pick {

@@ -5,6 +5,7 @@ import { expect, holdBack, row, test } from './fixtures.ts';
 const pages: [string, (page: Page) => Locator][] = [
 	['/', (page) => page.getByRole('link', { name: 'caddy', exact: true })],
 	['/containers/caddy', (page) => page.locator('.log-view .line').first()],
+	['/containers/paperless', (page) => page.locator('.log-view .line').first()],
 	['/stack', (page) => page.locator('.cm-content')],
 	['/settings/account', (page) => page.getByText('This browser')]
 ];
@@ -90,6 +91,23 @@ test('a pill beside a title leaves the title’s line as it is', async ({ page }
 	};
 	// grafana is Manual in the demo, caddy Autostart: only the first has a pill.
 	expect(await line('grafana.nix')).toEqual(await line('caddy.nix'));
+});
+
+test('a group’s row, open, keeps the rows’ height, its containers’ dots after the arrow', async ({
+	page
+}) => {
+	await page.goto('/');
+	await row(page, 'paperless')
+		.getByRole('button', { name: /Show paperless/ })
+		.click();
+	const height = async (name: string) => (await row(page, name).boundingBox())!.height;
+	expect(await height('paperless')).toBe(await height('caddy'));
+	expect(await height('paperless-db')).toBe(await height('caddy'));
+	const dot = async (name: string) =>
+		(await row(page, name).locator('.dot').first().boundingBox())!.x;
+	const arrow = (await row(page, 'paperless-db').locator('.branch').boundingBox())!;
+	expect(arrow.x).toBeCloseTo(await dot('caddy'), 0);
+	expect(await dot('paperless-db')).toBeGreaterThan(arrow.x + arrow.width);
 });
 
 test('a tooltip that wraps is as wide as its widest line', async ({ page }) => {

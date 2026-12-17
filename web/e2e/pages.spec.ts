@@ -43,6 +43,24 @@ test('a container not managed, or in a file to fix, says so after its name', asy
 	await expect(row(page, 'caddy').getByRole('img', { name: /Notice|Not managed/ })).toHaveCount(0);
 });
 
+test('a group is one row, which opens its containers under it', async ({ page }) => {
+	await page.goto('/');
+	await expect(row(page, 'paperless-db')).toHaveCount(0);
+	await row(page, 'paperless').getByRole('button', { name: 'Show paperless’s containers' }).click();
+	await expect(row(page, 'paperless-db')).toBeVisible();
+	await expect(row(page, 'paperless-web')).toBeVisible();
+	await row(page, 'paperless').getByRole('button', { name: 'Hide paperless’s containers' }).click();
+	await expect(row(page, 'paperless-db')).toHaveCount(0);
+});
+
+test('a group’s page, with its containers’ logs together', async ({ page }) => {
+	await page.goto('/containers/paperless');
+	await expect(page.getByRole('heading', { name: 'paperless' })).toBeVisible();
+	await expect(page.getByText('docker-compose-paperless-root.target')).toBeVisible();
+	await expect(page.locator('.line .from', { hasText: 'paperless-db' }).first()).toBeVisible();
+	await expect(page.locator('.line .from', { hasText: 'paperless-web' }).first()).toBeVisible();
+});
+
 test('the settings', async ({ page }) => {
 	await page.goto('/settings');
 	await expect(page).toHaveURL(/\/settings\/account$/);

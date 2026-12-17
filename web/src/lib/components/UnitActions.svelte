@@ -1,5 +1,6 @@
-<!-- A container's buttons: start or stop, restart, alerts, and the menu. With fold, buttons that
-     do not fit go into the menu. -->
+<!-- A container's buttons, or a group's: start or stop, restart, alerts, and the menu. With fold,
+     buttons that do not fit go into the menu. A button names the other containers of the file it
+     reaches too. -->
 <script lang="ts">
 	import { pending, refused, run } from '#lib/actions.svelte.ts';
 	import type { Action, Unit } from '#lib/api.ts';
@@ -21,18 +22,33 @@
 	import MenuItem from './MenuItem.svelte';
 	import Spinner from './Spinner.svelte';
 	import Tooltip from './Tooltip.svelte';
+	import { live } from '#lib/live.svelte.ts';
+	import { displayName, reached } from '#lib/units.ts';
 
 	let { unit, fold = false }: { unit: Unit; fold?: boolean } = $props();
 	files.load();
 
 	const running = $derived(unit.active === 'active' || unit.active === 'activating');
+
+	const verbs: Record<Action, string> = { start: 'starts', stop: 'stops', restart: 'restarts' };
+	/** The action's name, with the other containers of the file it reaches. */
+	function named(name: string, what?: Action): string {
+		const file = what && files.fileOf(unit.name);
+		if (!file || !what || !file.units.includes(unit.name)) return name;
+		const others = reached(file, unit.name, what, (u) => {
+			const active = live.units.get(u)?.active;
+			return active === 'active' || active === 'activating';
+		});
+		if (!others.length) return name;
+		return `${name}: also ${verbs[what]} ${others.map((u) => `\`${displayName({ name: u })}\``).join(', ')}`;
+	}
 </script>
 
 <!-- Without what, a button still to come. -->
 {#snippet action(name: string, Icon: IconComponent, what?: Action)}
 	{@const failure = refused.get(unit.name)}
 	{@const failed = what && failure?.action === what}
-	<Tooltip text={failed ? `${name} failed: ${failure?.error}` : name}>
+	<Tooltip text={failed ? `${name} failed: ${failure?.error}` : named(name, what)}>
 		<Button
 			variant="ghost"
 			size="small-square"

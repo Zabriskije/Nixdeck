@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { flow, type FolderFile, type Unit, type Usage } from '#lib/api.ts';
+	import { flow, sumUsage, type FolderFile, type Unit, type Usage } from '#lib/api.ts';
 	import Button from '#lib/components/Button.svelte';
 	import Card from '#lib/components/Card.svelte';
 	import CardHead from '#lib/components/CardHead.svelte';
@@ -9,6 +9,7 @@
 	import Spinner from '#lib/components/Spinner.svelte';
 	import StatePill from '#lib/components/StatePill.svelte';
 	import FileDot from '#lib/components/FileDot.svelte';
+	import GroupMark from '#lib/components/GroupMark.svelte';
 	import Table from '#lib/components/Table.svelte';
 	import Tooltip from '#lib/components/Tooltip.svelte';
 	import UnitActions from '#lib/components/UnitActions.svelte';
@@ -16,6 +17,7 @@
 	import { bytes, none, percent, rate } from '#lib/format.ts';
 	import {
 		ContainerIcon,
+		ExpandIcon,
 		CpuIcon,
 		DiskIoIcon,
 		EditIcon,
@@ -28,7 +30,16 @@
 	import { live } from '#lib/live.svelte.ts';
 	import Unmanaged from '#lib/components/Unmanaged.svelte';
 	import { files, fileTitle, stackPath } from '#lib/files.svelte.ts';
-	import { detailPath, displayName, tally, unitState } from '#lib/units.ts';
+	import { SvelteSet } from 'svelte/reactivity';
+	import {
+		detailPath,
+		displayName,
+		groupActive,
+		groupName,
+		groupPath,
+		tally,
+		unitState
+	} from '#lib/units.ts';
 
 	type Key = 'name' | 'cpu' | 'memory' | 'disk' | 'net';
 	const columns: { key: Key; name: string; icon: IconComponent }[] = [
@@ -58,36 +69,47 @@
 
 	files.load();
 
-	/** A container, or a file Disabled, whose containers the system does not have. */
-	type Row = { unit: Unit; off?: undefined } | { unit?: undefined; off: FolderFile };
-	const rowName = (r: Row) => (r.unit ? displayName(r.unit) : fileTitle(r.off.name));
+	/**
+	 * A container, a group (a file of the folder whose target runs its containers: one row, with
+	 * theirs under it when opened), or a file Disabled, whose containers the system does not have.
+	 */
+	type Row =
+		| { kind: 'unit'; unit: Unit; member?: boolean }
+		| { kind: 'group'; file: FolderFile; unit: Unit; members: Unit[] }
+		| { kind: 'off'; file: FolderFile };
+	const rowName = (r: Row) =>
+		r.kind === 'unit'
+			? displayName(r.unit)
+			: r.kind === 'group'
+				? groupName(r.unit.name)
+				: fileTitle(r.file.name);
+	const rowKey = (r: Row) => (r.kind === 'off' ? `file:${r.file.name}` : r.unit.name);
 	// Undefined: the default, by name, with no header marked.
 	let sort = $state<{ key: Key; desc: boolean }>();
 
+	/** The groups opened, by target. */
+	const opened = new SvelteSet<string>();
+	function toggle(target: string) {
+		if (opened.has(target)) opened.delete(target);
+		else opened.add(target);
+	}
+
 	const usage = (u: Unit): Usage | undefined => live.stats?.units[u.name];
+	const rowUsage = (r: Row): Usage | undefined =>
+		r.kind === 'unit'
+			? usage(r.unit)
+			: r.kind === 'group'
+				? sumUsage(r.members.map(usage))
+				: undefined;
 	const longest = (labels: string[]) => labels.reduce((a, b) => (b.length > a.length ? b : a), '');
-	const sortValue: Record<Exclude<Key, 'name'>, (u: Unit) => number | undefined> = {
-		cpu: (u) => usage(u)?.cpu,
-		memory: (u) => usage(u)?.memory,
-		disk: (u) => flow(usage(u)?.disk),
-		net: (u) => flow(usage(u)?.net)
+	const sortValue: Record<Exclude<Key, 'name'>, (u: Usage | undefined) => number | undefined> = {
+		cpu: (u) => u?.cpu,
+		memory: (u) => u?.memory,
+		disk: (u) => flow(u?.disk),
+		net: (u) => flow(u?.net)
 	};
 
-	const rows = $derived.by((): Row[] => {
-		const needle = filter.trim().toLowerCase();
-		const list: Row[] = [
-			...[...live.units.values()]
-				.filter(
-					(u) =>
-						!needle ||
-						u.name.toLowerCase().includes(needle) ||
-						u.description.toLowerCase().includes(needle)
-				)
-				.map((unit) => ({ unit })),
-			...files.disabled
-				.filter((f) => !needle || f.name.toLowerCase().includes(needle))
-				.map((off) => ({ off }))
-		];
+	function sorted(list: Row[]): Row[] {
 		const { key, desc } = sort ?? { key: 'name', desc: false };
 		const sign = desc ? -1 : 1;
 		// By the name shown: the full one would put docker.service after docker-caddy.service.
@@ -99,15 +121,60 @@
 		}
 		// Rows without a number go last either way.
 		return list.sort((a, b) => {
-			const x = a.unit && sortValue[key](a.unit);
-			const y = b.unit && sortValue[key](b.unit);
+			const x = sortValue[key](rowUsage(a));
+			const y = sortValue[key](rowUsage(b));
 			if (x === undefined || y === undefined) return x === y ? 0 : x === undefined ? 1 : -1;
 			return sign * (x - y);
+		});
+	}
+
+	const rows = $derived.by((): Row[] => {
+		const needle = filter.trim().toLowerCase();
+		const matches = (u: Unit) =>
+			!needle ||
+			u.name.toLowerCase().includes(needle) ||
+			u.description.toLowerCase().includes(needle);
+		const all = [...live.units.values()];
+		const grouped = new Set(files.groups.flatMap((f) => f.units));
+		const groups = files.groups
+			.map((file): Row & { kind: 'group' } => {
+				const members = all.filter((u) => file.units.includes(u.name));
+				const target = `${file.group}.target`;
+				const unit = {
+					name: target,
+					description: '',
+					load: 'loaded',
+					active: groupActive(members),
+					sub: ''
+				};
+				return { kind: 'group', file, unit, members };
+			})
+			.filter((g) => g.members.length);
+		// A group the filter names shows all its containers; one it does not, those it names.
+		const shown = (g: Row & { kind: 'group' }) =>
+			!needle || groupName(g.unit.name).toLowerCase().includes(needle) || matches(g.unit)
+				? g.members
+				: g.members.filter(matches);
+		const top: Row[] = [
+			...all
+				.filter((u) => !grouped.has(u.name) && matches(u))
+				.map((unit) => ({ kind: 'unit' as const, unit })),
+			...groups.filter((g) => shown(g).length),
+			...files.disabled
+				.filter((f) => !needle || f.name.toLowerCase().includes(needle))
+				.map((file) => ({ kind: 'off' as const, file }))
+		];
+		return sorted(top).flatMap((r) => {
+			if (r.kind !== 'group') return [r];
+			const members = shown(r);
+			const open = opened.has(r.unit.name) || (needle && members.length < r.members.length);
+			if (!open) return [r];
+			return [r, ...sorted(members.map((unit) => ({ kind: 'unit' as const, unit, member: true })))];
 		});
 	});
 
 	const widest = $derived.by(() => {
-		const used = rows.map((r) => r.unit && usage(r.unit)).filter((u) => u !== undefined);
+		const used = rows.map(rowUsage).filter((u) => u !== undefined);
 		return {
 			cpu: longest(used.map((u) => percent(u.cpu))),
 			memory: longest(used.map((u) => bytes(u.memory)))
@@ -134,9 +201,9 @@
 {/snippet}
 
 <!-- A number a container has not got: why, when it runs; with an empty bar where the column has
-     bars, when it does not. -->
-{#snippet missing(unit: Unit, widest?: string)}
-	{@const reason = live.stats?.unmeasured?.[unit.name]}
+     bars, when it does not. A group's are its containers' together. -->
+{#snippet missing(unit: Unit | undefined, widest?: string)}
+	{@const reason = unit && live.stats?.unmeasured?.[unit.name]}
 	{#if reason}
 		<Tooltip text={why[reason]}><span class="missing">{none}</span></Tooltip>
 	{:else if widest !== undefined}
@@ -144,6 +211,45 @@
 	{:else}
 		<span class="missing">{none}</span>
 	{/if}
+{/snippet}
+
+<!-- The numbers' cells; unit is the container whose numbers are missing, when one. -->
+{#snippet numbers(use: Usage | undefined, unit?: Unit)}
+	<td class="col-cpu"
+		>{#if use}<Meter value={use.cpu} widest={widest.cpu} />{:else}{@render missing(
+				unit,
+				widest.cpu
+			)}{/if}</td
+	>
+	<td class="col-memory">
+		{#if use}
+			<Meter
+				value={memoryTotal ? (use.memory / memoryTotal) * 100 : 0}
+				label={bytes(use.memory)}
+				widest={widest.memory}
+			/>
+		{:else}
+			{@render missing(unit, widest.memory)}
+		{/if}
+	</td>
+	<td class="col-disk tabular">
+		{#if use?.disk}
+			<Tooltip text="Read {rate(use.disk.in)} · Write {rate(use.disk.out)}">
+				<span>{rate(use.disk.in + use.disk.out)}</span>
+			</Tooltip>
+		{:else}
+			{@render missing(unit)}
+		{/if}
+	</td>
+	<td class="col-net tabular">
+		{#if use?.net}
+			<Tooltip text="Received {rate(use.net.in)} · Sent {rate(use.net.out)}">
+				<span>{rate(use.net.in + use.net.out)}</span>
+			</Tooltip>
+		{:else}
+			{@render missing(unit)}
+		{/if}
+	</td>
 {/snippet}
 
 <Card class="containers">
@@ -175,23 +281,18 @@
 				</tr>
 			</thead>
 			<tbody>
-				{#each rows as row (row.unit?.name ?? `file:${row.off?.name}`)}
-					{#if row.off}
-						{@const href = stackPath(row.off.name)}
+				{#each rows as row (rowKey(row))}
+					{#if row.kind === 'off'}
+						{@const href = stackPath(row.file.name)}
 						<tr class="idle" style:--row-height="{rowHeight}px" onclick={(e) => open(e, href)}>
 							<td class="col-name">
 								<span class="name">
-									<FileDot file={row.off} />
-									<a class="text ellipsis" {href}>{fileTitle(row.off.name)}</a>
+									<FileDot file={row.file} />
+									<a class="text ellipsis" {href}>{fileTitle(row.file.name)}</a>
 									<StatePill state="disabled" />
 								</span>
 							</td>
-							<td class="col-cpu"><Meter value={0} label={none} widest={widest.cpu} idle /></td>
-							<td class="col-memory"
-								><Meter value={0} label={none} widest={widest.memory} idle /></td
-							>
-							<td class="col-disk tabular"><span class="missing">{none}</span></td>
-							<td class="col-net tabular"><span class="missing">{none}</span></td>
+							{@render numbers(undefined)}
 							<td class="col-actions actions-cell">
 								<span class="off-actions">
 									<Tooltip text="Edit">
@@ -202,18 +303,51 @@
 								</span>
 							</td>
 						</tr>
-					{:else}
-						{@const unit = row.unit}
-						{@const use = usage(unit)}
-						{@const state = unitState(unit)}
-						{@const href = detailPath(unit, live.units.values())}
+					{:else if row.kind === 'group'}
+						{@const href = groupPath(row.unit.name, live.units.values())}
+						{@const name = groupName(row.unit.name)}
+						{@const isOpen = opened.has(row.unit.name)}
 						<tr
-							class:idle={state === 'idle'}
+							class:idle={!row.members.some((u) => u.active === 'active')}
 							style:--row-height="{rowHeight}px"
 							onclick={(e) => open(e, href)}
 						>
 							<td class="col-name">
 								<span class="name">
+									<FileDot file={row.file} count={false} />
+									<a class="text ellipsis" {href}>{name}</a>
+									<GroupMark file={row.file} />
+									<Tooltip text={isOpen ? 'Hide its containers' : 'Show its containers'}>
+										<Button
+											variant="ghost"
+											size="small-square"
+											class="toggle"
+											aria-label={isOpen
+												? `Hide ${name}’s containers`
+												: `Show ${name}’s containers`}
+											aria-expanded={isOpen}
+											onclick={() => toggle(row.unit.name)}><ExpandIcon /></Button
+										>
+									</Tooltip>
+									<StatePill state={row.file.state} />
+								</span>
+							</td>
+							{@render numbers(rowUsage(row))}
+							<td class="col-actions actions-cell"><UnitActions unit={row.unit} fold /></td>
+						</tr>
+					{:else}
+						{@const unit = row.unit}
+						{@const state = unitState(unit)}
+						{@const href = detailPath(unit, live.units.values())}
+						<tr
+							class:idle={state === 'idle'}
+							class:member={row.member}
+							style:--row-height="{rowHeight}px"
+							onclick={(e) => open(e, href)}
+						>
+							<td class="col-name">
+								<span class="name">
+									{#if row.member}<span class="branch" aria-hidden="true">⤷</span>{/if}
 									<UnitDot {unit} />
 									<Tooltip
 										text={unit.description || undefined}
@@ -221,45 +355,13 @@
 									>
 										<a class="text ellipsis" {href}>{displayName(unit)}</a>
 									</Tooltip>
-									<StatePill state={files.fileOf(unit.name)?.state} />
-									<Unmanaged name={unit.name} />
+									{#if !row.member}
+										<StatePill state={files.fileOf(unit.name)?.state} />
+										<Unmanaged name={unit.name} />
+									{/if}
 								</span>
 							</td>
-							<td class="col-cpu"
-								>{#if use}<Meter value={use.cpu} widest={widest.cpu} />{:else}{@render missing(
-										unit,
-										widest.cpu
-									)}{/if}</td
-							>
-							<td class="col-memory">
-								{#if use}
-									<Meter
-										value={memoryTotal ? (use.memory / memoryTotal) * 100 : 0}
-										label={bytes(use.memory)}
-										widest={widest.memory}
-									/>
-								{:else}
-									{@render missing(unit, widest.memory)}
-								{/if}
-							</td>
-							<td class="col-disk tabular">
-								{#if use?.disk}
-									<Tooltip text="Read {rate(use.disk.in)} · Write {rate(use.disk.out)}">
-										<span>{rate(use.disk.in + use.disk.out)}</span>
-									</Tooltip>
-								{:else}
-									{@render missing(unit)}
-								{/if}
-							</td>
-							<td class="col-net tabular">
-								{#if use?.net}
-									<Tooltip text="Received {rate(use.net.in)} · Sent {rate(use.net.out)}">
-										<span>{rate(use.net.in + use.net.out)}</span>
-									</Tooltip>
-								{:else}
-									{@render missing(unit)}
-								{/if}
-							</td>
+							{@render numbers(usage(unit), unit)}
 							<td class="col-actions actions-cell"><UnitActions {unit} fold /></td>
 						</tr>
 					{/if}
@@ -426,6 +528,37 @@
 	.text {
 		color: inherit;
 		text-decoration: none;
+	}
+
+	/* Where a dot is in the other rows: a group's containers' dots come after it. */
+	.branch {
+		color: var(--color-muted);
+		line-height: 1;
+	}
+
+	/* As tall as the name, so the row keeps its height. */
+	.name :global(.toggle) {
+		margin-block: -0.5rem;
+		color: var(--color-muted);
+
+		:global(.icon) {
+			transition: rotate 150ms;
+		}
+	}
+
+	.name :global(.toggle[aria-expanded='true'] .icon) {
+		rotate: 180deg;
+	}
+
+	/* A group's containers, under it: on the page's background, so they read as inside it. */
+	tbody tr.member {
+		background: var(--color-bg);
+
+		@media (hover: hover) {
+			&:hover {
+				background: color-mix(in srgb, var(--color-muted-bg) 20%, var(--color-bg));
+			}
+		}
 	}
 
 	.actions-cell {

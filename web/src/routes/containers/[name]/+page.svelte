@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { flow, type Usage } from '#lib/api.ts';
+	import { flow, sumUsage, type Unit, type Usage } from '#lib/api.ts';
 	import Card from '#lib/components/Card.svelte';
+	import FileDot from '#lib/components/FileDot.svelte';
+	import GroupMark from '#lib/components/GroupMark.svelte';
 	import InfoCard from '#lib/components/InfoCard.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
 	import UnitActions from '#lib/components/UnitActions.svelte';
@@ -12,6 +14,7 @@
 	import { bytes, orNone, percent, rate } from '#lib/format.ts';
 	import {
 		ContainerIcon,
+		ContainerMultiIcon,
 		CpuIcon,
 		DiskIoIcon,
 		ContainerFileIcon,
@@ -20,7 +23,7 @@
 	} from '#lib/icons.ts';
 	import { live } from '#lib/live.svelte.ts';
 	import { meta } from '#lib/meta.ts';
-	import { displayName, unitAt } from '#lib/units.ts';
+	import { displayName, groupActive, groupName, groupPath, unitAt } from '#lib/units.ts';
 	import LogView from './LogView.svelte';
 
 	$effect(() => {
@@ -28,31 +31,59 @@
 		return () => live.disconnect();
 	});
 
-	const unit = $derived(unitAt(page.params.name ?? '', live.units.values()));
+	files.load();
+
+	/** The page's group, when its name is not a container's: its file, and its target as a unit. */
+	const group = $derived.by(() => {
+		const name = page.params.name ?? '';
+		if (unitAt(name, live.units.values())) return undefined;
+		const file = files.groups.find(
+			(f) =>
+				groupPath(`${f.group}.target`, live.units.values()) ===
+				`/containers/${encodeURIComponent(name)}`
+		);
+		if (!file) return undefined;
+		const members = [...live.units.values()].filter((u) => file.units.includes(u.name));
+		const unit: Unit = {
+			name: `${file.group}.target`,
+			description: '',
+			load: 'loaded',
+			active: groupActive(members),
+			sub: ''
+		};
+		return { file, unit, members };
+	});
+	const unit = $derived(group?.unit ?? unitAt(page.params.name ?? '', live.units.values()));
+	const title = $derived(unit && (group ? groupName(unit.name) : displayName(unit)));
 	const color = (n: number) => `var(--color-chart-${n})`;
 	const times = $derived(live.history.map((p) => p.t));
 
 	const facts = $derived.by(() => {
 		if (!unit) return [];
-		const file = files.of(unit.name);
+		const file = group ? group.file.path : files.of(unit.name);
 		return [
-			{ icon: ContainerIcon, value: unit.name, label: unit.description || 'Service' },
+			group
+				? { icon: ContainerMultiIcon, value: unit.name, label: 'Group' }
+				: { icon: ContainerIcon, value: unit.name, label: unit.description || 'Service' },
 			...(file
 				? [{ icon: ContainerFileIcon, value: file.split('/').pop() ?? file, label: file }]
 				: [])
 		];
 	});
 
+	/** The page's numbers in a reading: the container's, or the group's containers' together. */
+	const usageIn = (units: Record<string, Usage> | undefined): Usage | undefined =>
+		group ? sumUsage(group.members.map((m) => units?.[m.name])) : unit && units?.[unit.name];
+
 	const stats = $derived.by((): Stat[] => {
 		if (!unit) return [];
-		const name = unit.name;
-		const label = displayName(unit);
-		const use = live.stats?.units[name];
+		const label = title ?? '';
+		const use = usageIn(live.stats?.units);
 		const total = live.stats?.system.memoryTotal;
 		const h = live.history;
 		const at = (get: (u: Usage) => number | undefined) =>
 			h.map((p) => {
-				const u = p.units?.[name];
+				const u = usageIn(p.units);
 				return u && get(u);
 			});
 		const cpu = at((u) => u.cpu);
@@ -107,14 +138,19 @@
 	});
 </script>
 
-<svelte:head><title>{unit ? displayName(unit) : page.params.name} · {meta.name}</title></svelte:head
->
+<svelte:head><title>{title ?? page.params.name} · {meta.name}</title></svelte:head>
 
 <main class="page stack">
 	{#if unit}
-		<InfoCard title={displayName(unit)} {facts}>
-			{#snippet after()}<Unmanaged name={unit.name} />{/snippet}
-			{#snippet lead()}<UnitDot {unit} size="0.625rem" />{/snippet}
+		<InfoCard title={title ?? ''} {facts}>
+			{#snippet after()}{#if group}<GroupMark file={group.file} size="0.625rem" />{:else}<Unmanaged
+						name={unit.name}
+					/>{/if}{/snippet}
+			{#snippet lead()}{#if group}<FileDot
+						file={group.file}
+						size="0.625rem"
+						count={false}
+					/>{:else}<UnitDot {unit} size="0.625rem" />{/if}{/snippet}
 			{#snippet end()}<UnitActions {unit} fold />{/snippet}
 		</InfoCard>
 		{#if stats.length}<UsageCard label="Usage" {stats} {times} />{/if}

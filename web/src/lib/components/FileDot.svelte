@@ -1,14 +1,16 @@
 <!-- A file of the folder's state as a dot: its container's, or the worst of its containers' with
-     how many run when not all do; a ring when the system has none of them. -->
+     how many run when not all do (unless count is off: then the group's mark says it); a ring when
+     the system has none of them. -->
 <script lang="ts">
 	import type { FolderFile } from '#lib/api.ts';
 	import { live } from '#lib/live.svelte.ts';
 	import { unitState } from '#lib/units.ts';
 	import StatusDot from './StatusDot.svelte';
 	import Tooltip from './Tooltip.svelte';
+	import GroupCount from './GroupCount.svelte';
 	import UnitDot from './UnitDot.svelte';
 
-	let { file, size }: { file: FolderFile; size?: string } = $props();
+	let { file, size, count = true }: { file: FolderFile; size?: string; count?: boolean } = $props();
 
 	const units = $derived([...live.units.values()].filter((u) => file.units.includes(u.name)));
 	const order = ['crit', 'warn', 'idle', 'good'] as const;
@@ -22,7 +24,7 @@
 	<Tooltip text="{running} of {units.length} running">
 		<span class="dot">
 			<StatusDot state={worst} {size} />
-			{#if running < units.length}<span class="count tabular">{running}/{units.length}</span>{/if}
+			{#if count}<GroupCount {file} />{/if}
 		</span>
 	</Tooltip>
 {:else}
@@ -36,11 +38,5 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 0.375rem;
-	}
-
-	.count {
-		color: var(--color-muted);
-		font-size: 0.75rem;
-		font-weight: 500;
 	}
 </style>

@@ -3,7 +3,10 @@ import type { Unit } from './api.ts';
 import {
 	detailPath,
 	displayName,
+	groupActive,
 	groupName,
+	groupPath,
+	reached,
 	stateName,
 	tally,
 	unitAt,
@@ -80,5 +83,51 @@ describe('groupName', () => {
 		['homepage.target', 'homepage']
 	])('%s is %s', (target, name) => {
 		expect(groupName(target)).toBe(name);
+	});
+});
+
+describe('reached', () => {
+	// web needs db and redis; db needs disk.
+	const file = {
+		containers: ['disk', 'db', 'redis', 'web'],
+		units: ['d-disk', 'd-db', 'd-redis', 'd-web'],
+		needs: { web: ['db', 'redis'], db: ['disk'] }
+	};
+	const all = () => true;
+	const none = () => false;
+
+	it('stops and restarts what needs it, through what needs that, when running', () => {
+		expect(reached(file, 'd-disk', 'stop', all)).toEqual(['d-db', 'd-web']);
+		expect(reached(file, 'd-redis', 'restart', all)).toEqual(['d-web']);
+		expect(reached(file, 'd-disk', 'stop', (u) => u !== 'd-web')).toEqual(['d-db']);
+		expect(reached(file, 'd-web', 'stop', all)).toEqual([]);
+	});
+
+	it('starts what it needs that is not running', () => {
+		expect(reached(file, 'd-web', 'start', none)).toEqual(['d-disk', 'd-db', 'd-redis']);
+		expect(reached(file, 'd-web', 'start', (u) => u === 'd-db')).toEqual(['d-disk', 'd-redis']);
+		expect(reached({ ...file, needs: undefined }, 'd-web', 'start', none)).toEqual([]);
+	});
+});
+
+describe('groupActive', () => {
+	it('runs when all its containers do', () => {
+		expect(groupActive([unit('active'), unit('active')])).toBe('active');
+		expect(groupActive([unit('active'), unit('inactive')])).toBe('inactive');
+		expect(groupActive([unit('active'), unit('failed')])).toBe('failed');
+		expect(groupActive([unit('activating'), unit('failed')])).toBe('activating');
+		expect(groupActive([])).toBe('inactive');
+	});
+});
+
+describe('groupPath', () => {
+	it('is under the group’s name, or its target’s when a container has the same', () => {
+		const target = 'docker-compose-paperless-root.target';
+		expect(groupPath(target, [{ name: 'docker-paperless-web.service' }])).toBe(
+			'/containers/paperless'
+		);
+		expect(groupPath(target, [{ name: 'docker-paperless.service' }])).toBe(
+			`/containers/${encodeURIComponent(target)}`
+		);
 	});
 });

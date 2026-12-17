@@ -1,4 +1,5 @@
-<!-- A container's log: the latest lines since a chosen time, older ones a page at a time when
+<!-- A container's log, or a group's (its containers' together, each line led by its container's
+     name): the latest lines since a chosen time, older ones a page at a time when
      scrolled to the top, then each new one as it comes. A click on a line copies it, unless it
      ends a selection. -->
 <script lang="ts">
@@ -15,10 +16,14 @@
 	import { tick } from 'svelte';
 	import { level, plain, segments, type Level, type Segment } from '#lib/logs.ts';
 	import { now } from '#lib/now.svelte.ts';
+	import { displayName } from '#lib/units.ts';
 
 	let { unit }: { unit: string } = $props();
+	/** A group's target: its containers' lines, each with its name in a column of its own. */
+	const group = $derived(unit.endsWith('.target'));
 
-	type Entry = { t: number; msg: string; c: string };
+	/** u: the line's container, in a group's log. */
+	type Entry = { t: number; msg: string; c: string; u?: string };
 	type Page = { lines: Entry[]; more: boolean };
 	type Line = {
 		id: number;
@@ -26,6 +31,8 @@
 		/** Where it is in the journal, to read older lines from. */
 		cursor: string;
 		text: string;
+		/** Its container's name, in a group's log. */
+		from?: string;
 		level?: Level;
 		segments: Segment[];
 	};
@@ -52,10 +59,11 @@
 
 	let next = 0;
 	const read = (batch: Entry[]): Line[] =>
-		batch.map(({ t, msg, c }) => ({
+		batch.map(({ t, msg, c, u }) => ({
 			id: next++,
 			t,
 			cursor: c,
+			from: u && displayName({ name: u }),
 			text: plain(msg),
 			level: level(msg),
 			segments: segments(msg)
@@ -110,9 +118,14 @@
 		place();
 	}
 
+	/** As wide as the longest container's name, so the texts start in one column. */
+	const fromWidth = $derived(lines.reduce((w, l) => Math.max(w, l.from?.length ?? 0), 0));
+
 	const shown = $derived.by(() => {
 		const needle = filter.trim().toLowerCase();
-		return needle ? lines.filter((l) => l.text.toLowerCase().includes(needle)) : lines;
+		return needle
+			? lines.filter((l) => `${l.from ?? ''} ${l.text}`.toLowerCase().includes(needle))
+			: lines;
 	});
 
 	// Stays at the newest line until scrolled up, and again once scrolled back down.
@@ -159,7 +172,7 @@
 
 {#snippet dayPill()}{today}{/snippet}
 
-<Card class="log-view">
+<Card class="log-view" style="--from-width: {fromWidth}ch">
 	<CardHead title="Live Logs" class="log-head">
 		<span id="log-since" class="sr-only">Since</span>
 		<div class="since"><Select labelledby="log-since" options={choices} bind:value={since} /></div>
@@ -201,6 +214,7 @@
 						{#if copied === line.id}<span class="copied" class:trim-text-end={last}>COPIED</span
 							>{/if}
 					</span>
+					{#if group}<span class="from" class:trim-text-end={last}>{line.from}</span>{/if}
 					<span class="text" class:trim-text-end={last}
 						>{#each line.segments as s, i (i)}<span
 								style:color={s.color}
@@ -249,6 +263,10 @@
 		display: grid;
 		grid-template-columns: auto 1fr;
 		gap: 1.25rem;
+
+		&:has(.from) {
+			grid-template-columns: auto var(--from-width) 1fr;
+		}
 		padding: 0.0625rem var(--card-padding);
 		cursor: pointer;
 
@@ -334,6 +352,12 @@
 
 	.bold {
 		font-weight: 600;
+	}
+
+	/* Muted like the time, also on a line an error or warning colors. */
+	.from {
+		color: var(--color-code-line-number);
+		white-space: nowrap;
 	}
 
 	.dim {

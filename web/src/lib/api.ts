@@ -32,6 +32,29 @@ export function flow(io?: IO): number | undefined {
 	return io ? io.in + io.out : undefined;
 }
 
+/**
+ * Several containers' numbers together, those not running left out; a disk or net one of them has
+ * not got is unknown for all. Undefined when none has numbers.
+ */
+export function sumUsage(list: (Usage | undefined)[]): Usage | undefined {
+	const known = list.filter((u) => u !== undefined);
+	if (!known.length) return undefined;
+	const io = (get: (u: Usage) => IO | undefined): IO | undefined => {
+		const all = known.map(get);
+		if (all.some((x) => !x)) return undefined;
+		return all.reduce<IO>((a, x) => ({ in: a.in + (x?.in ?? 0), out: a.out + (x?.out ?? 0) }), {
+			in: 0,
+			out: 0
+		});
+	};
+	return {
+		cpu: known.reduce((a, u) => a + u.cpu, 0),
+		memory: known.reduce((a, u) => a + u.memory, 0),
+		disk: io((u) => u.disk),
+		net: io((u) => u.net)
+	};
+}
+
 export type Usage = {
 	/** Share of the whole machine, in percent. */
 	cpu: number;

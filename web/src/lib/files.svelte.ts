@@ -42,10 +42,21 @@ class Files {
 		return this.paths !== null && !(name in this.paths);
 	}
 
-	/** The file of the folder the container is declared in. */
+	/** The file of the folder a container, or a group's target, is declared in. */
 	fileOf(name: string): FolderFile | undefined {
 		const path = this.of(name);
-		return path ? this.folder?.files.find((f) => f.path === path) : undefined;
+		if (path) return this.folder?.files.find((f) => f.path === path);
+		return this.groups.find((f) => `${f.group}.target` === name);
+	}
+
+	/** The groups the app manages, as the last rebuild made them: shown as one row each. */
+	get groups(): FolderFile[] {
+		return this.folder?.files.filter((f) => f.group && f.built && !f.unmanaged) ?? [];
+	}
+
+	/** The group a container is in, when the app manages it. */
+	groupOf(name: string): FolderFile | undefined {
+		return this.groups.find((f) => f.units.includes(name));
 	}
 
 	/** The files Disabled whose containers the system no longer has. */
