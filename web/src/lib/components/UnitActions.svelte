@@ -4,9 +4,7 @@
 	import { pending, refused, run } from '#lib/actions.svelte.ts';
 	import type { Action, Unit } from '#lib/api.ts';
 	import { copy } from '#lib/clipboard.ts';
-	import { files } from '#lib/files.svelte.ts';
-	import { detailPath } from '#lib/units.ts';
-	import { live } from '#lib/live.svelte.ts';
+	import { files, stackPath } from '#lib/files.svelte.ts';
 	import {
 		NotificationsIcon,
 		CopyIcon,
@@ -85,8 +83,8 @@
 				<hr />
 			</span>
 		{/if}
-		{#if files.of(unit.name)}
-			<MenuItem icon={EditIcon} href="{detailPath(unit, live.units.values())}/edit">Edit</MenuItem>
+		{#if files.fileOf(unit.name)}
+			<MenuItem icon={EditIcon} href={stackPath(files.fileOf(unit.name)?.name)}>Edit</MenuItem>
 		{/if}
 		<MenuItem icon={CopyIcon} onclick={() => copy(unit.name)}>Copy name</MenuItem>
 		{#if files.of(unit.name)}

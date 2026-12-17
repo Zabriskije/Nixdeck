@@ -2,9 +2,12 @@
 	import Button from '#lib/components/Button.svelte';
 	import ThemeButton from '#lib/components/ThemeButton.svelte';
 	import Tooltip from '#lib/components/Tooltip.svelte';
-	import { AddIcon, HomeIcon, SettingsIcon } from '#lib/icons.ts';
+	import { files } from '#lib/files.svelte.ts';
+	import { AddIcon, HomeIcon, SettingsIcon, StackIcon } from '#lib/icons.ts';
 	import { meta } from '#lib/meta.ts';
 	import { fly } from 'svelte/transition';
+
+	files.load();
 
 	let bar = $state<HTMLElement>();
 	/** The bar has scrolled out of view. */
@@ -33,6 +36,13 @@
 
 {#snippet actions(compact: boolean)}
 	<span class="theme"><ThemeButton /></span>
+	{#if files.paths}
+		<Tooltip text="Stack">
+			<Button href="/stack" variant="ghost" size="square" aria-label="Stack">
+				<span class="glyph"><StackIcon /></span>
+			</Button>
+		</Tooltip>
+	{/if}
 	<Tooltip text="Settings">
 		<Button href="/settings" variant="ghost" size="square" aria-label="Settings">
 			<span class="glyph"><SettingsIcon /></span>

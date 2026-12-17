@@ -10,7 +10,14 @@
 	import { files } from '#lib/files.svelte.ts';
 	import UsageCard, { type Stat } from '#lib/components/UsageCard.svelte';
 	import { bytes, orNone, percent, rate } from '#lib/format.ts';
-	import { ContainerIcon, CpuIcon, DiskIoIcon, FileIcon, MemoryIcon, NetIcon } from '#lib/icons.ts';
+	import {
+		ContainerIcon,
+		CpuIcon,
+		DiskIoIcon,
+		ContainerFileIcon,
+		MemoryIcon,
+		NetIcon
+	} from '#lib/icons.ts';
 	import { live } from '#lib/live.svelte.ts';
 	import { meta } from '#lib/meta.ts';
 	import { displayName, unitAt } from '#lib/units.ts';
@@ -30,7 +37,9 @@
 		const file = files.of(unit.name);
 		return [
 			{ icon: ContainerIcon, value: unit.name, label: unit.description || 'Service' },
-			...(file ? [{ icon: FileIcon, value: file.split('/').pop() ?? file, label: file }] : [])
+			...(file
+				? [{ icon: ContainerFileIcon, value: file.split('/').pop() ?? file, label: file }]
+				: [])
 		];
 	});
 

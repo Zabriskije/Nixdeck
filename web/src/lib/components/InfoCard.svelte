@@ -6,7 +6,14 @@
 	import Tooltip from './Tooltip.svelte';
 
 	/** tone colors the icon: good for done, warn for waiting on the user. */
-	export type Fact = { icon: IconComponent; value: string; label?: string; tone?: 'good' | 'warn' };
+	export type Fact = {
+		icon: IconComponent;
+		value: string;
+		label?: string;
+		tone?: 'good' | 'warn';
+		/** Makes the fact a button. */
+		onclick?: () => void;
+	};
 
 	let {
 		title,
@@ -15,7 +22,8 @@
 		lead,
 		after,
 		end,
-		wrap = false
+		wrap = false,
+		level = 1
 	}: {
 		title: string;
 		/** Where the title leads, if anywhere. */
@@ -29,12 +37,14 @@
 		end?: Snippet;
 		/** The end goes below the title when it no longer fits beside it, rather than squeezing. */
 		wrap?: boolean;
+		/** The title's heading: 2 for a card under the page's own. */
+		level?: 1 | 2;
 	} = $props();
 </script>
 
 <Card class="info-card {wrap ? 'wrap' : ''}">
 	<div class="main">
-		<h1>
+		<svelte:element this={`h${level}`} class="heading">
 			{#if lead}{@render lead()}{/if}<span class="title"
 				><Tooltip whole={title}
 					><span class="trim-text ellipsis"
@@ -42,16 +52,18 @@
 					></Tooltip
 				></span
 			>{#if after}{@render after()}{/if}
-		</h1>
+		</svelte:element>
 		<div class="row">
 			{#each facts as fact (fact.icon)}
 				<span class="fact {fact.tone ?? ''}"
 					><span class="separator"></span><Tooltip
 						text={fact.label}
 						whole={fact.label ? `${fact.label}: ${fact.value}` : fact.value}
-						><span class="body"
-							><fact.icon /><span class="trim-text ellipsis">{fact.value}</span></span
-						></Tooltip
+						>{#if fact.onclick}<button type="button" class="body link" onclick={fact.onclick}
+								><fact.icon /><span class="trim-text ellipsis">{fact.value}</span></button
+							>{:else}<span class="body"
+								><fact.icon /><span class="trim-text ellipsis">{fact.value}</span></span
+							>{/if}</Tooltip
 					></span
 				>
 			{/each}
@@ -88,7 +100,7 @@
 		overflow-x: clip;
 	}
 
-	h1 {
+	.heading {
 		display: flex;
 		align-items: center;
 		gap: 0.625rem;
@@ -97,9 +109,11 @@
 		font-weight: 600;
 		line-height: 2rem;
 
-		/* Only the name gives way. */
+		/* Only the name gives way; what sits beside it, taller than its trimmed letters, does not
+		   make the line taller or move it. */
 		& > :global(:not(.title)) {
 			flex-shrink: 0;
+			margin-block: -0.5rem;
 		}
 
 		.title {
@@ -146,6 +160,24 @@
 
 		:global(.icon) {
 			font-size: 1rem;
+		}
+
+		.link {
+			padding: 0;
+			border: 0;
+			background: none;
+			color: inherit;
+			font: inherit;
+			cursor: pointer;
+
+			&:hover {
+				color: var(--color-text);
+			}
+			&:focus-visible {
+				outline: 2px solid var(--color-ring);
+				outline-offset: 2px;
+				border-radius: var(--radius-sm);
+			}
 		}
 
 		&.good :global(.icon) {

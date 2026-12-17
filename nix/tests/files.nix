@@ -1,4 +1,4 @@
-# Editing a container's file and rebuilding, as the module sets it up with
+# Editing the folder's files and states and rebuilding, as the module sets it up with
 # `sysdeck.lib.containers`: the app runs as the folder's owner and starts the rebuild through
 # polkit. The rebuild here only writes a line, or
 # fails when asked to: a real one needs the flake on the machine.
@@ -78,6 +78,7 @@ in
     with subtest("tells what each file of the folder is, and its state"):
         body, status = api("http://127.0.0.1:9898/api/folder")
         assert status == "200", status
+        assert json.loads(body)["folder"] == folder, body
         files = {f["name"]: f for f in json.loads(body)["files"]}
         assert sorted(files) == ["edited.nix", "idle.nix", "loose.nix", "off.nix", "pair.nix"], files
         expect = {
@@ -92,23 +93,38 @@ in
             got = (f["state"], f["built"], sorted(f["containers"]), f.get("group"), f.get("unmanaged"), f.get("dependents"))
             assert got == (state, built, containers, group, unmanaged, dependents), (name, f)
 
-    with subtest("writes a state in sysdeck.json, and refuses what would break the rebuild"):
-        def state(name, value):
-            return api(f"-X PUT -d '{{\"state\":\"{value}\"}}' http://127.0.0.1:9898/api/folder/{name}/state")
+    def rebuild(changes):
+        body, status = api(f"-X POST -d '{json.dumps(changes)}' http://127.0.0.1:9898/api/rebuild")
+        if status == "200":
+            machine.succeed("curl -s -N --max-time 30 http://127.0.0.1:9898/api/rebuild")
+        return body, status
 
-        body, status = state("edited.nix", "disabled")
+    with subtest("reads a file of the folder by its name, and only those"):
+        body, status = api("http://127.0.0.1:9898/api/folder/edited.nix")
+        assert status == "200" and "containers.edited" in json.loads(body)["content"], body
+        assert api("http://127.0.0.1:9898/api/folder/..%2Fflake.nix")[1] == "404"
+
+    with subtest("refuses changes that would break the rebuild, and then writes none"):
+        body, status = rebuild({"files": {"edited.nix": "# edited\n"}, "states": {"edited.nix": "disabled"}})
         assert status == "409" and json.loads(body)["dependents"] == ["other"], body
-        body, status = state("loose.nix", "manual")
+        body, status = rebuild({"states": {"loose.nix": "manual"}})
         assert status == "409" and json.loads(body)["unmanaged"] == "noGroup", body
+        body, status = rebuild({"files": {"other.nix": ""}})
+        assert status == "404" and json.loads(body)["file"] == "other.nix", body
+        machine.fail(f"grep -x '# edited' {folder}/edited.nix")
 
-        assert state("idle.nix", "autostart")[1] == "204"
+    with subtest("writes the files and the states, then rebuilds"):
+        body, status = rebuild({"files": {"edited.nix": "# edited\n"}, "states": {"idle.nix": "autostart"}})
+        assert status == "200", body
+        machine.succeed(f"grep -x '# edited' {folder}/edited.nix")
+        machine.succeed(f"stat -c %U {folder}/edited.nix | grep -x alice")
         written = json.loads(machine.succeed(f"cat {folder}/sysdeck.json"))
         assert written == {"disabled": ["off.nix"], "manual": ["loose.nix", "pair.nix"]}, written
         machine.succeed(f"stat -c %U {folder}/sysdeck.json | grep -x alice")
         # A flake sees only what git knows.
         machine.succeed("runuser -u alice -- git -C /srv/repo ls-files --error-unmatch nix/tests/folder/sysdeck.json")
 
-    with subtest("edits the file of a container in the folder, and only that"):
+    with subtest("names each container's file in the folder"):
         body, status = api("http://127.0.0.1:9898/api/files")
         assert status == "200", status
         files = json.loads(body)["files"]
@@ -116,17 +132,6 @@ in
             f"docker-{name}.service": f"{folder}/{file}.nix"
             for name, file in [("edited", "edited"), ("idle", "idle"), ("one", "loose"), ("two", "loose"), ("front", "pair"), ("back", "pair")]
         }, files
-
-        body, status = api("http://127.0.0.1:9898/api/units/docker-edited.service/file")
-        assert status == "200" and "containers.edited" in json.loads(body)["content"], body
-
-        status = api("-X PUT -d '{\"content\":\"# edited\\n\"}' http://127.0.0.1:9898/api/units/docker-edited.service/file")[1]
-        assert status == "204", status
-        machine.succeed(f"grep -x '# edited' {folder}/edited.nix")
-        machine.succeed(f"stat -c %U {folder}/edited.nix | grep -x alice")
-
-        status = api("-X PUT -d '{\"content\":\"\"}' http://127.0.0.1:9898/api/units/docker-other.service/file")[1]
-        assert status == "404", status
 
     with subtest("checks a file's text with Nix's parser"):
         body, status = api("-X POST -d '{\"content\":\"{ a = 1; }\"}' http://127.0.0.1:9898/api/check")

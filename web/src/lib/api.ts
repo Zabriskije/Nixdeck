@@ -182,27 +182,43 @@ export async function files(): Promise<Record<string, string> | null> {
 	return res.ok ? (await res.json()).files : null;
 }
 
-export type NixFile = { path: string; content: string };
+/** Whether a file's containers start at boot, only by hand, or exist at all. A rebuild applies it. */
+export type FileState = 'autostart' | 'manual' | 'disabled';
 
-/** A container's file, or what went wrong. */
-export async function readFile(name: string): Promise<NixFile | string> {
+/** A file of the containers' folder, as the last rebuild found it (internal/nixos File). */
+export type FolderFile = {
+	name: string;
+	path: string;
+	state: FileState;
+	/** The last rebuild imported it, so what follows is known. */
+	built: boolean;
+	containers: string[];
+	/** Its target, when the file is a group. */
+	group?: string;
+	/** Why the app may not change its state. */
+	unmanaged?: string;
+	dependsOutside?: string[];
+	dependents?: string[];
+};
+
+/** The folder, its files and the last rebuild. */
+export type Folder = { folder: string; files: FolderFile[]; rebuild: Run };
+
+/** The containers' folder and its files; null when the app has none, or it did not answer. */
+export async function folder(): Promise<Folder | null> {
 	try {
-		const res = await request(`/api/units/${encodeURIComponent(name)}/file`);
-		return res.ok ? res.json() : failure(res);
+		const res = await request('/api/folder');
+		return res.ok ? res.json() : null;
 	} catch {
-		return 'the server did not answer';
+		return null;
 	}
 }
 
-/** Replaces a container's file; null once written, or what went wrong. */
-export async function writeFile(name: string, content: string): Promise<string | null> {
+/** A file of the folder, by its name, or what went wrong. */
+export async function readFolderFile(name: string): Promise<{ content: string } | string> {
 	try {
-		const res = await request(`/api/units/${encodeURIComponent(name)}/file`, {
-			method: 'PUT',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ content })
-		});
-		return res.ok ? null : failure(res);
+		const res = await request(`/api/folder/${encodeURIComponent(name)}`);
+		return res.ok ? res.json() : failure(res);
 	} catch {
 		return 'the server did not answer';
 	}
@@ -229,10 +245,18 @@ export async function checkNix(content: string): Promise<Problem | null | undefi
 /** A rebuild of the system: how it went and when it started (ms since 1970, 0: never). */
 export type Run = { state: 'idle' | 'running' | 'succeeded' | 'failed'; started: number };
 
-/** Starts a rebuild; the run once it is going, or what went wrong. */
-export async function startRebuild(): Promise<Run | string> {
+/** New texts and states for files of the folder, by name. */
+export type Changes = { files: Record<string, string>; states: Record<string, FileState> };
+
+/** Writes the changes, all or none, then starts a rebuild; the run once it is going, or what
+ * went wrong. */
+export async function startRebuild(changes: Changes): Promise<Run | string> {
 	try {
-		const res = await request('/api/rebuild', { method: 'POST' });
+		const res = await request('/api/rebuild', {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify(changes)
+		});
 		return res.ok ? res.json() : failure(res);
 	} catch {
 		return 'the server did not answer';

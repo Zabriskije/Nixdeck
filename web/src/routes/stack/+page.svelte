@@ -1,0 +1,388 @@
+<!-- The containers' folder: its files, each with its text and state, changed here and applied all
+     together by one rebuild, which writes them first. -->
+<script lang="ts">
+	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
+	import {
+		readFolderFile,
+		startRebuild,
+		type Changes,
+		type FileState,
+		type FolderFile,
+		type Problem,
+		type Run
+	} from '#lib/api.ts';
+	import Button from '#lib/components/Button.svelte';
+	import Card from '#lib/components/Card.svelte';
+	import FileDot from '#lib/components/FileDot.svelte';
+	import InfoCard, { type Fact } from '#lib/components/InfoCard.svelte';
+	import Select from '#lib/components/Select.svelte';
+	import Spinner from '#lib/components/Spinner.svelte';
+	import StatePill from '#lib/components/StatePill.svelte';
+	import Tooltip from '#lib/components/Tooltip.svelte';
+	import { files, fileTitle, stackPath } from '#lib/files.svelte.ts';
+	import {
+		AlertIcon,
+		ContainerFileIcon,
+		ContainerIcon,
+		ContainerMultiIcon,
+		StackFolderIcon,
+		UndoIcon
+	} from '#lib/icons.ts';
+	import { live } from '#lib/live.svelte.ts';
+	import { meta } from '#lib/meta.ts';
+	import Confirm from './Confirm.svelte';
+	import { loadDrafts, storeDrafts, type Draft } from './drafts.ts';
+	import NixEditor from './NixEditor.svelte';
+	import Rebuild from './Rebuild.svelte';
+
+	$effect(() => {
+		live.connect();
+		return () => live.disconnect();
+	});
+
+	// Fresh on every opening: the states may have changed since. The last rebuild comes with
+	// them, so its output covers the editor from the start rather than a moment after.
+	(files.ready ? files.refresh() : files.load()).then(() => {
+		const last = files.folder?.rebuild;
+		if (run === null && (last?.state === 'running' || last?.state === 'failed')) run = last;
+	});
+
+	const list = $derived(files.folder?.files ?? []);
+	const selected = $derived(page.url.searchParams.get('file') ?? list[0]?.name);
+	const file = $derived(list.find((f) => f.name === selected));
+
+	let drafts = $state<Record<string, Draft>>(loadDrafts());
+	/** Each file's text on disk, once read. */
+	let saved = $state<Record<string, string>>({});
+	let problem = $state<string | null>(null);
+	let busy = $state(false);
+	/** The rebuild this page follows. */
+	let run = $state<Run | null>(null);
+	let outputClosed = $state(false);
+	/** What is wrong in the text shown, if the check found anything. */
+	let wrong = $state<Problem | null>(null);
+	let restoring = $state(false);
+
+	const states: [FileState, string][] = [
+		['autostart', 'Autostart'],
+		['manual', 'Manual'],
+		['disabled', 'Disabled']
+	];
+
+	/** Changes a file's draft; one left empty goes. */
+	function change(name: string, patch: Draft) {
+		const next: Draft = { ...drafts[name], ...patch };
+		for (const k of Object.keys(next) as (keyof Draft)[]) if (next[k] === undefined) delete next[k];
+		const all = { ...drafts };
+		if (next.text === undefined && next.state === undefined) delete all[name];
+		else all[name] = next;
+		drafts = all;
+		storeDrafts(all);
+	}
+
+	const pending = (name: string) => name in drafts;
+
+	/** Reads a file, and drops its text's draft if the file changed on disk since. */
+	async function read(name: string) {
+		const got = await readFolderFile(name);
+		if (typeof got === 'string') {
+			problem = `Could not read ${name}: ${got}`;
+			return;
+		}
+		saved[name] = got.content;
+		const draft = drafts[name];
+		if (draft?.text !== undefined && draft.base !== got.content)
+			change(name, { text: undefined, base: undefined });
+	}
+
+	$effect(() => {
+		if (selected && !(selected in saved)) read(selected);
+	});
+
+	// Once the files are known: the drafts of files gone go, and so do the states already so.
+	$effect(() => {
+		if (!files.folder) return;
+		for (const [name, draft] of Object.entries(drafts)) {
+			const f = list.find((x) => x.name === name);
+			if (!f) change(name, { text: undefined, base: undefined, state: undefined });
+			else if (draft.state === f.state) change(name, { state: undefined });
+			else if (draft.text !== undefined && !(name in saved)) read(name);
+		}
+	});
+
+	const text = (name: string) => drafts[name]?.text ?? saved[name];
+	function setText(name: string, value: string) {
+		if (value === saved[name]) change(name, { text: undefined, base: undefined });
+		else change(name, { text: value, base: saved[name] });
+	}
+
+	const chosen = (f: FolderFile) => drafts[f.name]?.state ?? f.state;
+	function setState(f: FolderFile, state: FileState) {
+		change(f.name, { state: state === f.state ? undefined : state });
+	}
+
+	async function apply() {
+		if (busy) return;
+		busy = true;
+		problem = null;
+		const changes: Changes = { files: {}, states: {} };
+		for (const [name, draft] of Object.entries(drafts)) {
+			if (draft.text !== undefined) changes.files[name] = draft.text;
+			if (draft.state) changes.states[name] = draft.state;
+		}
+		const started = await startRebuild(changes);
+		busy = false;
+		if (typeof started === 'string') {
+			problem = `Could not rebuild: ${started}`;
+			return;
+		}
+		saved = { ...saved, ...changes.files };
+		drafts = {};
+		storeDrafts({});
+		run = started;
+		files.refresh();
+	}
+
+	// What the rebuild changed: the files Disabled, and what each declares.
+	$effect(() => {
+		if (run && run.state !== 'running') files.refresh();
+	});
+
+	const pageFacts = $derived.by((): Fact[] => {
+		const facts: Fact[] = [];
+		if (files.folder) facts.push({ icon: StackFolderIcon, value: files.folder.folder });
+		if (run?.state === 'failed')
+			facts.push({
+				icon: AlertIcon,
+				value: 'Last rebuild failed',
+				label: outputClosed ? 'Show the output' : undefined,
+				tone: 'warn',
+				onclick: () => (outputClosed = false)
+			});
+		return facts;
+	});
+
+	const fileFacts = $derived.by((): Fact[] => {
+		if (!file) return [];
+		const facts: Fact[] = [{ icon: ContainerFileIcon, value: file.name, label: file.path }];
+		const names = file.containers;
+		// One container named as the file is the title already.
+		if (names.length > 1 || (names.length === 1 && names[0] !== fileTitle(file.name)))
+			facts.push({
+				icon: names.length > 1 ? ContainerMultiIcon : ContainerIcon,
+				value: names.join(', ')
+			});
+		return facts;
+	});
+
+	const choices = $derived(
+		list.map((f): [string, string] => [f.name, fileTitle(f.name) + (pending(f.name) ? ' •' : '')])
+	);
+</script>
+
+<svelte:head><title>Stack · {meta.name}</title></svelte:head>
+
+<main class="page fit">
+	<InfoCard title="Stack Editor" facts={pageFacts} wrap>
+		{#snippet end()}
+			<Button
+				variant="primary"
+				disabled={!files.folder || busy || !!wrong || run?.state === 'running'}
+				onclick={apply}
+				label="Rebuild"
+			/>
+		{/snippet}
+	</InfoCard>
+	{#if problem}<p class="problem">{problem}</p>{/if}
+
+	{#if !files.ready}
+		<Spinner placeholder />
+	{:else if !files.folder}
+		<p class="none">{meta.name} has no containers' folder.</p>
+	{:else}
+		<div class="body">
+			<Card class="file-list">
+				<nav aria-label="Files">
+					{#each list as f (f.name)}
+						<Button
+							href={stackPath(f.name)}
+							variant="ghost"
+							class={f.name === selected ? 'current' : ''}
+							aria-current={f.name === selected ? 'page' : undefined}
+						>
+							<FileDot file={f} />
+							<span class="name ellipsis">{fileTitle(f.name)}</span>
+							<StatePill state={f.state} />
+							{#if pending(f.name)}
+								<Tooltip text="Changed, not applied yet">
+									<span class="pending" role="img" aria-label="Changed"></span>
+								</Tooltip>
+							{/if}
+						</Button>
+					{/each}
+				</nav>
+			</Card>
+			<div class="pick">
+				<span id="file-label" class="sr-only">File</span>
+				<Select
+					labelledby="file-label"
+					value={selected ?? null}
+					options={choices}
+					onchange={(name) => goto(stackPath(name), { reset: false })}
+				/>
+			</div>
+
+			{#if file}
+				<div class="file">
+					<InfoCard title={fileTitle(file.name)} facts={fileFacts} level={2} wrap>
+						{#snippet lead()}<FileDot {file} size="0.625rem" />{/snippet}
+						{#snippet after()}<StatePill state={file.state} />{/snippet}
+						{#snippet end()}
+							<div class="controls">
+								<Tooltip text="Discard the changes">
+									<Button
+										size="square"
+										disabled={!pending(file.name)}
+										onclick={() => (restoring = true)}
+										aria-label="Discard the changes"><UndoIcon /></Button
+									>
+								</Tooltip>
+								<div class="state">
+									<span id="state-label" class="sr-only">State</span>
+									<Select
+										labelledby="state-label"
+										value={chosen(file)}
+										options={states}
+										disabled={file.built && !!file.unmanaged}
+										onchange={(state) => setState(file, state)}
+									/>
+								</div>
+							</div>
+						{/snippet}
+					</InfoCard>
+					<Card class="edit-file">
+						{#if !(file.name in saved)}
+							<Spinner placeholder />
+						{:else}
+							{#key file.name}
+								<NixEditor
+									bind:value={() => text(file.name), (v) => setText(file.name, v)}
+									bind:problem={wrong}
+								/>
+							{/key}
+						{/if}
+						<Rebuild bind:run bind:closed={outputClosed} />
+					</Card>
+				</div>
+			{/if}
+		</div>
+	{/if}
+</main>
+
+<Confirm
+	bind:open={restoring}
+	title="Discard the changes?"
+	text="The file's text and state go back to what the last rebuild applied."
+	action="Discard"
+	onconfirm={() =>
+		file && change(file.name, { text: undefined, base: undefined, state: undefined })}
+/>
+
+<style>
+	.problem {
+		color: var(--color-crit);
+		font-size: 0.875rem;
+	}
+
+	.none {
+		color: var(--color-muted);
+	}
+
+	/* The list beside the file; on a narrow screen, a choice above it. */
+	.body {
+		display: grid;
+		flex: 1 1 0;
+		/* The list as wide as its longest name, up to a point. */
+		grid-template-columns: fit-content(20rem) minmax(0, 1fr);
+		gap: 1rem;
+		min-height: 0;
+	}
+
+	:global(.file-list) {
+		align-self: start;
+		max-height: 100%;
+		padding: 0.5rem;
+		overflow-y: auto;
+	}
+
+	nav {
+		display: grid;
+		gap: 0.125rem;
+
+		:global(.button) {
+			justify-content: start;
+			gap: 0.5rem;
+			transition-duration: 50ms;
+		}
+		:global(.current) {
+			background: var(--color-muted-bg);
+		}
+	}
+
+	.name {
+		min-width: 0;
+	}
+
+	.pending {
+		display: block;
+		width: 0.5rem;
+		height: 0.5rem;
+		margin-inline-start: auto;
+		border-radius: var(--radius-full);
+		background: var(--color-warn);
+	}
+
+	.pick {
+		display: none;
+	}
+
+	.file {
+		display: flex;
+		flex-direction: column;
+		gap: 1rem;
+		min-height: 0;
+	}
+
+	.controls {
+		display: flex;
+		gap: 0.5rem;
+	}
+
+	.state {
+		width: 9rem;
+	}
+
+	/* Takes what the window leaves, down to ten lines of the editor. */
+	:global(.edit-file) {
+		display: flex;
+		flex: 0 1 auto;
+		position: relative;
+		flex-direction: column;
+		min-height: calc(10 * 1.3rem + 1.5rem + 2px);
+		overflow: hidden;
+	}
+
+	@media (width < 48rem) {
+		.body {
+			display: flex;
+			flex-direction: column;
+		}
+		:global(.file-list) {
+			display: none;
+		}
+		.pick {
+			display: block;
+		}
+	}
+</style>

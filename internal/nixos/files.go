@@ -89,28 +89,6 @@ func (d *Dir) Paths() map[string]string {
 	return maps.Clone(d.paths)
 }
 
-func (d *Dir) Read(unit string) (string, error) {
-	path, ok := d.paths[unit]
-	if !ok {
-		return "", ErrNotManaged
-	}
-	data, err := os.ReadFile(path)
-	return string(data), err
-}
-
-// Write replaces the file whole, keeping its permissions.
-func (d *Dir) Write(unit, content string) error {
-	path, ok := d.paths[unit]
-	if !ok {
-		return ErrNotManaged
-	}
-	info, err := os.Stat(path)
-	if err != nil {
-		return err
-	}
-	return replace(path, content, info.Mode().Perm())
-}
-
 // replace writes a file through a new one renamed over it, so a failure leaves the old one as it
 // was.
 func replace(path, content string, perm os.FileMode) error {

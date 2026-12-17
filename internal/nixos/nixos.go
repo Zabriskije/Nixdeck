@@ -21,12 +21,8 @@ var (
 
 // Files are the containers' Nix files the app may edit.
 type Files interface {
-	// Paths gives each editable container's service and its file.
+	// Paths gives each container's service declared in a file of the folder alone, and that file.
 	Paths() map[string]string
-	// Read gives a container's file.
-	Read(unit string) (string, error)
-	// Write replaces a container's file.
-	Write(unit, content string) error
 }
 
 // Rebuilder rebuilds the system from the configuration, files included.

@@ -51,6 +51,12 @@ const list = `{"units": {}, "folder": {
 	"other/elsewhere.nix": {"containers": ["x"], "group": null, "dependsOutside": [], "dependents": [], "unmanaged": null}
 }}`
 
+// set applies one state.
+func set(t *testing.T, d *Dir, name string, state State) error {
+	t.Helper()
+	return d.Apply(t.Context(), Changes{States: map[string]State{name: state}})
+}
+
 func statesJSON(t *testing.T, dir string) string {
 	t.Helper()
 	data, err := os.ReadFile(filepath.Join(dir, StatesFile))
@@ -62,7 +68,6 @@ func statesJSON(t *testing.T, dir string) string {
 
 func TestFolderStates(t *testing.T) {
 	d, dir, git := folder(t, []string{"glance.nix", "homepage.nix", "redis.nix", "loose.nix", "new.nix"}, list)
-	ctx := t.Context()
 
 	files, err := d.List()
 	if err != nil {
@@ -86,8 +91,8 @@ func TestFolderStates(t *testing.T) {
 		name  string
 		state State
 	}{{"glance.nix", Manual}, {"homepage.nix", Manual}, {"new.nix", Disabled}} {
-		if err := d.SetState(ctx, step.name, step.state); err != nil {
-			t.Fatalf("SetState(%s, %s) = %v", step.name, step.state, err)
+		if err := set(t, d, step.name, step.state); err != nil {
+			t.Fatalf("set(%s, %s) = %v", step.name, step.state, err)
 		}
 	}
 	want := `{
@@ -119,13 +124,13 @@ func TestFolderStates(t *testing.T) {
 	}
 
 	// One list at most: a file Disabled leaves "manual".
-	if err := d.SetState(ctx, "homepage.nix", Disabled); err != nil {
+	if err := set(t, d, "homepage.nix", Disabled); err != nil {
 		t.Fatal(err)
 	}
-	if err := d.SetState(ctx, "glance.nix", Autostart); err != nil {
+	if err := set(t, d, "glance.nix", Autostart); err != nil {
 		t.Fatal(err)
 	}
-	if err := d.SetState(ctx, "new.nix", Autostart); err != nil {
+	if err := set(t, d, "new.nix", Autostart); err != nil {
 		t.Fatal(err)
 	}
 	if got, want := statesJSON(t, dir), "{\n  \"disabled\": [\n    \"homepage.nix\"\n  ]\n}\n"; got != want {
@@ -135,28 +140,27 @@ func TestFolderStates(t *testing.T) {
 
 func TestFolderRefuses(t *testing.T) {
 	d, dir, _ := folder(t, []string{"glance.nix", "redis.nix", "loose.nix", "new.nix"}, list)
-	ctx := t.Context()
 
 	var unmanaged *UnmanagedError
-	if err := d.SetState(ctx, "loose.nix", Manual); !errors.As(err, &unmanaged) || unmanaged.Reason != UnmanagedNoGroup {
+	if err := set(t, d, "loose.nix", Manual); !errors.As(err, &unmanaged) || unmanaged.Reason != UnmanagedNoGroup {
 		t.Errorf("a file of two containers without a group: %v, want UnmanagedError noGroup", err)
 	}
 	var dependents *DependentsError
-	if err := d.SetState(ctx, "redis.nix", Disabled); !errors.As(err, &dependents) || !slices.Equal(dependents.Names, []string{"app"}) {
+	if err := set(t, d, "redis.nix", Disabled); !errors.As(err, &dependents) || !slices.Equal(dependents.Names, []string{"app"}) {
 		t.Errorf("Disabled with a container outside needing it: %v, want DependentsError app", err)
 	}
-	if err := d.SetState(ctx, "redis.nix", Manual); err != nil {
+	if err := set(t, d, "redis.nix", Manual); err != nil {
 		t.Errorf("Manual with a container outside needing it: %v, want nil (it still starts it)", err)
 	}
-	if err := d.SetState(ctx, "new.nix", Manual); err != nil {
+	if err := set(t, d, "new.nix", Manual); err != nil {
 		t.Errorf("Manual on a file not built yet: %v, want nil (the module reads its containers)", err)
 	}
 	for _, name := range []string{"gone.nix", "../stack/glance.nix", "sysdeck.json"} {
-		if err := d.SetState(ctx, name, Manual); !errors.Is(err, ErrNotManaged) {
-			t.Errorf("SetState(%s) = %v, want ErrNotManaged", name, err)
+		if err := set(t, d, name, Manual); !errors.Is(err, ErrNotManaged) {
+			t.Errorf("set(%s) = %v, want ErrNotManaged", name, err)
 		}
 	}
-	if err := d.SetState(ctx, "glance.nix", "off"); !errors.Is(err, ErrUnknownState) {
+	if err := set(t, d, "glance.nix", "off"); !errors.Is(err, ErrUnknownState) {
 		t.Errorf("an unknown state: %v", err)
 	}
 	if got := statesJSON(t, dir); got != "{\n  \"manual\": [\n    \"new.nix\",\n    \"redis.nix\"\n  ]\n}\n" {
@@ -201,10 +205,57 @@ func TestFolderDropsGoneFiles(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, StatesFile), []byte(stale), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := d.SetState(t.Context(), "glance.nix", Manual); err != nil {
+	if err := set(t, d, "glance.nix", Manual); err != nil {
 		t.Fatal(err)
 	}
 	if got, want := statesJSON(t, dir), "{\n  \"manual\": [\n    \"glance.nix\",\n    \"redis.nix\"\n  ]\n}\n"; got != want {
 		t.Errorf("sysdeck.json = %s, want %s: files no longer in the folder dropped", got, want)
+	}
+}
+
+func TestFolderApply(t *testing.T) {
+	d, dir, _ := folder(t, []string{"glance.nix", "redis.nix", "app.nix"}, list)
+	ctx := t.Context()
+	glance := filepath.Join(dir, "glance.nix")
+	if err := os.Chmod(glance, 0o640); err != nil {
+		t.Fatal(err)
+	}
+
+	// One refusal writes nothing: neither the files nor the states.
+	err := d.Apply(ctx, Changes{
+		Files:  map[string]string{"glance.nix": "{ x = 1; }\n"},
+		States: map[string]State{"glance.nix": Manual, "redis.nix": Disabled},
+	})
+	var dependents *DependentsError
+	if !errors.As(err, &dependents) || dependents.File != "redis.nix" {
+		t.Fatalf("Apply = %v, want DependentsError for redis.nix", err)
+	}
+	if got, _ := d.Read("glance.nix"); got != "{ }\n" {
+		t.Errorf("glance.nix after a refusal = %q, want it as it was", got)
+	}
+	if _, err := os.Stat(filepath.Join(dir, StatesFile)); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("sysdeck.json after a refusal: %v, want none", err)
+	}
+	if err := d.Apply(ctx, Changes{Files: map[string]string{"gone.nix": "{ }"}}); !errors.Is(err, ErrNotManaged) {
+		t.Errorf("Apply to a file not in the folder = %v, want ErrNotManaged", err)
+	}
+
+	if err := d.Apply(ctx, Changes{
+		Files:  map[string]string{"glance.nix": "{ x = 1; }\n"},
+		States: map[string]State{"glance.nix": Manual},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := d.Read("glance.nix"); err != nil || got != "{ x = 1; }\n" {
+		t.Errorf("Read after Apply = %q, %v", got, err)
+	}
+	if info, _ := os.Stat(glance); info.Mode().Perm() != 0o640 {
+		t.Errorf("mode after Apply = %v, want the old one, 0640", info.Mode().Perm())
+	}
+	if entries, _ := os.ReadDir(dir); len(entries) != 4 {
+		t.Errorf("the folder holds %d files, want 4: no temporary left", len(entries))
+	}
+	if got := statesJSON(t, dir); got != "{\n  \"manual\": [\n    \"glance.nix\"\n  ]\n}\n" {
+		t.Errorf("sysdeck.json = %s", got)
 	}
 }

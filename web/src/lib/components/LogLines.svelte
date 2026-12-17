@@ -48,7 +48,7 @@
 	<div class="log-lines {className}" bind:this={box} onscroll={scrolled} role="log">
 		{@render children()}
 	</div>
-	{#if pill}<span class="pill log-pill" aria-hidden="true">{@render pill()}</span>{/if}
+	{#if pill}<span class="pill pill-text log-pill" aria-hidden="true">{@render pill()}</span>{/if}
 </div>
 
 <style>
@@ -75,10 +75,5 @@
 		z-index: 1;
 		align-items: center;
 		gap: 0.375rem;
-		padding: 0.125rem 0.5rem;
-		color: var(--color-muted);
-		font-size: 0.75rem;
-		font-weight: 500;
-		line-height: 1.125rem;
 	}
 </style>

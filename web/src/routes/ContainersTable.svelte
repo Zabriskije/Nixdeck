@@ -1,12 +1,14 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { flow, type Unit, type Usage } from '#lib/api.ts';
+	import { flow, type FolderFile, type Unit, type Usage } from '#lib/api.ts';
 	import Button from '#lib/components/Button.svelte';
 	import Card from '#lib/components/Card.svelte';
 	import CardHead from '#lib/components/CardHead.svelte';
 	import Filter from '#lib/components/Filter.svelte';
 	import Meter from '#lib/components/Meter.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
+	import StatePill from '#lib/components/StatePill.svelte';
+	import FileDot from '#lib/components/FileDot.svelte';
 	import Table from '#lib/components/Table.svelte';
 	import Tooltip from '#lib/components/Tooltip.svelte';
 	import UnitActions from '#lib/components/UnitActions.svelte';
@@ -16,6 +18,7 @@
 		ContainerIcon,
 		CpuIcon,
 		DiskIoIcon,
+		EditIcon,
 		MemoryIcon,
 		NameIcon,
 		NetIcon,
@@ -24,6 +27,7 @@
 	} from '#lib/icons.ts';
 	import { live } from '#lib/live.svelte.ts';
 	import Unmanaged from '#lib/components/Unmanaged.svelte';
+	import { files, fileTitle, stackPath } from '#lib/files.svelte.ts';
 	import { detailPath, displayName, unitState } from '#lib/units.ts';
 
 	type Key = 'name' | 'cpu' | 'memory' | 'disk' | 'net';
@@ -46,11 +50,17 @@
 	});
 
 	/** A click on a row, not on its buttons or menu and not ending a selection, opens it. */
-	function open(e: MouseEvent, unit: Unit) {
+	function open(e: MouseEvent, href: string) {
 		const target = e.target as HTMLElement;
 		if (target.closest('button, a, [popover], .actions-cell') || getSelection()?.toString()) return;
-		goto(detailPath(unit, live.units.values()));
+		goto(href);
 	}
+
+	files.load();
+
+	/** A container, or a file Disabled, whose containers the system does not have. */
+	type Row = { unit: Unit; off?: undefined } | { unit?: undefined; off: FolderFile };
+	const rowName = (r: Row) => (r.unit ? displayName(r.unit) : fileTitle(r.off.name));
 	// Undefined: the default, by name, with no header marked.
 	let sort = $state<{ key: Key; desc: boolean }>();
 
@@ -63,34 +73,41 @@
 		net: (u) => flow(usage(u)?.net)
 	};
 
-	const rows = $derived.by(() => {
+	const rows = $derived.by((): Row[] => {
 		const needle = filter.trim().toLowerCase();
-		const list = [...live.units.values()].filter(
-			(u) =>
-				!needle ||
-				u.name.toLowerCase().includes(needle) ||
-				u.description.toLowerCase().includes(needle)
-		);
+		const list: Row[] = [
+			...[...live.units.values()]
+				.filter(
+					(u) =>
+						!needle ||
+						u.name.toLowerCase().includes(needle) ||
+						u.description.toLowerCase().includes(needle)
+				)
+				.map((unit) => ({ unit })),
+			...files.disabled
+				.filter((f) => !needle || f.name.toLowerCase().includes(needle))
+				.map((off) => ({ off }))
+		];
 		const { key, desc } = sort ?? { key: 'name', desc: false };
 		const sign = desc ? -1 : 1;
 		// By the name shown: the full one would put docker.service after docker-caddy.service.
 		if (key === 'name') {
 			return list.sort((a, b) => {
-				const [x, y] = [displayName(a), displayName(b)];
+				const [x, y] = [rowName(a), rowName(b)];
 				return sign * (x < y ? -1 : x > y ? 1 : 0);
 			});
 		}
-		// Containers without a number go last either way.
+		// Rows without a number go last either way.
 		return list.sort((a, b) => {
-			const x = sortValue[key](a);
-			const y = sortValue[key](b);
+			const x = a.unit && sortValue[key](a.unit);
+			const y = b.unit && sortValue[key](b.unit);
 			if (x === undefined || y === undefined) return x === y ? 0 : x === undefined ? 1 : -1;
 			return sign * (x - y);
 		});
 	});
 
 	const widest = $derived.by(() => {
-		const used = rows.map(usage).filter((u) => u !== undefined);
+		const used = rows.map((r) => r.unit && usage(r.unit)).filter((u) => u !== undefined);
 		return {
 			cpu: longest(used.map((u) => percent(u.cpu))),
 			memory: longest(used.map((u) => bytes(u.memory)))
@@ -160,65 +177,94 @@
 				</tr>
 			</thead>
 			<tbody>
-				{#each rows as unit (unit.name)}
-					{@const use = usage(unit)}
-					{@const state = unitState(unit)}
-					<tr
-						class:idle={state === 'idle'}
-						style:--row-height="{rowHeight}px"
-						onclick={(e) => open(e, unit)}
-					>
-						<td class="col-name">
-							<span class="name">
-								<UnitDot {unit} />
-								<Tooltip
-									text={unit.description || undefined}
-									whole={[displayName(unit), unit.description].filter(Boolean).join(': ')}
-								>
-									<a class="text ellipsis" href={detailPath(unit, live.units.values())}
-										>{displayName(unit)}</a
-									>
-								</Tooltip>
-								<Unmanaged name={unit.name} />
-							</span>
-						</td>
-						<td class="col-cpu"
-							>{#if use}<Meter value={use.cpu} widest={widest.cpu} />{:else}{@render missing(
-									unit,
-									widest.cpu
-								)}{/if}</td
+				{#each rows as row (row.unit?.name ?? `file:${row.off?.name}`)}
+					{#if row.off}
+						{@const href = stackPath(row.off.name)}
+						<tr class="idle" style:--row-height="{rowHeight}px" onclick={(e) => open(e, href)}>
+							<td class="col-name">
+								<span class="name">
+									<FileDot file={row.off} />
+									<a class="text ellipsis" {href}>{fileTitle(row.off.name)}</a>
+									<StatePill state="disabled" />
+								</span>
+							</td>
+							<td class="col-cpu"><Meter value={0} label={none} widest={widest.cpu} idle /></td>
+							<td class="col-memory"
+								><Meter value={0} label={none} widest={widest.memory} idle /></td
+							>
+							<td class="col-disk tabular"><span class="missing">{none}</span></td>
+							<td class="col-net tabular"><span class="missing">{none}</span></td>
+							<td class="col-actions actions-cell">
+								<span class="off-actions">
+									<Tooltip text="Edit">
+										<Button {href} variant="ghost" size="small-square" aria-label="Edit"
+											><EditIcon /></Button
+										>
+									</Tooltip>
+								</span>
+							</td>
+						</tr>
+					{:else}
+						{@const unit = row.unit}
+						{@const use = usage(unit)}
+						{@const state = unitState(unit)}
+						{@const href = detailPath(unit, live.units.values())}
+						<tr
+							class:idle={state === 'idle'}
+							style:--row-height="{rowHeight}px"
+							onclick={(e) => open(e, href)}
 						>
-						<td class="col-memory">
-							{#if use}
-								<Meter
-									value={memoryTotal ? (use.memory / memoryTotal) * 100 : 0}
-									label={bytes(use.memory)}
-									widest={widest.memory}
-								/>
-							{:else}
-								{@render missing(unit, widest.memory)}
-							{/if}
-						</td>
-						<td class="col-disk tabular">
-							{#if use?.disk}
-								<Tooltip text="Read {rate(use.disk.in)} · Write {rate(use.disk.out)}">
-									<span>{rate(use.disk.in + use.disk.out)}</span>
-								</Tooltip>
-							{:else}
-								{@render missing(unit)}
-							{/if}
-						</td>
-						<td class="col-net tabular">
-							{#if use?.net}
-								<Tooltip text="Received {rate(use.net.in)} · Sent {rate(use.net.out)}">
-									<span>{rate(use.net.in + use.net.out)}</span>
-								</Tooltip>
-							{:else}
-								{@render missing(unit)}
-							{/if}
-						</td>
-						<td class="col-actions actions-cell"><UnitActions {unit} fold /></td>
-					</tr>
+							<td class="col-name">
+								<span class="name">
+									<UnitDot {unit} />
+									<Tooltip
+										text={unit.description || undefined}
+										whole={[displayName(unit), unit.description].filter(Boolean).join(': ')}
+									>
+										<a class="text ellipsis" {href}>{displayName(unit)}</a>
+									</Tooltip>
+									<StatePill state={files.fileOf(unit.name)?.state} />
+									<Unmanaged name={unit.name} />
+								</span>
+							</td>
+							<td class="col-cpu"
+								>{#if use}<Meter value={use.cpu} widest={widest.cpu} />{:else}{@render missing(
+										unit,
+										widest.cpu
+									)}{/if}</td
+							>
+							<td class="col-memory">
+								{#if use}
+									<Meter
+										value={memoryTotal ? (use.memory / memoryTotal) * 100 : 0}
+										label={bytes(use.memory)}
+										widest={widest.memory}
+									/>
+								{:else}
+									{@render missing(unit, widest.memory)}
+								{/if}
+							</td>
+							<td class="col-disk tabular">
+								{#if use?.disk}
+									<Tooltip text="Read {rate(use.disk.in)} · Write {rate(use.disk.out)}">
+										<span>{rate(use.disk.in + use.disk.out)}</span>
+									</Tooltip>
+								{:else}
+									{@render missing(unit)}
+								{/if}
+							</td>
+							<td class="col-net tabular">
+								{#if use?.net}
+									<Tooltip text="Received {rate(use.net.in)} · Sent {rate(use.net.out)}">
+										<span>{rate(use.net.in + use.net.out)}</span>
+									</Tooltip>
+								{:else}
+									{@render missing(unit)}
+								{/if}
+							</td>
+							<td class="col-actions actions-cell"><UnitActions {unit} fold /></td>
+						</tr>
+					{/if}
 				{/each}
 			</tbody>
 		</Table>
@@ -387,5 +433,11 @@
 	.actions-cell {
 		padding-inline: 1rem 0.75rem;
 		cursor: default;
+	}
+
+	/* Where the menu's button sits in the other rows. */
+	.off-actions {
+		display: flex;
+		justify-content: end;
 	}
 </style>

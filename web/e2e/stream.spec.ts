@@ -12,7 +12,8 @@ test('the first view asks for nothing, and the stream opens once', async ({ page
 	await expect(page.locator('svg path.line').first()).toBeVisible();
 	// A few readings come meanwhile: none of them may open the stream again.
 	await page.waitForTimeout(6_000);
-	expect(asked.filter((p) => p !== '/api/files')).toEqual(['/api/events']);
+	// The containers' files and folder are asked for apart.
+	expect(asked.filter((p) => p !== '/api/files' && p !== '/api/folder')).toEqual(['/api/events']);
 });
 
 test('the stream sends only the points the page lacks', async ({ page }) => {

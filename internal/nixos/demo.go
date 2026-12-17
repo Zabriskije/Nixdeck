@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"maps"
-	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -27,18 +26,26 @@ type Demo struct {
 	waiting []chan struct{}
 }
 
-// NewDemo makes the files of all the demo's containers but jellyfin, declared elsewhere.
+// demoDir is where the demo's folder would be.
+const demoDir = "/home/demo/nixos/containers"
+
+// NewDemo makes the files of all the demo's containers but jellyfin, declared elsewhere, with
+// grafana Manual, and a group Disabled, homepage, whose containers are not in the system.
 func NewDemo() *Demo {
-	d := &Demo{paths: map[string]string{}, files: map[string]string{}, states: map[string]State{}, run: systemd.Run{State: systemd.Idle}}
+	d := &Demo{
+		paths:  map[string]string{},
+		files:  map[string]string{},
+		states: map[string]State{"grafana.nix": Manual, "homepage.nix": Disabled},
+		run:    systemd.Run{State: systemd.Idle},
+	}
 	for name, image := range map[string]string{
 		"caddy":   "caddy:2",
 		"glance":  "glanceapp/glance",
 		"grafana": "grafana/grafana",
 		"immich":  "ghcr.io/immich-app/immich-server",
 	} {
-		unit := "docker-" + name + ".service"
-		d.paths[unit] = "/home/demo/nixos/containers/" + name + ".nix"
-		d.files[unit] = fmt.Sprintf(`{ ... }:
+		d.paths["docker-"+name+".service"] = demoDir + "/" + name + ".nix"
+		d.files[name+".nix"] = fmt.Sprintf(`{ ... }:
 {
   virtualisation.oci-containers.containers.%s = {
     image = %q;
@@ -48,6 +55,26 @@ func NewDemo() *Demo {
 }
 `, name, image, name)
 	}
+	d.files["homepage.nix"] = `{ ... }:
+{
+  virtualisation.oci-containers.containers = {
+    homepage-web = {
+      image = "ghcr.io/gethomepage/homepage";
+      dependsOn = [ "homepage-db" ];
+      extraOptions = [ "--network=homepage" ];
+    };
+    homepage-db = {
+      image = "postgres:16";
+      volumes = [ "/srv/homepage/db:/var/lib/postgresql/data" ];
+    };
+  };
+  systemd.targets.homepage = {
+    wantedBy = [ "multi-user.target" ];
+  };
+  systemd.services.docker-homepage-web.partOf = [ "homepage.target" ];
+  systemd.services.docker-homepage-db.partOf = [ "homepage.target" ];
+}
+`
 	return d
 }
 
@@ -55,23 +82,36 @@ func (d *Demo) Paths() map[string]string {
 	return maps.Clone(d.paths)
 }
 
-func (d *Demo) Read(unit string) (string, error) {
+func (d *Demo) Path() string { return demoDir }
+
+func (d *Demo) Read(name string) (string, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	content, ok := d.files[unit]
+	content, ok := d.files[name]
 	if !ok {
-		return "", ErrNotManaged
+		return "", &NotInFolderError{name}
 	}
 	return content, nil
 }
 
-func (d *Demo) Write(unit, content string) error {
+func (d *Demo) Apply(_ context.Context, c Changes) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	if _, ok := d.files[unit]; !ok {
-		return ErrNotManaged
+	for name := range c.Files {
+		if _, ok := d.files[name]; !ok {
+			return &NotInFolderError{name}
+		}
 	}
-	d.files[unit] = content
+	for name, state := range c.States {
+		if state != Autostart && state != Manual && state != Disabled {
+			return fmt.Errorf("%s: %w", name, ErrUnknownState)
+		}
+		if _, ok := d.files[name]; !ok {
+			return &NotInFolderError{name}
+		}
+	}
+	maps.Copy(d.files, c.Files)
+	maps.Copy(d.states, c.States)
 	return nil
 }
 
@@ -90,9 +130,9 @@ func (d *Demo) Start(ctx context.Context) (systemd.Run, error) {
 	d.run = systemd.Run{State: systemd.Running, Started: time.Now()}
 	d.lines = nil
 	broken, problem := "", (*Problem)(nil)
-	for unit, content := range d.files {
+	for name, content := range d.files {
 		if p := pairs(content); p != nil {
-			broken, problem = d.paths[unit], p
+			broken, problem = demoDir+"/"+name, p
 		}
 	}
 	go d.play(context.WithoutCancel(ctx), broken, problem)
@@ -193,34 +233,24 @@ func (d *Demo) Follow(ctx context.Context, started time.Time, last int) (journal
 	return journal.Page{Lines: past}, out, nil
 }
 
-// List gives one file per container, each a container alone.
+// List gives the folder's files: each a container alone, but homepage, a group Disabled, so not
+// built.
 func (d *Demo) List() ([]File, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	var out []File
-	for unit, path := range d.paths {
-		name := strings.TrimSuffix(strings.TrimPrefix(unit, "docker-"), ".service")
-		state := d.states[filepath.Base(path)]
+	for name := range d.files {
+		state := d.states[name]
 		if state == "" {
 			state = Autostart
 		}
-		out = append(out, File{Name: filepath.Base(path), Path: path, State: state, Built: true, Containers: []string{name}})
+		f := File{Name: name, Path: demoDir + "/" + name, State: state, Containers: []string{}}
+		if name != "homepage.nix" {
+			f.Built = true
+			f.Containers = []string{strings.TrimSuffix(name, ".nix")}
+		}
+		out = append(out, f)
 	}
 	slices.SortFunc(out, func(a, b File) int { return strings.Compare(a.Name, b.Name) })
 	return out, nil
-}
-
-func (d *Demo) SetState(_ context.Context, name string, state State) error {
-	if state != Autostart && state != Manual && state != Disabled {
-		return ErrUnknownState
-	}
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	for _, path := range d.paths {
-		if filepath.Base(path) == name {
-			d.states[name] = state
-			return nil
-		}
-	}
-	return ErrNotManaged
 }

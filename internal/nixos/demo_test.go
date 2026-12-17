@@ -24,7 +24,7 @@ func TestDemoRebuild(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			d := NewDemo()
-			if err := d.Write("docker-caddy.service", c.edit); err != nil {
+			if err := d.Apply(ctx, Changes{Files: map[string]string{"caddy.nix": c.edit}}); err != nil {
 				t.Fatal(err)
 			}
 			run, err := d.Start(ctx)

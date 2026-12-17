@@ -160,6 +160,16 @@ hr {
 	box-shadow: var(--shadow-xs);
 }
 
+/* A pill's words: a day, a state. */
+.pill-text {
+	padding: 0.125rem 0.5rem;
+	color: var(--color-muted);
+	font-size: 0.75rem;
+	font-weight: 500;
+	line-height: 1.125rem;
+	white-space: nowrap;
+}
+
 /* Read by screen readers, not drawn. */
 
 .sr-only {

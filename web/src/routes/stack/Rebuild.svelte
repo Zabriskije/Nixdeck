@@ -1,5 +1,5 @@
-<!-- The rebuild started from this page, or one already running when it opened: its output as it
-comes, and how it ended, over the card it sits in. Once its state has scrolled away, the pill keeps
+<!-- The rebuild started from this page, or the last one when the page opened, if it runs or
+failed: its output as it comes, and how it ended, over the card it sits in. Once its state has scrolled away, the pill keeps
 it in view; once it ends, it can be closed. -->
 <script lang="ts">
 	import type { Run } from '#lib/api.ts';
@@ -7,11 +7,17 @@ it in view; once it ends, it can be closed. -->
 	import LogLines from '#lib/components/LogLines.svelte';
 	import { AlertIcon, CloseIcon, DoneIcon, RebuiltIcon } from '#lib/icons.ts';
 
-	let { run = $bindable() }: { run: Run | null } = $props();
+	let {
+		run = $bindable(),
+		closed = $bindable(false)
+	}: {
+		run: Run | null;
+		/** The output was put away; it opens again with the next run. */
+		closed?: boolean;
+	} = $props();
 
 	type Line = { t: number; msg: string; c: string };
 	let lines = $state<Line[]>([]);
-	let closed = $state(false);
 
 	let box = $state<HTMLElement>();
 	let head = $state<HTMLElement>();
@@ -30,7 +36,8 @@ it in view; once it ends, it can be closed. -->
 		let first = true;
 		source.addEventListener('run', (e) => {
 			const now: Run = JSON.parse(e.data);
-			if (first && started === undefined && now.state !== 'running') {
+			// On opening, a run that ended well is not shown: one that failed is, until another.
+			if (first && started === undefined && now.state !== 'running' && now.state !== 'failed') {
 				source.close();
 				return;
 			}
@@ -39,9 +46,12 @@ it in view; once it ends, it can be closed. -->
 				closed = false;
 				away = false;
 			}
+			const opening = first;
 			first = false;
 			run = now;
-			if (now.state !== 'running') source.close();
+			// For a run already ended, its output comes after this state, and the stream ends with
+			// the state again.
+			if (!opening && now.state !== 'running') source.close();
 		});
 		const add = (more: Line[]) => (lines = [...lines, ...more]);
 		source.addEventListener('past', (e) => add(JSON.parse(e.data).lines));

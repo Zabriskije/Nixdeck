@@ -5,7 +5,7 @@ import { expect, holdBack, test } from './fixtures.ts';
 const pages: [string, (page: Page) => Locator][] = [
 	['/', (page) => page.getByRole('link', { name: 'caddy', exact: true })],
 	['/containers/caddy', (page) => page.locator('.log-view .line').first()],
-	['/containers/caddy/edit', (page) => page.locator('.cm-content')],
+	['/stack', (page) => page.locator('.cm-content')],
 	['/settings/account', (page) => page.getByText('This browser')]
 ];
 
@@ -38,8 +38,8 @@ async function offCenter(inner: Locator, outer: Locator) {
 }
 
 test('a placeholder spinner sits in the middle of what waits', async ({ page }) => {
-	const file = await holdBack(page, /\/api\/units\/[^/]+\/file$/);
-	await page.goto('/containers/caddy/edit');
+	const file = await holdBack(page, /\/api\/folder\/[^/]+$/);
+	await page.goto('/stack');
 	const spinner = page.locator('.edit-file [role=status]');
 	await expect(spinner).toBeVisible();
 	const off = await offCenter(spinner, page.locator('.edit-file'));
@@ -77,4 +77,17 @@ test('a chart’s tip stays inside the window at its edges', async ({ page, hasT
 		expect(t.x).toBeGreaterThanOrEqual(0);
 		expect(t.x + t.width).toBeLessThanOrEqual(width);
 	}
+});
+
+test('a pill beside a title leaves the title’s line as it is', async ({ page }) => {
+	const line = async (file: string) => {
+		await page.goto(`/stack?file=${file}`);
+		const heading = page.getByRole('heading', { level: 2 });
+		await expect(page.locator('.cm-content')).toBeVisible();
+		const box = (await heading.boundingBox())!;
+		const title = (await heading.locator('.title').boundingBox())!;
+		return { height: box.height, title: title.y - box.y };
+	};
+	// grafana is Manual in the demo, caddy Autostart: only the first has a pill.
+	expect(await line('grafana.nix')).toEqual(await line('caddy.nix'));
 });

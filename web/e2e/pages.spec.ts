@@ -1,5 +1,5 @@
 // Every page opens and shows what it is for, without an error.
-import { expect, test } from './fixtures.ts';
+import { expect, row, test } from './fixtures.ts';
 
 test('home', async ({ page }) => {
 	await page.goto('/');
@@ -20,10 +20,20 @@ test('a container that is not there', async ({ page }) => {
 	await expect(page.getByText('No container named “nope”.')).toBeVisible();
 });
 
-test('the editor', async ({ page }) => {
-	await page.goto('/containers/caddy/edit');
+test('the Stack Editor', async ({ page }) => {
+	await page.goto('/stack');
+	await expect(page.getByRole('heading', { name: 'Stack Editor' })).toBeVisible();
 	await expect(page.locator('.cm-content')).toContainText('virtualisation.oci-containers');
-	await expect(page.getByRole('button', { name: 'Save and rebuild' })).toBeEnabled();
+	await expect(page.getByRole('button', { name: 'Rebuild', exact: true })).toBeEnabled();
+});
+
+test('a file Disabled stays in the list, and opens in the Stack Editor', async ({ page }) => {
+	await page.goto('/');
+	const homepage = row(page, 'homepage');
+	await expect(homepage.getByText('Disabled', { exact: true })).toBeVisible();
+	await homepage.getByRole('link', { name: 'homepage', exact: true }).click();
+	await expect(page).toHaveURL(/\/stack\?file=homepage\.nix$/);
+	await expect(page.locator('.cm-content')).toContainText('homepage-web');
 });
 
 test('the settings', async ({ page }) => {

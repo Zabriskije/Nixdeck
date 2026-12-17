@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/zabriskije/sysdeck/internal/nixos"
+	"github.com/zabriskije/sysdeck/internal/systemd"
 )
 
 func send(t *testing.T, h http.Handler, method, target, body string) *httptest.ResponseRecorder {
@@ -22,9 +23,7 @@ func TestNixOff(t *testing.T) {
 	for _, c := range []struct{ method, path string }{
 		{"GET", "/api/files"},
 		{"GET", "/api/folder"},
-		{"PUT", "/api/folder/caddy.nix/state"},
-		{"GET", "/api/units/docker-caddy.service/file"},
-		{"PUT", "/api/units/docker-caddy.service/file"},
+		{"GET", "/api/folder/caddy.nix"},
 		{"POST", "/api/check"},
 		{"POST", "/api/rebuild"},
 		{"GET", "/api/rebuild"},
@@ -42,17 +41,11 @@ func TestFilesAndRebuild(t *testing.T) {
 	if rec := send(t, h, "GET", "/api/files", ""); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"docker-caddy.service":"/home/demo/nixos/containers/caddy.nix"`) {
 		t.Errorf("GET /api/files = %d %s", rec.Code, rec.Body.String())
 	}
-	if rec := send(t, h, "PUT", "/api/units/docker-caddy.service/file", `{"content":"{ }\n"}`); rec.Code != http.StatusNoContent {
-		t.Errorf("PUT the file = %d %s", rec.Code, rec.Body.String())
+	if rec := send(t, h, "GET", "/api/folder/caddy.nix", ""); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `virtualisation.oci-containers.containers.caddy`) {
+		t.Errorf("GET a file = %d %s", rec.Code, rec.Body.String())
 	}
-	if rec := send(t, h, "GET", "/api/units/docker-caddy.service/file", ""); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"content":"{ }\n"`) {
-		t.Errorf("GET the file after PUT = %d %s", rec.Code, rec.Body.String())
-	}
-	if rec := send(t, h, "PUT", "/api/units/docker-jellyfin.service/file", `{"content":""}`); rec.Code != http.StatusNotFound {
-		t.Errorf("PUT a file outside the folder = %d, want 404", rec.Code)
-	}
-	if rec := send(t, h, "PUT", "/api/units/docker-caddy.service/file", `{}`); rec.Code != http.StatusBadRequest {
-		t.Errorf("PUT without content = %d, want 400", rec.Code)
+	if rec := send(t, h, "GET", "/api/folder/jellyfin.nix", ""); rec.Code != http.StatusNotFound {
+		t.Errorf("GET a file not in the folder = %d, want 404", rec.Code)
 	}
 
 	if rec := send(t, h, "POST", "/api/check", `{"content":"{ a = 1; }"}`); rec.Code != http.StatusOK || rec.Body.String() != "{\"problem\":null}\n" {
@@ -62,14 +55,28 @@ func TestFilesAndRebuild(t *testing.T) {
 		t.Errorf("POST /api/check, wrong = %d %s", rec.Code, rec.Body.String())
 	}
 
+	if rec := send(t, h, "GET", "/api/folder", ""); !strings.Contains(rec.Body.String(), `"rebuild":{"state":"idle","started":0}`) {
+		t.Errorf("GET /api/folder before any rebuild = %s", rec.Body.String())
+	}
 	if rec := send(t, h, "GET", "/api/rebuild", ""); !strings.Contains(rec.Body.String(), `"state":"idle"`) {
 		t.Errorf("GET /api/rebuild before any = %s", rec.Body.String())
 	}
-	if rec := send(t, h, "POST", "/api/rebuild", ""); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"state":"running"`) {
+	changes := `{"files": {"caddy.nix": "{ }\n"}, "states": {"caddy.nix": "manual"}}`
+	if rec := send(t, h, "POST", "/api/rebuild", changes); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"state":"running"`) {
 		t.Fatalf("POST /api/rebuild = %d %s", rec.Code, rec.Body.String())
 	}
-	if rec := send(t, h, "POST", "/api/rebuild", ""); rec.Code != http.StatusConflict {
+	if rec := send(t, h, "GET", "/api/folder/caddy.nix", ""); !strings.Contains(rec.Body.String(), `"content":"{ }\n"`) {
+		t.Errorf("the file after the rebuild's changes = %s", rec.Body.String())
+	}
+	if rec := send(t, h, "GET", "/api/folder", ""); !strings.Contains(rec.Body.String(), `"name":"caddy.nix","path":"/home/demo/nixos/containers/caddy.nix","state":"manual"`) {
+		t.Errorf("GET /api/folder after the rebuild's changes = %s", rec.Body.String())
+	}
+	// Nothing is written while one runs.
+	if rec := send(t, h, "POST", "/api/rebuild", `{"files": {"caddy.nix": "changed"}}`); rec.Code != http.StatusConflict {
 		t.Errorf("POST /api/rebuild while one runs = %d, want 409", rec.Code)
+	}
+	if rec := send(t, h, "GET", "/api/folder/caddy.nix", ""); strings.Contains(rec.Body.String(), "changed") {
+		t.Errorf("the file was written while a rebuild ran: %s", rec.Body.String())
 	}
 	body := send(t, h, "GET", "/api/rebuild", "").Body.String()
 	for _, want := range []string{"event: run\ndata: {\"state\":\"running\"", "event: past", "Finished Rebuild", "event: run\ndata: {\"state\":\"succeeded\""} {
@@ -79,43 +86,35 @@ func TestFilesAndRebuild(t *testing.T) {
 	}
 }
 
-// fakeFolder answers SetState with err.
+// fakeFolder answers Apply with err.
 type fakeFolder struct {
 	nixos.Folder
 	err error
 }
 
-func (f fakeFolder) SetState(context.Context, string, nixos.State) error { return f.err }
+func (f fakeFolder) Apply(context.Context, nixos.Changes) error { return f.err }
 
-func TestSetState(t *testing.T) {
+func TestRebuildRefuses(t *testing.T) {
 	demo := nixos.NewDemo()
-	h := New(builtUI, &fakeUnits{}, nil, nil, nil, nil, Nix{demo, demo, demo, demo})
-	if rec := send(t, h, "PUT", "/api/folder/caddy.nix/state", `{"state":"manual"}`); rec.Code != http.StatusNoContent {
-		t.Errorf("PUT a state = %d %s", rec.Code, rec.Body.String())
-	}
-	if rec := send(t, h, "GET", "/api/folder", ""); !strings.Contains(rec.Body.String(), `"name":"caddy.nix","path":"/home/demo/nixos/containers/caddy.nix","state":"manual"`) {
-		t.Errorf("GET /api/folder after PUT = %d %s", rec.Code, rec.Body.String())
-	}
-
 	for _, c := range []struct {
 		err  error
 		body string
 		code int
 		want string
 	}{
-		{nil, `{"state":"off"}`, http.StatusBadRequest, "autostart, manual or disabled"},
-		{nixos.ErrNotManaged, `{"state":"manual"}`, http.StatusNotFound, "not in the containers' folder"},
-		{&nixos.UnmanagedError{Reason: nixos.UnmanagedNoGroup}, `{"state":"manual"}`, http.StatusConflict, `"unmanaged":"noGroup"`},
-		{&nixos.DependentsError{Names: []string{"app"}}, `{"state":"disabled"}`, http.StatusConflict, `"dependents":["app"]`},
+		{nil, `{"states": 1}`, http.StatusBadRequest, "by file name"},
+		{nixos.ErrUnknownState, `{}`, http.StatusBadRequest, "autostart, manual or disabled"},
+		{&nixos.NotInFolderError{File: "x.nix"}, `{}`, http.StatusNotFound, `"file":"x.nix"`},
+		{&nixos.UnmanagedError{File: "x.nix", Reason: nixos.UnmanagedNoGroup}, `{}`, http.StatusConflict, `"unmanaged":"noGroup"`},
+		{&nixos.DependentsError{File: "x.nix", Names: []string{"app"}}, `{}`, http.StatusConflict, `"dependents":["app"]`},
 	} {
-		err := c.err
-		if err == nil {
-			err = nixos.ErrUnknownState
-		}
-		h := New(builtUI, &fakeUnits{}, nil, nil, nil, nil, Nix{demo, fakeFolder{err: err}, demo, demo})
-		rec := send(t, h, "PUT", "/api/folder/x.nix/state", c.body)
+		h := New(builtUI, &fakeUnits{}, nil, nil, nil, nil, Nix{demo, fakeFolder{err: c.err}, demo, demo})
+		rec := send(t, h, "POST", "/api/rebuild", c.body)
 		if rec.Code != c.code || !strings.Contains(rec.Body.String(), c.want) {
-			t.Errorf("SetState fails with %v: %d %s, want %d with %s", err, rec.Code, rec.Body.String(), c.code, c.want)
+			t.Errorf("Apply fails with %v: %d %s, want %d with %s", c.err, rec.Code, rec.Body.String(), c.code, c.want)
 		}
+	}
+	if last, _ := demo.Last(t.Context()); last.State != systemd.Idle {
+		t.Errorf("a refused rebuild started one: %s", last.State)
 	}
 }

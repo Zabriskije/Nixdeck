@@ -1,0 +1,108 @@
+// The Stack Editor: drafts of texts and states, discarding them, checking and rebuilding.
+import type { Page } from '@playwright/test';
+import { expect, owned, row, test } from './fixtures.ts';
+import { startServer } from './server.ts';
+
+test.describe.configure({ mode: 'serial' });
+
+const editor = (page: Page) => page.locator('.cm-content');
+const rebuild = (page: Page) => page.getByRole('button', { name: 'Rebuild', exact: true });
+const changed = (page: Page, name: string) =>
+	page.getByRole('navigation', { name: 'Files' }).getByRole('link', { name }).getByLabel('Changed');
+
+/** Opens a file of the folder and writes text at its end. */
+async function append(page: Page, name: string, text: string) {
+	await page.goto(`/stack?file=${name}.nix`);
+	await expect(editor(page)).toContainText('virtualisation.oci-containers');
+	await editor(page).click();
+	await page.keyboard.press('ControlOrMeta+End');
+	await page.keyboard.type(text);
+}
+
+/** Picks a state for the file shown. */
+async function pickState(page: Page, state: string) {
+	await page.getByRole('button', { name: 'State' }).click();
+	await page.getByRole('option', { name: state }).click();
+}
+
+test('changes stay as a draft, and discarding them asks first', async ({ page }) => {
+	const name = owned().edited;
+	await append(page, name, '\n# a draft');
+	await pickState(page, 'Manual');
+	await expect(changed(page, name)).toBeVisible();
+	await page.getByRole('link', { name: 'Home' }).first().click();
+	await expect(page.getByRole('heading', { name: 'Containers' })).toBeVisible();
+	await page.goto(`/stack?file=${name}.nix`);
+	await expect(editor(page)).toContainText('# a draft');
+	await expect(page.getByRole('button', { name: 'State' })).toHaveText('Manual');
+
+	await page.getByRole('button', { name: 'Discard the changes' }).click();
+	const dialog = page.getByRole('dialog', { name: 'Discard the changes?' });
+	await expect(dialog).toBeVisible();
+	await expect(dialog).toBeFocused();
+	// A little above the middle of the window.
+	const box = (await dialog.boundingBox())!;
+	expect(box.y + box.height / 2).toBeLessThan(page.viewportSize()!.height / 2);
+	await dialog.getByRole('button', { name: 'Discard' }).click();
+	await expect(editor(page)).not.toContainText('# a draft');
+	await expect(page.getByRole('button', { name: 'State' })).toHaveText('Autostart');
+	await expect(changed(page, name)).toHaveCount(0);
+});
+
+test('a bracket without its pair keeps the rebuild off', async ({ page }) => {
+	await append(page, owned().edited, '\n{');
+	await expect(rebuild(page)).toBeDisabled();
+});
+
+test('Edit opens the container’s file', async ({ page }) => {
+	await page.goto('/');
+	const caddy = row(page, 'caddy');
+	await caddy.getByRole('button', { name: 'Open menu' }).click();
+	await caddy.getByRole('link', { name: 'Edit', exact: true }).click();
+	await expect(page).toHaveURL(/\/stack\?file=caddy\.nix$/);
+	await expect(page.getByRole('heading', { name: 'caddy', level: 2 })).toBeVisible();
+});
+
+test('a rebuild writes the changes, then shows its output and how it ended', async ({
+	open
+}, info) => {
+	// The rebuild is the whole server's: on the shared one it would cover the others' editors.
+	const server = await startServer(info.parallelIndex, ['-auth', 'none']);
+	const own = await open({ baseURL: server.origin });
+	await append(own, 'caddy', '\n# rebuilt');
+	await pickState(own, 'Manual');
+	await rebuild(own).click();
+	await expect(own.getByText('Rebuilding…', { exact: true }).first()).toBeVisible();
+	await expect(own.getByText('Rebuilt', { exact: true }).first()).toBeVisible({ timeout: 20_000 });
+	await own.getByRole('button', { name: 'Close' }).click();
+	await expect(own.getByText('Rebuilt', { exact: true })).toHaveCount(0);
+	await expect(changed(own, 'caddy')).toHaveCount(0);
+
+	await own.reload();
+	await expect(editor(own)).toContainText('# rebuilt');
+	const heading = own.getByRole('heading', { name: 'caddy', level: 2 });
+	await expect(heading.getByText('Manual', { exact: true })).toBeVisible();
+	await own.goto('/');
+	await expect(row(own, 'caddy').getByText('Manual', { exact: true })).toBeVisible();
+	server.stop();
+});
+
+test('a failed rebuild’s output is there again on opening, and from the title card', async ({
+	open
+}, info) => {
+	const server = await startServer(info.parallelIndex, ['-auth', 'none']);
+	const own = await open({ baseURL: server.origin });
+	// The page keeps such a file from being rebuilt: only another way can.
+	await own.request.post('/api/rebuild', { data: { files: { 'caddy.nix': '{\n' } } });
+	await expect
+		.poll(async () => (await own.request.get('/api/rebuild')).text(), { timeout: 20_000 })
+		.toContain('"state":"failed"');
+	await own.goto('/stack');
+	const output = own.locator('.rebuild').getByText('error:', { exact: false }).first();
+	await expect(output).toBeVisible();
+	await own.getByRole('button', { name: 'Close' }).click();
+	await expect(output).toBeHidden();
+	await own.getByRole('button', { name: 'Last rebuild failed' }).click();
+	await expect(output).toBeVisible();
+	server.stop();
+});

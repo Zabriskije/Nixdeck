@@ -3,6 +3,7 @@ package server
 import (
 	"encoding/json"
 	"errors"
+	"io"
 	"log/slog"
 	"net/http"
 	"time"
@@ -25,7 +26,7 @@ func (n Nix) on() bool {
 	return n.Files != nil && n.Folder != nil && n.Check != nil && n.Rebuild != nil
 }
 
-// maxFile is the largest file the app takes to write.
+// maxFile is the largest file the app takes to check.
 const maxFile = 1 << 20
 
 // run is a rebuild as the API gives it: its state and when it started, in milliseconds since
@@ -62,36 +63,6 @@ func listFiles(n Nix) http.HandlerFunc {
 	}
 }
 
-func readFile(n Nix) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		if nixOff(w, n) {
-			return
-		}
-		name := r.PathValue("name")
-		content, err := n.Files.Read(name)
-		if !fileDone(w, name, err) {
-			return
-		}
-		writeJSON(w, http.StatusOK, map[string]string{"path": n.Files.Paths()[name], "content": content})
-	}
-}
-
-func writeFile(n Nix) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		if nixOff(w, n) {
-			return
-		}
-		content, ok := fileText(w, r)
-		if !ok {
-			return
-		}
-		name := r.PathValue("name")
-		if fileDone(w, name, n.Files.Write(name, content)) {
-			w.WriteHeader(http.StatusNoContent)
-		}
-	}
-}
-
 // checkFile answers what is wrong in a file's text, if anything: {"problem": null} when nothing.
 func checkFile(n Nix) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -124,21 +95,8 @@ func fileText(w http.ResponseWriter, r *http.Request) (string, bool) {
 	return *body.Content, true
 }
 
-// fileDone answers a failed read or write of a file, and reports whether it succeeded.
-func fileDone(w http.ResponseWriter, name string, err error) bool {
-	switch {
-	case err == nil:
-		return true
-	case errors.Is(err, nixos.ErrNotManaged):
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not in the containers' folder"})
-	default:
-		slog.Error("the container's file", "unit", name, "error", err)
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "could not read or write the file"})
-	}
-	return false
-}
-
-// listFolder answers the folder's files, what each declares and its state.
+// listFolder answers where the folder is, its files, what each declares and its state, and the
+// last rebuild.
 func listFolder(n Nix) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if nixOff(w, n) {
@@ -150,56 +108,64 @@ func listFolder(n Nix) http.HandlerFunc {
 			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "could not read the folder"})
 			return
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"files": files})
+		// The last rebuild comes along, so a page shows it with the files rather than after.
+		last, err := n.Rebuild.Last(r.Context())
+		if err != nil {
+			slog.Error("read the rebuild", "error", err)
+			last = systemd.Run{State: systemd.Idle}
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"folder": n.Folder.Path(), "files": files, "rebuild": toRun(last)})
 	}
 }
 
-// setState writes a file's state, {"state": "autostart" | "manual" | "disabled"}, for the next
-// rebuild.
-func setState(n Nix) http.HandlerFunc {
+// readFolderFile answers a file of the folder, by its name.
+func readFolderFile(n Nix) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if nixOff(w, n) {
 			return
 		}
-		var body struct {
-			State nixos.State `json:"state"`
-		}
-		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<10)).Decode(&body); err != nil {
-			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "state: autostart, manual or disabled"})
-			return
-		}
 		name := r.PathValue("file")
-		err := n.Folder.SetState(r.Context(), name, body.State)
-		var unmanaged *nixos.UnmanagedError
-		var dependents *nixos.DependentsError
+		content, err := n.Folder.Read(name)
 		switch {
 		case err == nil:
-			slog.Info("state set", "file", name, "state", body.State)
-			w.WriteHeader(http.StatusNoContent)
-		case errors.Is(err, nixos.ErrUnknownState):
-			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "state: autostart, manual or disabled"})
+			writeJSON(w, http.StatusOK, map[string]string{"content": content})
 		case errors.Is(err, nixos.ErrNotManaged):
-			writeJSON(w, http.StatusNotFound, map[string]string{"error": "not in the containers' folder"})
-		case errors.As(err, &unmanaged):
-			writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error(), "unmanaged": unmanaged.Reason})
-		case errors.As(err, &dependents):
-			writeJSON(w, http.StatusConflict, map[string]any{"error": err.Error(), "dependents": dependents.Names})
+			writeJSON(w, http.StatusNotFound, map[string]string{"error": err.Error(), "file": name})
 		default:
-			slog.Error("set a file's state", "file", name, "error", err)
-			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "could not write the state"})
+			slog.Error("read a file of the folder", "file", name, "error", err)
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "could not read the file"})
 		}
 	}
 }
 
+// maxChanges is the most the app takes to write before a rebuild, files and states together.
+const maxChanges = 16 << 20
+
+// startRebuild writes the changes in the body, if any ({"files": {name: text}, "states":
+// {name: state}}), all or none, then starts a rebuild.
 func startRebuild(n Nix) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if nixOff(w, n) {
 			return
 		}
+		var changes nixos.Changes
+		err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxChanges)).Decode(&changes)
+		if err != nil && !errors.Is(err, io.EOF) {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "files and states: by file name, up to 16 MiB"})
+			return
+		}
+		last, err := n.Rebuild.Last(r.Context())
+		if err == nil && last.State == systemd.Running {
+			writeJSON(w, http.StatusConflict, map[string]string{"error": "a rebuild is already running"})
+			return
+		}
+		if !applied(w, n.Folder.Apply(r.Context(), changes)) {
+			return
+		}
 		started, err := n.Rebuild.Start(r.Context())
 		switch {
 		case err == nil:
-			slog.Info("rebuild started")
+			slog.Info("rebuild started", "files", len(changes.Files), "states", len(changes.States))
 			writeJSON(w, http.StatusOK, toRun(started))
 		case errors.Is(err, nixos.ErrRunning):
 			writeJSON(w, http.StatusConflict, map[string]string{"error": "a rebuild is already running"})
@@ -210,6 +176,29 @@ func startRebuild(n Nix) http.HandlerFunc {
 			writeJSON(w, http.StatusBadGateway, map[string]string{"error": "systemd did not start the rebuild"})
 		}
 	}
+}
+
+// applied answers a refused or failed write of the changes, and reports whether it succeeded.
+func applied(w http.ResponseWriter, err error) bool {
+	var outside *nixos.NotInFolderError
+	var unmanaged *nixos.UnmanagedError
+	var dependents *nixos.DependentsError
+	switch {
+	case err == nil:
+		return true
+	case errors.Is(err, nixos.ErrUnknownState):
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "state: autostart, manual or disabled"})
+	case errors.As(err, &outside):
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": err.Error(), "file": outside.File})
+	case errors.As(err, &unmanaged):
+		writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error(), "file": unmanaged.File, "unmanaged": unmanaged.Reason})
+	case errors.As(err, &dependents):
+		writeJSON(w, http.StatusConflict, map[string]any{"error": err.Error(), "file": dependents.File, "dependents": dependents.Names})
+	default:
+		slog.Error("write the changes", "error", err)
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "could not write the changes"})
+	}
+	return false
 }
 
 // rebuildCheck is how often a running rebuild's state is read.

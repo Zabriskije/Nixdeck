@@ -36,14 +36,11 @@
 
 	let {
 		value = $bindable(),
-		problem = $bindable(null),
-		onsave
+		problem = $bindable(null)
 	}: {
 		value: string;
 		/** What is wrong in the text, checked a moment after typing stops. */
 		problem?: Problem | null;
-		/** ⌘S or Ctrl+S. */
-		onsave: () => void;
 	} = $props();
 
 	// The line of the problem, its number in red: where it starts, moved along with the edits.
@@ -217,14 +214,8 @@
 					indentUnit.of('  '),
 					EditorState.tabSize.of(2),
 					keymap.of([
-						{
-							key: 'Mod-s',
-							preventDefault: true,
-							run: () => {
-								onsave();
-								return true;
-							}
-						},
+						// Changes are kept as they are typed: not the browser's "save page".
+						{ key: 'Mod-s', preventDefault: true, run: () => true },
 						indentWithTab,
 						...defaultKeymap,
 						...historyKeymap

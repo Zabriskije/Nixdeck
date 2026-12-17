@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -61,10 +62,21 @@ const (
 
 // Folder is the files of the containers' folder and their states.
 type Folder interface {
+	// Path is the folder on disk.
+	Path() string
 	// List gives the folder's files.
 	List() ([]File, error)
-	// SetState writes a file's state in sysdeck.json, for the next rebuild.
-	SetState(ctx context.Context, name string, state State) error
+	// Read gives a file of the folder.
+	Read(name string) (string, error)
+	// Apply checks every change, then writes them all: the files' texts, and the states in
+	// sysdeck.json, for the next rebuild.
+	Apply(ctx context.Context, c Changes) error
+}
+
+// Changes are new texts and states for files of the folder, by name.
+type Changes struct {
+	Files  map[string]string `json:"files"`
+	States map[string]State  `json:"states"`
 }
 
 var (
@@ -72,16 +84,28 @@ var (
 	ErrUnknownState = errors.New("unknown state")
 )
 
-// UnmanagedError: the file's state is not the app's to change, for Reason (Unmanaged*).
-type UnmanagedError struct{ Reason string }
+// NotInFolderError: the name is not a file of the folder.
+type NotInFolderError struct{ File string }
 
-func (e *UnmanagedError) Error() string { return "the file is not managed: " + e.Reason }
+func (e *NotInFolderError) Error() string { return e.File + " is not in the containers' folder" }
+
+func (e *NotInFolderError) Unwrap() error { return ErrNotManaged }
+
+// UnmanagedError: the file's state is not the app's to change, for Reason (Unmanaged*).
+type UnmanagedError struct{ File, Reason string }
+
+func (e *UnmanagedError) Error() string {
+	return "the state of " + e.File + " is not the app's to change: " + e.Reason
+}
 
 // DependentsError: containers outside the file need its containers, so it cannot be Disabled.
-type DependentsError struct{ Names []string }
+type DependentsError struct {
+	File  string
+	Names []string
+}
 
 func (e *DependentsError) Error() string {
-	return "needed by " + strings.Join(e.Names, ", ")
+	return e.File + " is needed by " + strings.Join(e.Names, ", ")
 }
 
 // StatesFile is the name of the states' file in the folder, which the NixOS module reads.
@@ -155,47 +179,112 @@ func (d *Dir) List() ([]File, error) {
 	return out, nil
 }
 
-func (d *Dir) SetState(ctx context.Context, name string, state State) error {
-	if state != Autostart && state != Manual && state != Disabled {
-		return ErrUnknownState
+func (d *Dir) Path() string { return d.dir }
+
+// inFolder is the path of a file of the folder by its name, when it is one.
+func (d *Dir) inFolder(name string) (string, error) {
+	path := filepath.Join(d.dir, name)
+	if strings.ContainsRune(name, filepath.Separator) || !strings.HasSuffix(name, ".nix") {
+		return "", &NotInFolderError{name}
 	}
+	if info, err := os.Stat(path); err != nil || !info.Mode().IsRegular() {
+		return "", &NotInFolderError{name}
+	}
+	return path, nil
+}
+
+func (d *Dir) Read(name string) (string, error) {
+	path, err := d.inFolder(name)
+	if err != nil {
+		return "", err
+	}
+	data, err := os.ReadFile(path)
+	return string(data), err
+}
+
+func (d *Dir) Apply(ctx context.Context, c Changes) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	if strings.ContainsRune(name, filepath.Separator) || !strings.HasSuffix(name, ".nix") {
-		return ErrNotManaged
+	paths := map[string]string{}
+	for name := range c.Files {
+		path, err := d.inFolder(name)
+		if err != nil {
+			return err
+		}
+		paths[name] = path
 	}
-	if info, err := os.Stat(filepath.Join(d.dir, name)); err != nil || !info.Mode().IsRegular() {
-		return ErrNotManaged
+	if err := d.checkStates(c.States); err != nil {
+		return err
+	}
+	for _, name := range slices.Sorted(maps.Keys(c.Files)) {
+		info, err := os.Stat(paths[name])
+		if err != nil {
+			return err
+		}
+		if err := replace(paths[name], c.Files[name], info.Mode().Perm()); err != nil {
+			return err
+		}
+	}
+	if len(c.States) == 0 {
+		return nil
 	}
 	s, err := readStates(d.dir)
 	if err != nil {
 		return err
 	}
-	f, built := d.files[name]
-	switch {
-	case built && f.Unmanaged != "":
-		return &UnmanagedError{f.Unmanaged}
-	case state == Disabled && len(f.Dependents) > 0:
-		return &DependentsError{f.Dependents}
-	}
-
 	// Files no longer in the folder (renamed or deleted by hand) go too: the rebuild would stop on
 	// them.
-	keep := func(n string) bool {
+	drop := func(n string) bool {
+		_, changed := c.States[n]
 		_, err := os.Stat(filepath.Join(d.dir, n))
-		return n == name || err != nil
+		return changed || err != nil
 	}
-	s.Disabled = slices.DeleteFunc(s.Disabled, keep)
-	s.Manual = slices.DeleteFunc(s.Manual, keep)
-	switch state {
-	case Disabled:
-		s.Disabled = append(s.Disabled, name)
-	case Manual:
-		s.Manual = append(s.Manual, name)
+	s.Disabled = slices.DeleteFunc(s.Disabled, drop)
+	s.Manual = slices.DeleteFunc(s.Manual, drop)
+	for name, state := range c.States {
+		switch state {
+		case Disabled:
+			s.Disabled = append(s.Disabled, name)
+		case Manual:
+			s.Manual = append(s.Manual, name)
+		}
 	}
 	slices.Sort(s.Disabled)
 	slices.Sort(s.Manual)
 	return d.writeStates(ctx, s)
+}
+
+// checkStates refuses a state that is unknown, for a file not in the folder or not managed, or
+// Disabled for a file whose containers others need, unless those are Disabled too.
+func (d *Dir) checkStates(states map[string]State) error {
+	off := map[string]bool{}
+	for name, state := range states {
+		if state == Disabled {
+			for _, c := range d.files[name].Containers {
+				off[c] = true
+			}
+		}
+	}
+	for _, name := range slices.Sorted(maps.Keys(states)) {
+		state := states[name]
+		if state != Autostart && state != Manual && state != Disabled {
+			return fmt.Errorf("%s: %w", name, ErrUnknownState)
+		}
+		if _, err := d.inFolder(name); err != nil {
+			return err
+		}
+		f, built := d.files[name]
+		if built && f.Unmanaged != "" {
+			return &UnmanagedError{name, f.Unmanaged}
+		}
+		if state != Disabled {
+			continue
+		}
+		if needing := slices.DeleteFunc(slices.Clone(f.Dependents), func(c string) bool { return off[c] }); len(needing) > 0 {
+			return &DependentsError{name, needing}
+		}
+	}
+	return nil
 }
 
 func (d *Dir) writeStates(ctx context.Context, s states) error {
