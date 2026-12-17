@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import CodeText from './CodeText.svelte';
 
 	/**
 	 * Shows text over the trigger while a mouse is over it, a finger holds it or the keyboard focuses
@@ -11,6 +12,7 @@
 		whole,
 		children
 	}: {
+		/** Names between backticks show as code. */
 		text?: string;
 		/** Shown instead while the trigger's text is cut short (an .ellipsis in it), with it whole. */
 		whole?: string;
@@ -32,9 +34,27 @@
 		shown = whole && cut && cut.scrollWidth > cut.clientWidth ? whole : text;
 		if (!shown) return;
 		timer = setTimeout(() => {
+			if (bubble) bubble.style.width = '';
 			bubble?.showPopover();
+			fit();
 			then?.();
 		}, delay);
+	}
+
+	/** Narrows the bubble to its widest line: text that wraps leaves it as wide as it may be. */
+	function fit() {
+		if (!bubble?.matches(':popover-open')) return;
+		const range = document.createRange();
+		range.selectNodeContents(bubble);
+		const rects = [...range.getClientRects()];
+		if (!rects.length) return;
+		// Measured as drawn: scaled while it opens.
+		const scale = bubble.getBoundingClientRect().width / bubble.offsetWidth;
+		const line =
+			(Math.max(...rects.map((r) => r.right)) - Math.min(...rects.map((r) => r.left))) / scale;
+		const s = getComputedStyle(bubble);
+		const edges = ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth'] as const;
+		bubble.style.width = `${Math.ceil(line + edges.reduce((sum, k) => sum + parseFloat(s[k]), 0))}px`;
 	}
 
 	function hide() {
@@ -94,7 +114,7 @@
 		id="tooltip-{id}"
 		role="tooltip"
 		popover="manual"
-		style:position-anchor="--tooltip-{id}">{shown ?? text}</span
+		style:position-anchor="--tooltip-{id}"><CodeText text={shown ?? text ?? ''} /></span
 	>
 {:else}
 	{@render children()}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Unit } from './api.ts';
-import { detailPath, displayName, stateName, unitAt, unitState } from './units.ts';
+import { detailPath, displayName, stateName, tally, unitAt, unitState } from './units.ts';
 
 const unit = (active: string): Unit => ({
 	name: 'docker-plex-server.service',
@@ -46,5 +46,20 @@ describe('detailPath and unitAt', () => {
 	it("uses the service's name when two containers share one", () => {
 		expect(detailPath(twin, [caddy, twin])).toBe('/containers/podman-caddy.service');
 		expect(unitAt('podman-caddy.service', [caddy, twin])).toBe(twin);
+	});
+});
+
+describe('tally', () => {
+	const of = (...active: string[]) => active.map((a) => ({ active: a }));
+
+	it('says each state there is, running first and Disabled last', () => {
+		expect(tally(of('active', 'failed', 'active', 'inactive'), 1)).toBe(
+			'2 running, 1 failed, 1 stopped, 1 disabled'
+		);
+		expect(tally(of('failed'), 0)).toBe('1 failed');
+	});
+
+	it('says all are running when they are', () => {
+		expect(tally(of('active', 'active'), 0)).toBe('All running');
 	});
 });

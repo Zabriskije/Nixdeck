@@ -193,13 +193,32 @@ export type FolderFile = {
 	/** The last rebuild imported it, so what follows is known. */
 	built: boolean;
 	containers: string[];
+	/** The containers' services. */
+	units: string[];
 	/** Its target, when the file is a group. */
 	group?: string;
 	/** Why the app may not change its state. */
-	unmanaged?: string;
+	unmanaged?: Unmanaged;
 	dependsOutside?: string[];
-	dependents?: string[];
+	/** The containers outside the file that need its containers. */
+	dependents?: Dependent[];
 };
+
+/**
+ * Why the app may not change a file's state, with the names that show it (internal/nixos
+ * Unmanaged). file is a file of the folder; none when outside it.
+ */
+export type Unmanaged = {
+	reason: 'conditional' | 'shared' | 'dependsOutside' | 'groups' | 'notInGroup' | 'noGroup';
+	mk?: string;
+	container?: string;
+	needs?: string;
+	group?: string;
+	file?: string;
+};
+
+/** A container needing one of a file's containers, with its file in the folder, if there. */
+export type Dependent = { name: string; file?: string };
 
 /** The folder, its files and the last rebuild. */
 export type Folder = { folder: string; files: FolderFile[]; rebuild: Run };

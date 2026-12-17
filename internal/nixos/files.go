@@ -26,11 +26,12 @@ type Dir struct {
 
 // facts is what the last rebuild found in a file of the folder (the NixOS module's `describe`).
 type facts struct {
-	Containers     []string `json:"containers"`
-	Group          string   `json:"group"`
-	DependsOutside []string `json:"dependsOutside"`
-	Dependents     []string `json:"dependents"`
-	Unmanaged      string   `json:"unmanaged"`
+	Containers     []string    `json:"containers"`
+	Units          []string    `json:"units"`
+	Group          string      `json:"group"`
+	DependsOutside []string    `json:"dependsOutside"`
+	Dependents     []Dependent `json:"dependents"`
+	Unmanaged      *Unmanaged  `json:"unmanaged"`
 }
 
 // NewFiles reads the list of files the NixOS module writes: each editable container's service

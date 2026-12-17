@@ -3,7 +3,7 @@
 # tells the app the folder. sysdeck.json, written by the app, names files of the folder:
 #   { "disabled": [ "file.nix" ], "manual": [ "file.nix" ] }
 dir:
-{ config, lib, ... }@args:
+{ lib, ... }@args:
 let
   json = dir + "/sysdeck.json";
   state = if builtins.pathExists json then builtins.fromJSON (builtins.readFile json) else { };
@@ -15,48 +15,7 @@ let
   );
   imported = lib.filter (name: !(lib.elem name disabled)) (lib.attrNames nixFiles);
 
-  # The module a file is, called with the arguments NixOS gives a module. Read only for the names
-  # it declares: taking them from the configuration instead would be a loop.
-  module =
-    name:
-    let
-      f = import (dir + "/${name}");
-    in
-    if lib.isFunction f then
-      f (args // lib.mapAttrs (arg: _: args.${arg} or config._module.args.${arg}) (lib.functionArgs f))
-    else
-      f;
-  # Made by mkIf, mkMerge and the like: what it declares is known only once evaluated.
-  conditional = v: builtins.isAttrs v && v ? _type;
-  plainNames = v: if conditional v then [ ] else lib.attrNames v;
-  mkName =
-    v:
-    {
-      "if" = "mkIf";
-      merge = "mkMerge";
-      override = "mkForce, mkDefault or mkOverride";
-      order = "mkBefore, mkAfter or mkOrder";
-    }
-    .${v._type} or v._type;
-  declares =
-    name:
-    let
-      m = module name;
-      top = if m ? config then m.config else m;
-      containers = top.virtualisation.oci-containers.containers or { };
-      wrapped = lib.filter conditional (
-        [
-          top
-          containers
-        ]
-        ++ lib.optionals (!conditional containers) (lib.attrValues containers)
-      );
-    in
-    {
-      containers = plainNames containers;
-      targets = plainNames (top.systemd.targets or { });
-      wrapper = if wrapped == [ ] then null else mkName (lib.head wrapped);
-    };
+  declares = name: (import ./lib.nix { inherit lib; }).declares args (dir + "/${name}");
   manualFiles = lib.filter (name: lib.elem name imported) manual;
   found = map declares manualFiles;
 

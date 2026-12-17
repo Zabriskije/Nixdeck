@@ -17,10 +17,13 @@ import (
 // working without NixOS: `sysdeck -demo`. Its check finds brackets without their pair, and the
 // rebuild fails on such a file, as a Nix syntax error would.
 type Demo struct {
-	mu      sync.Mutex
-	paths   map[string]string
-	files   map[string]string
-	states  map[string]State
+	mu     sync.Mutex
+	paths  map[string]string
+	files  map[string]string
+	facts  map[string]facts
+	states map[string]State
+	// applied is the states the last rebuild applied.
+	applied map[string]State
 	run     systemd.Run
 	lines   []journal.Entry
 	waiting []chan struct{}
@@ -29,15 +32,19 @@ type Demo struct {
 // demoDir is where the demo's folder would be.
 const demoDir = "/home/demo/nixos/containers"
 
-// NewDemo makes the files of all the demo's containers but jellyfin, declared elsewhere, with
-// grafana Manual, and a group Disabled, homepage, whose containers are not in the system.
+// NewDemo makes the files of all the demo's containers but jellyfin, declared elsewhere and
+// needing caddy, with grafana Manual, a group Disabled, homepage, whose containers are not in the
+// system, and files the app may not change the state of: ntfy, in mkIf, and uptime-kuma, declared
+// in two files.
 func NewDemo() *Demo {
 	d := &Demo{
 		paths:  map[string]string{},
 		files:  map[string]string{},
+		facts:  map[string]facts{},
 		states: map[string]State{"grafana.nix": Manual, "homepage.nix": Disabled},
 		run:    systemd.Run{State: systemd.Idle},
 	}
+	d.applied = maps.Clone(d.states)
 	for name, image := range map[string]string{
 		"caddy":   "caddy:2",
 		"glance":  "glanceapp/glance",
@@ -54,7 +61,11 @@ func NewDemo() *Demo {
   };
 }
 `, name, image, name)
+		d.facts[name+".nix"] = alone(name)
 	}
+	caddy := alone("caddy")
+	caddy.Dependents = []Dependent{{Name: "jellyfin"}}
+	d.facts["caddy.nix"] = caddy
 	d.files["homepage.nix"] = `{ ... }:
 {
   virtualisation.oci-containers.containers = {
@@ -75,6 +86,41 @@ func NewDemo() *Demo {
   systemd.services.docker-homepage-db.partOf = [ "homepage.target" ];
 }
 `
+	d.paths["docker-ntfy.service"] = demoDir + "/ntfy.nix"
+	d.files["ntfy.nix"] = `{ config, lib, ... }:
+{
+  virtualisation.oci-containers.containers = lib.mkIf (config.networking.hostName == "server") {
+    ntfy = {
+      image = "binwiederhier/ntfy";
+      cmd = [ "serve" ];
+    };
+  };
+}
+`
+	ntfy := alone("ntfy")
+	ntfy.Unmanaged = &Unmanaged{Reason: UnmanagedConditional, Mk: "mkIf"}
+	d.facts["ntfy.nix"] = ntfy
+	d.paths["docker-uptime-kuma.service"] = demoDir + "/uptime.nix"
+	d.files["uptime.nix"] = `{ ... }:
+{
+  virtualisation.oci-containers.containers.uptime-kuma = {
+    image = "louislam/uptime-kuma:1";
+    volumes = [ "/srv/uptime-kuma:/app/data" ];
+  };
+}
+`
+	d.files["monitoring.nix"] = `{ ... }:
+{
+  virtualisation.oci-containers.containers.uptime-kuma = {
+    ports = [ "3001:3001" ];
+  };
+}
+`
+	for file, other := range map[string]string{"uptime.nix": "monitoring.nix", "monitoring.nix": "uptime.nix"} {
+		f := alone("uptime-kuma")
+		f.Unmanaged = &Unmanaged{Reason: UnmanagedShared, Container: "uptime-kuma", File: other}
+		d.facts[file] = f
+	}
 	return d
 }
 
@@ -102,13 +148,13 @@ func (d *Demo) Apply(_ context.Context, c Changes) error {
 			return &NotInFolderError{name}
 		}
 	}
-	for name, state := range c.States {
-		if state != Autostart && state != Manual && state != Disabled {
-			return fmt.Errorf("%s: %w", name, ErrUnknownState)
-		}
+	if err := checkStates(c.States, d.built(), func(name string) error {
 		if _, ok := d.files[name]; !ok {
 			return &NotInFolderError{name}
 		}
+		return nil
+	}); err != nil {
+		return err
 	}
 	maps.Copy(d.files, c.Files)
 	maps.Copy(d.states, c.States)
@@ -181,6 +227,8 @@ func (d *Demo) play(ctx context.Context, broken string, problem *Problem) {
 			d.run.State = systemd.Succeeded
 			if broken != "" {
 				d.run.State = systemd.Failed
+			} else {
+				d.applied = maps.Clone(d.states)
 			}
 		}
 		for _, w := range d.waiting {
@@ -233,23 +281,43 @@ func (d *Demo) Follow(ctx context.Context, started time.Time, last int) (journal
 	return journal.Page{Lines: past}, out, nil
 }
 
-// List gives the folder's files: each a container alone, but homepage, a group Disabled, so not
-// built.
+// alone is what the module finds in a file declaring one container.
+func alone(name string) facts {
+	return facts{Containers: []string{name}, Units: []string{"docker-" + name + ".service"}}
+}
+
+// built is what the last rebuild found: every file but those it applied Disabled.
+func (d *Demo) built() map[string]facts {
+	out := map[string]facts{}
+	for name, f := range d.facts {
+		if d.applied[name] != Disabled {
+			out[name] = f
+		}
+	}
+	return out
+}
+
+// List gives the folder's files, as the last rebuild found them.
 func (d *Demo) List() ([]File, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	built := d.built()
 	var out []File
 	for name := range d.files {
 		state := d.states[name]
 		if state == "" {
 			state = Autostart
 		}
-		f := File{Name: name, Path: demoDir + "/" + name, State: state, Containers: []string{}}
-		if name != "homepage.nix" {
-			f.Built = true
-			f.Containers = []string{strings.TrimSuffix(name, ".nix")}
+		f, ok := built[name]
+		file := File{
+			Name: name, Path: demoDir + "/" + name, State: state, Built: ok,
+			Containers: f.Containers, Units: f.Units, Group: f.Group, Unmanaged: f.Unmanaged,
+			DependsOutside: f.DependsOutside, Dependents: f.Dependents,
 		}
-		out = append(out, f)
+		if file.Containers == nil {
+			file.Containers, file.Units = []string{}, []string{}
+		}
+		out = append(out, file)
 	}
 	slices.SortFunc(out, func(a, b File) int { return strings.Compare(a.Name, b.Name) })
 	return out, nil

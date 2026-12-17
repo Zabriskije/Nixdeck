@@ -6,7 +6,7 @@ self:
   lib,
   pkgs,
   ...
-}:
+}@args:
 let
   cfg = config.services.sysdeck;
   oci = config.virtualisation.oci-containers;
@@ -27,13 +27,9 @@ let
   definitions = opt: lib.filter (d: d.file != "sysdeck containers") opt.definitionsWithLocations;
   ociDefs = definitions options.virtualisation.oci-containers.containers;
   targetDefs = definitions options.systemd.targets;
-  # Made by mkIf, mkMerge and the like: what it declares is known only once evaluated.
-  conditional = v: builtins.isAttrs v && v ? _type;
-  plainNames = v: if conditional v then [ ] else lib.attrNames v;
+  sysdeckLib = import ./lib.nix { inherit lib; };
   # Where each container is declared.
-  defined =
-    name:
-    lib.unique (map (d: toString d.file) (lib.filter (d: lib.elem name (plainNames d.value)) ociDefs));
+  defined = name: lib.unique (map (d: toString d.file) (lib.filter (d: lib.elem name (sysdeckLib.names d.value)) ociDefs));
   # A path in the flake's copy in the store, from where the copy starts: the app finds it on disk
   # from there (the top of the flake's git repository, or the flake).
   inSource =
@@ -45,23 +41,24 @@ let
   dir = inSource cfg.containersDir;
   # Compared whole: another copy in the store (nixpkgs') has paths of the same shape.
   inFolder = file: lib.hasPrefix "${toString cfg.containersDir}/" file;
-  # The containers declared in one file, in the folder: the ones the app may edit.
-  editable = lib.mapAttrs (_: inSource) (
-    lib.filterAttrs (_: file: file != null && inFolder file) (
-      lib.mapAttrs' (
-        name: _:
+  # A file of the folder by its name there, when it is one.
+  folderName = file: if file != null && inFolder file then lib.removePrefix "${toString cfg.containersDir}/" file else null;
+  # The file of the folder each container is declared in, the first when more.
+  unitFiles = lib.filterAttrs (_: file: file != null) (
+    lib.mapAttrs' (
+      name: _:
+      lib.nameValuePair "${oci.backend}-${name}.service" (
         let
-          where = defined name;
+          inside = lib.filter inFolder (defined name);
         in
-        lib.nameValuePair "${oci.backend}-${name}.service" (
-          if lib.length where == 1 then lib.head where else null
-        )
-      ) oci.containers
-    )
+        if inside == [ ] then null else inSource (lib.head inside)
+      )
+    ) oci.containers
   );
 
   # What each file the folder's function imports declares, and whether the app may change its
-  # state: a container alone, or a group (a target with its containers, all in the file).
+  # state: a container alone, or a group (a target with its containers, all in the file). When
+  # not, what stops it, with the names to show.
   imported =
     file: inFolder file && !(lib.hasInfix "/" (lib.removePrefix "${toString cfg.containersDir}/" file));
   folderFiles = lib.unique (lib.filter imported (map (d: toString d.file) (ociDefs ++ targetDefs)));
@@ -69,9 +66,8 @@ let
     file:
     let
       here = lib.filter (d: toString d.file == file);
-      defs = here ociDefs ++ here targetDefs;
-      names = lib.unique (lib.concatMap (d: plainNames d.value) (here ociDefs));
-      targets = lib.unique (lib.concatMap (d: plainNames d.value) (here targetDefs));
+      inFile = lib.unique (lib.concatMap (d: sysdeckLib.names d.value) (here ociDefs));
+      targets = lib.unique (lib.concatMap (d: sysdeckLib.names d.value) (here targetDefs));
       group = lib.head targets;
       attached =
         name:
@@ -79,36 +75,62 @@ let
           s = config.systemd.services.${oci.containers.${name}.serviceName};
         in
         lib.elem "${group}.target" (s.wantedBy ++ s.partOf);
-      dependsOutside = lib.subtractLists names (
-        lib.unique (lib.concatMap (name: oci.containers.${name}.dependsOn) names)
-      );
+      outside = name: lib.subtractLists inFile oci.containers.${name}.dependsOn;
+      dependsOutside = lib.unique (lib.concatMap outside inFile);
+      first = lib.findFirst (_: true) null;
+      # The configuration has them applied already: the file itself says.
+      wrapped = (sysdeckLib.declares args file).wrapper;
+      shared = first (lib.filter (name: lib.length (defined name) > 1) inFile);
+      needing = first (lib.filter (name: outside name != [ ]) inFile);
+      loose = first (lib.filter (name: !(attached name)) inFile);
     in
     {
-      containers = names;
+      containers = inFile;
+      units = map (name: "${oci.containers.${name}.serviceName}.service") inFile;
       group = if lib.length targets == 1 then group else null;
       inherit dependsOutside;
       # Declared elsewhere and needing one of these: they would be left without it.
-      dependents = lib.filter (
-        name: !(lib.elem name names) && lib.any (needed: lib.elem needed names) oci.containers.${name}.dependsOn
-      ) (lib.attrNames oci.containers);
+      dependents = map (name: {
+        inherit name;
+        file = folderName (first (defined name));
+      }) (lib.filter (name: !(lib.elem name inFile) && outside name != oci.containers.${name}.dependsOn) (lib.attrNames oci.containers));
       unmanaged =
-        if lib.any (d: conditional d.value || lib.any conditional (lib.attrValues d.value)) defs then
-          "conditional"
-        else if lib.any (name: lib.length (defined name) > 1) names then
-          "shared"
-        else if dependsOutside != [ ] then
-          "dependsOutside"
+        if wrapped != null then
+          {
+            reason = "conditional";
+            mk = wrapped;
+          }
+        else if shared != null then
+          {
+            reason = "shared";
+            container = shared;
+            file = folderName (first (lib.filter (f: f != file) (defined shared)));
+          }
+        else if needing != null then
+          let
+            needs = lib.head (outside needing);
+          in
+          {
+            reason = "dependsOutside";
+            container = needing;
+            inherit needs;
+            file = folderName (first (defined needs));
+          }
         else if lib.length targets > 1 then
-          "groups"
-        else if targets != [ ] && !(lib.all attached names) then
-          "notInGroup"
-        else if targets == [ ] && lib.length names > 1 then
-          "noGroup"
+          { reason = "groups"; }
+        else if targets != [ ] && loose != null then
+          {
+            reason = "notInGroup";
+            container = loose;
+            inherit group;
+          }
+        else if targets == [ ] && lib.length inFile > 1 then
+          { reason = "noGroup"; }
         else
           null;
     };
   files = {
-    units = editable;
+    units = unitFiles;
     folder = lib.listToAttrs (map (file: lib.nameValuePair (inSource file) (describe file)) folderFiles);
   };
 in
@@ -192,7 +214,7 @@ in
       description = ''
         The folder whose containers the app may edit and apply, set by importing
         `sysdeck.lib.containers ./folder` (the folder inside the flake). It imports every `.nix`
-        file there, and a container is editable when it is declared in one of them alone. Without
+        file there, and the app edits them, and the state of those it can read. Without
         it, the app only shows and runs the containers. Needs `user` and `flake`.
       '';
     };

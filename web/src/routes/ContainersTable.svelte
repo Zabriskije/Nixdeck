@@ -28,7 +28,7 @@
 	import { live } from '#lib/live.svelte.ts';
 	import Unmanaged from '#lib/components/Unmanaged.svelte';
 	import { files, fileTitle, stackPath } from '#lib/files.svelte.ts';
-	import { detailPath, displayName, unitState } from '#lib/units.ts';
+	import { detailPath, displayName, tally, unitState } from '#lib/units.ts';
 
 	type Key = 'name' | 'cpu' | 'memory' | 'disk' | 'net';
 	const columns: { key: Key; name: string; icon: IconComponent }[] = [
@@ -116,6 +116,8 @@
 
 	const rowHeight = $derived(live.units.size > 10 ? 56 : 60);
 	const running = $derived([...live.units.values()].filter((u) => u.active === 'active').length);
+	/** The table's rows, the filter aside: the containers, and the files Disabled. */
+	const total = $derived(live.units.size + files.disabled.length);
 	const why = {
 		engine: 'No numbers: Docker or Podman did not answer',
 		unknown: 'No numbers: Docker and Podman do not know this container'
@@ -146,13 +148,9 @@
 
 <Card class="containers">
 	<CardHead title="Containers">
-		{#if live.units.size}
-			<Tooltip
-				text={running === live.units.size
-					? 'All running'
-					: `${running} running, ${live.units.size - running} stopped`}
-			>
-				<span class="running tabular"><ContainerIcon />{running} / {live.units.size}</span>
+		{#if total}
+			<Tooltip text={tally([...live.units.values()], files.disabled.length)}>
+				<span class="running tabular"><ContainerIcon />{running} / {total}</span>
 			</Tooltip>
 		{/if}
 		<Filter bind:value={filter} />

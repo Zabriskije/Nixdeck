@@ -36,6 +36,13 @@ test('a file Disabled stays in the list, and opens in the Stack Editor', async (
 	await expect(page.locator('.cm-content')).toContainText('homepage-web');
 });
 
+test('a container not managed, or in a file to fix, says so after its name', async ({ page }) => {
+	await page.goto('/');
+	await expect(row(page, 'jellyfin').getByRole('img', { name: 'Not managed' })).toBeVisible();
+	await expect(row(page, 'ntfy').getByRole('img', { name: 'Notice' })).toBeVisible();
+	await expect(row(page, 'caddy').getByRole('img', { name: /Notice|Not managed/ })).toHaveCount(0);
+});
+
 test('the settings', async ({ page }) => {
 	await page.goto('/settings');
 	await expect(page).toHaveURL(/\/settings\/account$/);
@@ -49,6 +56,6 @@ test('from one page to another without reloading', async ({ page }) => {
 	await expect(page.getByRole('heading', { name: 'Live Logs' })).toBeVisible();
 	await page.getByRole('link', { name: 'Settings' }).click();
 	await expect(page.getByRole('heading', { name: 'Active Sessions' })).toBeVisible();
-	await page.getByRole('link', { name: 'Home' }).first().click();
+	await page.getByRole('link', { name: 'Home', exact: true }).first().click();
 	await expect(page.getByRole('link', { name: 'caddy', exact: true })).toBeVisible();
 });

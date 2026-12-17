@@ -34,14 +34,39 @@ type File struct {
 	// Disabled, or new since.
 	Built      bool     `json:"built"`
 	Containers []string `json:"containers"`
+	// Units are the containers' services.
+	Units []string `json:"units"`
 	// Group is the file's target, without ".target", when the file is a group.
 	Group string `json:"group,omitempty"`
-	// Unmanaged says why the app may not change the file's state (Unmanaged* below).
-	Unmanaged string `json:"unmanaged,omitempty"`
+	// Unmanaged says why the app may not change the file's state, when it may not.
+	Unmanaged *Unmanaged `json:"unmanaged,omitempty"`
 	// DependsOutside names the containers outside the file its containers need; Dependents
 	// those outside the file that need its containers.
-	DependsOutside []string `json:"dependsOutside,omitempty"`
-	Dependents     []string `json:"dependents,omitempty"`
+	DependsOutside []string    `json:"dependsOutside,omitempty"`
+	Dependents     []Dependent `json:"dependents,omitempty"`
+}
+
+// Unmanaged is why the app may not change a file's state (Reason, one of Unmanaged* below),
+// with the names that show it.
+type Unmanaged struct {
+	Reason string `json:"reason"`
+	// Mk is the function hiding what the file declares, as written there (conditional).
+	Mk string `json:"mk,omitempty"`
+	// Container is the one at fault: declared in another file too (shared), needing one
+	// outside the file (dependsOutside, Needs), or not attached to Group (notInGroup).
+	Container string `json:"container,omitempty"`
+	Needs     string `json:"needs,omitempty"`
+	Group     string `json:"group,omitempty"`
+	// File is the file of the folder with the other declaration (shared) or the one needed
+	// (dependsOutside); empty when outside the folder.
+	File string `json:"file,omitempty"`
+}
+
+// Dependent is a container outside a file that needs one of its containers, with its file in
+// the folder (empty when outside it).
+type Dependent struct {
+	Name string `json:"name"`
+	File string `json:"file,omitempty"`
 }
 
 // Why a file's state is not the app's to change.
@@ -166,13 +191,14 @@ func (d *Dir) List() ([]File, error) {
 			State:          s.of(name),
 			Built:          built,
 			Containers:     f.Containers,
+			Units:          f.Units,
 			Group:          f.Group,
 			Unmanaged:      f.Unmanaged,
 			DependsOutside: f.DependsOutside,
 			Dependents:     f.Dependents,
 		}
 		if file.Containers == nil {
-			file.Containers = []string{}
+			file.Containers, file.Units = []string{}, []string{}
 		}
 		out = append(out, file)
 	}
@@ -213,7 +239,7 @@ func (d *Dir) Apply(ctx context.Context, c Changes) error {
 		}
 		paths[name] = path
 	}
-	if err := d.checkStates(c.States); err != nil {
+	if err := checkStates(c.States, d.files, func(name string) error { _, err := d.inFolder(name); return err }); err != nil {
 		return err
 	}
 	for _, name := range slices.Sorted(maps.Keys(c.Files)) {
@@ -255,12 +281,13 @@ func (d *Dir) Apply(ctx context.Context, c Changes) error {
 }
 
 // checkStates refuses a state that is unknown, for a file not in the folder or not managed, or
-// Disabled for a file whose containers others need, unless those are Disabled too.
-func (d *Dir) checkStates(states map[string]State) error {
+// Disabled for a file whose containers others need, unless those are Disabled too. files is
+// what the last rebuild found in them; inFolder refuses a name not of the folder.
+func checkStates(states map[string]State, files map[string]facts, inFolder func(string) error) error {
 	off := map[string]bool{}
 	for name, state := range states {
 		if state == Disabled {
-			for _, c := range d.files[name].Containers {
+			for _, c := range files[name].Containers {
 				off[c] = true
 			}
 		}
@@ -270,17 +297,23 @@ func (d *Dir) checkStates(states map[string]State) error {
 		if state != Autostart && state != Manual && state != Disabled {
 			return fmt.Errorf("%s: %w", name, ErrUnknownState)
 		}
-		if _, err := d.inFolder(name); err != nil {
+		if err := inFolder(name); err != nil {
 			return err
 		}
-		f, built := d.files[name]
-		if built && f.Unmanaged != "" {
-			return &UnmanagedError{name, f.Unmanaged}
+		f, built := files[name]
+		if built && f.Unmanaged != nil {
+			return &UnmanagedError{name, f.Unmanaged.Reason}
 		}
 		if state != Disabled {
 			continue
 		}
-		if needing := slices.DeleteFunc(slices.Clone(f.Dependents), func(c string) bool { return off[c] }); len(needing) > 0 {
+		var needing []string
+		for _, c := range f.Dependents {
+			if !off[c.Name] {
+				needing = append(needing, c.Name)
+			}
+		}
+		if len(needing) > 0 {
 			return &DependentsError{name, needing}
 		}
 	}

@@ -1,8 +1,9 @@
 <!-- A page's title card: the name, with what goes before and after it, and a row of facts. -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import type { IconComponent } from '#lib/icons.ts';
+	import { NoticeIcon, type IconComponent } from '#lib/icons.ts';
 	import Card from './Card.svelte';
+	import CodeText from './CodeText.svelte';
 	import Tooltip from './Tooltip.svelte';
 
 	/** tone colors the icon: good for done, warn for waiting on the user. */
@@ -18,6 +19,7 @@
 	let {
 		title,
 		facts,
+		notice,
 		href,
 		lead,
 		after,
@@ -29,6 +31,8 @@
 		/** Where the title leads, if anywhere. */
 		href?: string;
 		facts: Fact[];
+		/** Something the user needs to fix, whole on a line under the facts (names between backticks show as code). */
+		notice?: string;
 		/** Before the title, on its line. */
 		lead?: Snippet;
 		/** After the title, on its line. */
@@ -68,6 +72,7 @@
 				>
 			{/each}
 		</div>
+		{#if notice}<p class="notice"><NoticeIcon /><span><CodeText text={notice} /></span></p>{/if}
 	</div>
 	{#if end}
 		{#if wrap}<div class="end">{@render end()}</div>{:else}{@render end()}{/if}
@@ -184,6 +189,22 @@
 			color: var(--color-good);
 		}
 		&.warn :global(.icon) {
+			color: var(--color-warn);
+		}
+	}
+
+	.notice {
+		display: flex;
+		gap: 0.375rem;
+		margin-top: 0.75rem;
+		font-size: 0.875rem;
+		line-height: 1.25rem;
+		color: var(--color-muted);
+
+		:global(.icon) {
+			flex-shrink: 0;
+			margin-top: 0.125rem;
+			font-size: 1rem;
 			color: var(--color-warn);
 		}
 	}

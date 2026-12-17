@@ -2,7 +2,6 @@
      how many run when not all do; a ring when the system has none of them. -->
 <script lang="ts">
 	import type { FolderFile } from '#lib/api.ts';
-	import { files } from '#lib/files.svelte.ts';
 	import { live } from '#lib/live.svelte.ts';
 	import { unitState } from '#lib/units.ts';
 	import StatusDot from './StatusDot.svelte';
@@ -11,7 +10,7 @@
 
 	let { file, size }: { file: FolderFile; size?: string } = $props();
 
-	const units = $derived([...live.units.values()].filter((u) => files.of(u.name) === file.path));
+	const units = $derived([...live.units.values()].filter((u) => file.units.includes(u.name)));
 	const order = ['crit', 'warn', 'idle', 'good'] as const;
 	const worst = $derived(order.find((s) => units.some((u) => unitState(u) === s)) ?? 'idle');
 	const running = $derived(units.filter((u) => u.active === 'active').length);

@@ -80,11 +80,12 @@ in
         assert status == "200", status
         assert json.loads(body)["folder"] == folder, body
         files = {f["name"]: f for f in json.loads(body)["files"]}
-        assert sorted(files) == ["edited.nix", "idle.nix", "loose.nix", "off.nix", "pair.nix"], files
+        assert sorted(files) == ["cond.nix", "edited.nix", "idle.nix", "loose.nix", "off.nix", "pair.nix"], files
         expect = {
-            "edited.nix": ("autostart", True, ["edited"], None, None, ["other"]),
+            "cond.nix": ("autostart", True, ["cond"], None, {"reason": "conditional", "mk": "mkIf"}, None),
+            "edited.nix": ("autostart", True, ["edited"], None, None, [{"name": "other"}]),
             "idle.nix": ("manual", True, ["idle"], None, None, None),
-            "loose.nix": ("manual", True, ["one", "two"], None, "noGroup", None),
+            "loose.nix": ("manual", True, ["one", "two"], None, {"reason": "noGroup"}, None),
             "off.nix": ("disabled", False, [], None, None, None),
             "pair.nix": ("manual", True, ["back", "front"], "pair", None, None),
         }
@@ -92,6 +93,7 @@ in
             f = files[name]
             got = (f["state"], f["built"], sorted(f["containers"]), f.get("group"), f.get("unmanaged"), f.get("dependents"))
             assert got == (state, built, containers, group, unmanaged, dependents), (name, f)
+            assert sorted(f["units"]) == [f"docker-{c}.service" for c in containers], (name, f)
 
     def rebuild(changes):
         body, status = api(f"-X POST -d '{json.dumps(changes)}' http://127.0.0.1:9898/api/rebuild")
@@ -130,7 +132,7 @@ in
         files = json.loads(body)["files"]
         assert files == {
             f"docker-{name}.service": f"{folder}/{file}.nix"
-            for name, file in [("edited", "edited"), ("idle", "idle"), ("one", "loose"), ("two", "loose"), ("front", "pair"), ("back", "pair")]
+            for name, file in [("cond", "cond"), ("edited", "edited"), ("idle", "idle"), ("one", "loose"), ("two", "loose"), ("front", "pair"), ("back", "pair")]
         }, files
 
     with subtest("checks a file's text with Nix's parser"):

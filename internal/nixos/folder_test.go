@@ -46,8 +46,8 @@ func folder(t *testing.T, names []string, list string) (*Dir, string, *fakeGit) 
 const list = `{"units": {}, "folder": {
 	"stack/glance.nix": {"containers": ["glance"], "group": null, "dependsOutside": [], "dependents": [], "unmanaged": null},
 	"stack/homepage.nix": {"containers": ["web", "db"], "group": "homepage", "dependsOutside": [], "dependents": [], "unmanaged": null},
-	"stack/redis.nix": {"containers": ["redis"], "group": null, "dependsOutside": [], "dependents": ["app"], "unmanaged": null},
-	"stack/loose.nix": {"containers": ["a", "b"], "group": null, "dependsOutside": [], "dependents": [], "unmanaged": "noGroup"},
+	"stack/redis.nix": {"containers": ["redis"], "group": null, "dependsOutside": [], "dependents": [{"name": "app", "file": "app.nix"}], "unmanaged": null},
+	"stack/loose.nix": {"containers": ["a", "b"], "group": null, "dependsOutside": [], "dependents": [], "unmanaged": {"reason": "noGroup"}},
 	"other/elsewhere.nix": {"containers": ["x"], "group": null, "dependsOutside": [], "dependents": [], "unmanaged": null}
 }}`
 
@@ -81,6 +81,16 @@ func TestFolderStates(t *testing.T) {
 		}
 		if f.Built != (f.Name != "new.nix") {
 			t.Errorf("%s: built = %v", f.Name, f.Built)
+		}
+		switch f.Name {
+		case "loose.nix":
+			if f.Unmanaged == nil || f.Unmanaged.Reason != UnmanagedNoGroup {
+				t.Errorf("loose.nix: unmanaged = %+v, want noGroup", f.Unmanaged)
+			}
+		case "redis.nix":
+			if want := []Dependent{{"app", "app.nix"}}; !slices.Equal(f.Dependents, want) {
+				t.Errorf("redis.nix: dependents = %+v, want %+v", f.Dependents, want)
+			}
 		}
 	}
 	if want := []string{"glance.nix", "homepage.nix", "loose.nix", "new.nix", "redis.nix"}; !slices.Equal(names, want) {

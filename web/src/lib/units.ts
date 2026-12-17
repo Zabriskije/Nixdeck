@@ -32,6 +32,24 @@ export function stateName(u: Pick<Unit, 'active'>): string {
 	return stateNames[u.active] ?? u.active.charAt(0).toUpperCase() + u.active.slice(1);
 }
 
+/**
+ * The containers by state in plain words, running first and Disabled last, each only when there
+ * is one: "6 running, 1 failed, 1 disabled", or "All running".
+ */
+export function tally(units: Pick<Unit, 'active'>[], disabled: number): string {
+	const counts = new Map<string, number>([['running', 0]]);
+	for (const u of units) {
+		const name = stateName(u).toLowerCase();
+		counts.set(name, (counts.get(name) ?? 0) + 1);
+	}
+	if (disabled) counts.set('disabled', disabled);
+	if (counts.size === 1) return 'All running';
+	return [...counts]
+		.filter(([, n]) => n)
+		.map(([name, n]) => `${n} ${name}`)
+		.join(', ');
+}
+
 /** The container's name: its service's, without the engine before it and the .service after. */
 export function displayName(u: Pick<Unit, 'name'>): string {
 	return u.name.replace(/^(docker|podman)-/, '').replace(/\.service$/, '');

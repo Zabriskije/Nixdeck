@@ -1,6 +1,6 @@
 // Where things sit and how big they are, measured: never a comparison of screenshots.
 import type { Locator, Page } from '@playwright/test';
-import { expect, holdBack, test } from './fixtures.ts';
+import { expect, holdBack, row, test } from './fixtures.ts';
 
 const pages: [string, (page: Page) => Locator][] = [
 	['/', (page) => page.getByRole('link', { name: 'caddy', exact: true })],
@@ -90,4 +90,29 @@ test('a pill beside a title leaves the title’s line as it is', async ({ page }
 	};
 	// grafana is Manual in the demo, caddy Autostart: only the first has a pill.
 	expect(await line('grafana.nix')).toEqual(await line('caddy.nix'));
+});
+
+test('a tooltip that wraps is as wide as its widest line', async ({ page }) => {
+	await page.goto('/');
+	await row(page, 'jellyfin').getByRole('img', { name: 'Not managed' }).hover();
+	const bubble = page.getByRole('tooltip').filter({ hasText: 'declared outside' });
+	await expect(bubble).toBeVisible();
+	const { box, line } = await bubble.evaluate((el) => {
+		const range = document.createRange();
+		range.selectNodeContents(el);
+		const rects = [...range.getClientRects()];
+		const s = getComputedStyle(el);
+		// Scaled while it opens.
+		const scale = el.getBoundingClientRect().width / (el as HTMLElement).offsetWidth;
+		return {
+			box: (el as HTMLElement).offsetWidth,
+			line:
+				(Math.max(...rects.map((r) => r.right)) - Math.min(...rects.map((r) => r.left))) / scale +
+				parseFloat(s.paddingLeft) +
+				parseFloat(s.paddingRight) +
+				parseFloat(s.borderLeftWidth) +
+				parseFloat(s.borderRightWidth)
+		};
+	});
+	expect(box - line).toBeLessThan(2);
 });

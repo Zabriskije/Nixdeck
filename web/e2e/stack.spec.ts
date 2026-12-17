@@ -30,7 +30,7 @@ test('changes stay as a draft, and discarding them asks first', async ({ page })
 	await append(page, name, '\n# a draft');
 	await pickState(page, 'Manual');
 	await expect(changed(page, name)).toBeVisible();
-	await page.getByRole('link', { name: 'Home' }).first().click();
+	await page.getByRole('link', { name: 'Home', exact: true }).first().click();
 	await expect(page.getByRole('heading', { name: 'Containers' })).toBeVisible();
 	await page.goto(`/stack?file=${name}.nix`);
 	await expect(editor(page)).toContainText('# a draft');
@@ -105,4 +105,23 @@ test('a failed rebuild’s output is there again on opening, and from the title 
 	await own.getByRole('button', { name: 'Last rebuild failed' }).click();
 	await expect(output).toBeVisible();
 	server.stop();
+});
+
+test('a file whose state the app may not change says why', async ({ page }) => {
+	await page.goto('/stack?file=ntfy.nix');
+	await expect(
+		page.getByRole('paragraph').getByText("Sysdeck can't tell which containers it declares")
+	).toBeVisible();
+	await expect(page.getByRole('button', { name: 'State' })).toBeDisabled();
+});
+
+test('Disabled on a file others need says so, and keeps from rebuilding', async ({ page }) => {
+	await page.goto('/stack?file=caddy.nix');
+	await expect(editor(page)).toContainText('virtualisation.oci-containers');
+	await expect(rebuild(page)).toBeEnabled();
+	await pickState(page, 'Disabled');
+	await expect(
+		page.getByRole('paragraph').getByText('Disabled would break the rebuild')
+	).toBeVisible();
+	await expect(rebuild(page)).toBeDisabled();
 });

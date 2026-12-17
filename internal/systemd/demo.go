@@ -27,6 +27,8 @@ func NewDemo(ctx context.Context, settle time.Duration) *Demo {
 		{"docker-grafana.service", "Container grafana", "active", "running"},
 		{"docker-immich.service", "Container immich", "active", "running"},
 		{"docker-jellyfin.service", "Container jellyfin", "failed", "failed"},
+		{"docker-ntfy.service", "Container ntfy", "active", "running"},
+		{"docker-uptime-kuma.service", "Container uptime-kuma", "active", "running"},
 	} {
 		d.units[u.name] = Unit{u.name, u.description, "loaded", u.active, u.sub}
 	}

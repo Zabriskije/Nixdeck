@@ -56,6 +56,7 @@ A recipe (markup shape, style block, behavioral fix, Go helper) needed in more t
 - **Native first, plain CSS.** No Tailwind, no UI framework. Color tokens live on `:root` in `src/app.css` as `light-dark()` pairs, every color in `oklch()`.
 - **A card's edge is `--card-padding`** (on `:root` in `src/app.css`): the space between a card and what it holds, never written as a number.
 - **Imports carry their extension** (`./thing.ts`).
+- **Names in a message go between backticks** (a container, a file, a Nix function): `CodeText` shows them as code, and so do tooltips and a title card's notice. A message that asks the user to fix something says how, briefly.
 - **Icons come from `src/lib/icons.ts`**, named by role, never from `~icons/*` at the call site.
 - **`light-dark()` stays native**: `build.cssTarget` in `vite.config.ts` keeps Vite from rewriting it, which would break the theme picked in the header.
 - **The app's name comes from Go** (`internal/meta`), read by `vite.config.ts` at build time.

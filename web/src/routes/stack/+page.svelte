@@ -16,6 +16,7 @@
 	import Card from '#lib/components/Card.svelte';
 	import FileDot from '#lib/components/FileDot.svelte';
 	import InfoCard, { type Fact } from '#lib/components/InfoCard.svelte';
+	import Notice from '#lib/components/Notice.svelte';
 	import Select from '#lib/components/Select.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
 	import StatePill from '#lib/components/StatePill.svelte';
@@ -31,6 +32,7 @@
 	} from '#lib/icons.ts';
 	import { live } from '#lib/live.svelte.ts';
 	import { meta } from '#lib/meta.ts';
+	import { neededBy, unmanaged } from '#lib/reasons.ts';
 	import Confirm from './Confirm.svelte';
 	import { loadDrafts, storeDrafts, type Draft } from './drafts.ts';
 	import NixEditor from './NixEditor.svelte';
@@ -122,6 +124,20 @@
 		change(f.name, { state: state === f.state ? undefined : state });
 	}
 
+	/** What stops a file's chosen state: its state is not the app's to change, or it is Disabled and
+	 *  containers in files not Disabled need it. */
+	function blocker(f: FolderFile): string | undefined {
+		if (f.built && f.unmanaged) return unmanaged(f.unmanaged);
+		if (chosen(f) !== 'disabled') return;
+		const needing = (f.dependents ?? []).filter((d) => {
+			const other = d.file && list.find((x) => x.name === d.file);
+			return !other || chosen(other) !== 'disabled';
+		});
+		if (needing.length) return neededBy(needing);
+	}
+	/** A change that would break the rebuild: the server would refuse it. */
+	const blocked = $derived(list.some((f) => drafts[f.name]?.state && blocker(f)));
+
 	async function apply() {
 		if (busy) return;
 		busy = true;
@@ -134,7 +150,9 @@
 		const started = await startRebuild(changes);
 		busy = false;
 		if (typeof started === 'string') {
-			problem = `Could not rebuild: ${started}`;
+			// Refused for what the folder found since: the notice says it, once known.
+			await files.refresh();
+			if (!blocked) problem = `Could not rebuild: ${started}`;
 			return;
 		}
 		saved = { ...saved, ...changes.files };
@@ -188,7 +206,7 @@
 		{#snippet end()}
 			<Button
 				variant="primary"
-				disabled={!files.folder || busy || !!wrong || run?.state === 'running'}
+				disabled={!files.folder || busy || !!wrong || blocked || run?.state === 'running'}
 				onclick={apply}
 				label="Rebuild"
 			/>
@@ -214,6 +232,10 @@
 							<FileDot file={f} />
 							<span class="name ellipsis">{fileTitle(f.name)}</span>
 							<StatePill state={f.state} />
+							{@const notice = blocker(f)}
+							{#if notice}
+								<Notice text={notice} />
+							{/if}
 							{#if pending(f.name)}
 								<Tooltip text="Changed, not applied yet">
 									<span class="pending" role="img" aria-label="Changed"></span>
@@ -235,7 +257,13 @@
 
 			{#if file}
 				<div class="file">
-					<InfoCard title={fileTitle(file.name)} facts={fileFacts} level={2} wrap>
+					<InfoCard
+						title={fileTitle(file.name)}
+						facts={fileFacts}
+						notice={blocker(file)}
+						level={2}
+						wrap
+					>
 						{#snippet lead()}<FileDot {file} size="0.625rem" />{/snippet}
 						{#snippet after()}<StatePill state={file.state} />{/snippet}
 						{#snippet end()}
@@ -336,8 +364,8 @@
 
 	.pending {
 		display: block;
-		width: 0.5rem;
-		height: 0.5rem;
+		width: 0.375rem;
+		height: 0.375rem;
 		margin-inline-start: auto;
 		border-radius: var(--radius-full);
 		background: var(--color-warn);
