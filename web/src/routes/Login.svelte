@@ -18,7 +18,7 @@
 	}
 </script>
 
-<AuthPage title="Sign in" lead="Enter your password" {onsubmit}>
+<AuthPage title="Sign in" {onsubmit}>
 	<div class="field">
 		<label class="sr-only" for="password">Password</label>
 		<Input
