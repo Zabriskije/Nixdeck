@@ -1,14 +1,12 @@
-<!-- A container's buttons, or a group's: start or stop, restart, alerts, and the menu. With fold,
-     buttons that do not fit go into the menu. A button names the other containers of the file it
+<!-- A container's buttons, or a group's: start or stop, restart, alerts and edit. With fold, when
+     they do not fit, a menu holds them instead. A button names the other containers of the file it
      reaches too. -->
 <script lang="ts">
 	import { pending, refused, run } from '#lib/actions.svelte.ts';
 	import type { Action, Unit } from '#lib/api.ts';
-	import { copy } from '#lib/clipboard.ts';
 	import { files, stackPath } from '#lib/files.svelte.ts';
 	import {
 		NotificationsIcon,
-		CopyIcon,
 		EditIcon,
 		MenuIcon,
 		RestartIcon,
@@ -27,6 +25,7 @@
 	let { unit, fold = false }: { unit: Unit; fold?: boolean } = $props();
 	files.load();
 
+	const file = $derived(files.fileOf(unit.name));
 	const running = $derived(unit.active === 'active' || unit.active === 'activating');
 
 	const verbs: Record<Action, string> = { start: 'starts', stop: 'stops', restart: 'restarts' };
@@ -81,11 +80,21 @@
 		{@render action('Restart', RestartIcon, 'restart')}
 		<span class="separator"></span>
 		{@render action('Alerts', NotificationsIcon)}
+		<!-- Without a file, still there, so the rows' buttons stay in line. -->
+		<Tooltip text={file ? 'Edit' : 'Not in the stack folder'}>
+			<Button
+				variant="ghost"
+				size="small-square"
+				aria-label="Edit"
+				href={file ? stackPath(file.name) : undefined}
+				disabled={!file}><EditIcon /></Button
+			>
+		</Tooltip>
 	</span>
-	<Menu label="Open menu">
-		{#snippet trigger()}<MenuIcon />{/snippet}
-		{#if fold}
-			<span class="folded">
+	{#if fold}
+		<span class="menu">
+			<Menu label="Open menu">
+				{#snippet trigger()}<MenuIcon />{/snippet}
 				{#if running}
 					{@render item('Stop', StopIcon, 'stop')}
 				{:else}
@@ -94,14 +103,12 @@
 				{@render item('Restart', RestartIcon, 'restart')}
 				<hr />
 				{@render item('Alerts', NotificationsIcon)}
-				<hr />
-			</span>
-		{/if}
-		{#if files.fileOf(unit.name)}
-			<MenuItem icon={EditIcon} href={stackPath(files.fileOf(unit.name)?.name)}>Edit</MenuItem>
-		{/if}
-		<MenuItem icon={CopyIcon} onclick={() => copy(unit.name)}>Copy name</MenuItem>
-	</Menu>
+				{#if file}
+					<MenuItem icon={EditIcon} href={stackPath(file.name)}>Edit</MenuItem>
+				{/if}
+			</Menu>
+		</span>
+	{/if}
 </div>
 
 <style>
@@ -124,7 +131,7 @@
 		margin-inline: 0.25rem;
 	}
 
-	.folded {
+	.menu {
 		display: none;
 	}
 
@@ -146,7 +153,7 @@
 			display: none;
 		}
 
-		.folded {
+		.menu {
 			display: contents;
 		}
 	}

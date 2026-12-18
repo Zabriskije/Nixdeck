@@ -15,7 +15,6 @@ export { default as CloseIcon } from '~icons/lucide/x';
 export { default as ContainerFileIcon } from '~icons/lucide/file-box';
 export { default as ContainerMultiIcon } from '~icons/lucide/boxes-linked';
 export { default as ContainerIcon } from '~icons/lucide/box';
-export { default as CopyIcon } from '~icons/lucide/copy';
 export { default as CpuIcon } from '~icons/lucide/cpu';
 export { default as DarkThemeIcon } from '~icons/lucide/moon-star';
 export { default as DeleteIcon } from '~icons/lucide/trash-2';

@@ -64,7 +64,6 @@ test('a bracket without its pair keeps the rebuild off', async ({ page }) => {
 test('Edit opens the container’s file', async ({ page }) => {
 	await page.goto('/');
 	const caddy = row(page, 'caddy');
-	await caddy.getByRole('button', { name: 'Open menu' }).click();
 	await caddy.getByRole('link', { name: 'Edit', exact: true }).click();
 	await expect(page).toHaveURL(/\/stack\?file=caddy\.nix$/);
 	await expect(page.getByRole('heading', { name: 'caddy', level: 2 })).toBeVisible();
