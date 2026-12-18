@@ -67,9 +67,9 @@
 						text={fact.label}
 						whole={fact.label ? `${fact.label}: ${fact.value}` : fact.value}
 						>{#if fact.onclick}<button type="button" class="body link" onclick={fact.onclick}
-								><fact.icon /><span class="trim-text-x ellipsis">{fact.value}</span></button
+								><fact.icon /><span class="ellipsis">{fact.value}</span></button
 							>{:else}<span class="body"
-								><fact.icon /><span class="trim-text-x ellipsis">{fact.value}</span></span
+								><fact.icon /><span class="ellipsis">{fact.value}</span></span
 							>{/if}</Tooltip
 					></span
 				>
@@ -147,6 +147,9 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 0.75rem;
+		/* Its text is not trimmed, so the icons center on the whole line: below, the card keeps
+		   the room it had with the text trimmed. */
+		margin-bottom: calc((1rem - 1lh) / 2);
 		margin-inline-start: calc(-0.75rem - 1px);
 		font-size: 0.875rem;
 		line-height: 1.25rem;
