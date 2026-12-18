@@ -1,4 +1,4 @@
-# Personal settings, such as SYSDECK_TEST_HOST, live in .env (not tracked).
+# Personal settings, such as SYSDECK_TEST_VM_HOST, live in .env (not tracked).
 set dotenv-load
 
 # The Go packages: web/ holds node_modules, which `./...` would walk into.
@@ -72,15 +72,15 @@ test-e2e *args: build
 dev-test: build
     cd web && node e2e/data.ts --if-missing --serve
 
-# NixOS VM tests, on Linux with Nix: here, or on an SSH host (argument or SYSDECK_TEST_HOST),
-# SYSDECK_TEST_JOBS tests at once (2 by default; some start two VMs)
-test-vm host=env("SYSDECK_TEST_HOST", ""):
+# NixOS VM tests, on Linux with Nix: here, or on an SSH host (argument or SYSDECK_TEST_VM_HOST),
+# SYSDECK_TEST_VM_JOBS tests at once (2 by default; some start two VMs)
+test-vm host=env("SYSDECK_TEST_VM_HOST", ""):
     #!/usr/bin/env bash
     set -euo pipefail
     host='{{host}}'
-    jobs="${SYSDECK_TEST_JOBS:-2}"
+    jobs="${SYSDECK_TEST_VM_JOBS:-2}"
     if [ -z "$host" ]; then
-        [ "$(uname -s)" = Linux ] && command -v nix >/dev/null || { echo "The VM tests need Linux with Nix: run 'just test-vm <ssh host>' or set SYSDECK_TEST_HOST in .env"; exit 1; }
+        [ "$(uname -s)" = Linux ] && command -v nix >/dev/null || { echo "The VM tests need Linux with Nix: run 'just test-vm <ssh host>' or set SYSDECK_TEST_VM_HOST in .env"; exit 1; }
         exec nix flake check -L --max-jobs "$jobs"
     fi
     # One SSH connection for the whole run: a password is asked once.

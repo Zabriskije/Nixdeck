@@ -7,6 +7,8 @@ export default defineConfig({
 	testDir: 'e2e',
 	outputDir: 'e2e/results',
 	fullyParallel: true,
+	// SYSDECK_TEST_E2E_WORKERS in .env caps the tests at once; unset, Playwright's own choice.
+	workers: Number(process.env.SYSDECK_TEST_E2E_WORKERS) || undefined,
 	forbidOnly: true,
 	reporter: 'list',
 	use: { baseURL: `http://127.0.0.1:${TEST_PORT}` },
