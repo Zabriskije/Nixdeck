@@ -197,7 +197,8 @@
 </script>
 
 {#snippet noRows()}
-	{#if live.ready}No containers found.{:else}<Spinner placeholder />{/if}
+	{#if !live.ready}<Spinner placeholder />{:else if files.folder && !filter.trim()}No containers
+		yet: <a href={stackPath()}>create one in the Stack Editor</a>.{:else}No containers found.{/if}
 {/snippet}
 
 <!-- A number a container has not got: why, when it runs; with an empty bar where the column has

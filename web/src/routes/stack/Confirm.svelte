@@ -1,5 +1,7 @@
-<!-- Asks before an action that cannot be undone. -->
+<!-- Asks before an action that cannot be undone, or for what an action needs: children are the
+     fields, and the action waits until ready. -->
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import Button from '#lib/components/Button.svelte';
 	import CodeText from '#lib/components/CodeText.svelte';
 
@@ -8,7 +10,9 @@
 		title,
 		text,
 		action,
-		onconfirm
+		onconfirm,
+		children,
+		ready = true
 	}: {
 		open: boolean;
 		title: string;
@@ -16,31 +20,39 @@
 		/** The confirming button's label. */
 		action: string;
 		onconfirm: () => void;
+		children?: Snippet;
+		/** The fields say what the action needs. */
+		ready?: boolean;
 	} = $props();
 
 	const id = $props.id();
 	let dialog = $state<HTMLDialogElement>();
-	// Focused itself, so no button shows a focus ring when it opens: Chromium leaves autofocus on
-	// the dialog unheeded and focuses its first button.
+	// Its first field focused, or the dialog itself, so no button shows a focus ring when it opens:
+	// Chromium leaves autofocus on the dialog unheeded and focuses its first button.
 	$effect(() => {
 		if (!open) return dialog?.close();
 		dialog?.showModal();
-		dialog?.focus();
+		(dialog?.querySelector('input') ?? dialog)?.focus();
 	});
 
-	function confirm() {
+	function confirm(e: SubmitEvent) {
+		e.preventDefault();
+		if (!ready) return;
 		open = false;
 		onconfirm();
 	}
 </script>
 
 <dialog bind:this={dialog} onclose={() => (open = false)} aria-labelledby={id} tabindex="-1">
-	<h2 {id}><CodeText text={title} /></h2>
-	<p><CodeText {text} /></p>
-	<div class="buttons">
-		<Button variant="outline" onclick={() => (open = false)} label="Cancel" />
-		<Button variant="primary" onclick={confirm} label={action} />
-	</div>
+	<form onsubmit={confirm}>
+		<h2 {id}><CodeText text={title} /></h2>
+		<p><CodeText {text} /></p>
+		{#if children}<div class="fields">{@render children()}</div>{/if}
+		<div class="buttons">
+			<Button variant="outline" onclick={() => (open = false)} label="Cancel" />
+			<Button variant="primary" type="submit" disabled={!ready} label={action} />
+		</div>
+	</form>
 </dialog>
 
 <style>
@@ -76,6 +88,10 @@
 		margin-top: 0.5rem;
 		color: var(--color-muted);
 		font-size: 0.875rem;
+	}
+
+	.fields {
+		margin-top: 1rem;
 	}
 
 	.buttons {

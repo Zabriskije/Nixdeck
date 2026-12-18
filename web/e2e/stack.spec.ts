@@ -166,6 +166,49 @@ test('deleting a file asks first, waits for the rebuild, and keeps it if others 
 	server.stop();
 });
 
+test('a new file asks its name, waits for the rebuild, and may be discarded before', async ({
+	open
+}, info) => {
+	const server = await startServer(info.parallelIndex, ['-auth', 'none']);
+	const own = await open({ baseURL: server.origin });
+	const files = own.getByRole('navigation', { name: 'Files' });
+	await own.goto('/stack');
+	const name = async (text: string) => {
+		await own.getByRole('button', { name: 'New file' }).click();
+		const dialog = own.getByRole('dialog', { name: 'New file' });
+		await dialog.getByRole('textbox', { name: 'Name' }).fill(text);
+		return dialog;
+	};
+	let dialog = await name('caddy');
+	await expect(dialog).toContainText('caddy.nix is in the folder already.');
+	await expect(dialog.getByRole('button', { name: 'Create' })).toBeDisabled();
+	await dialog.getByRole('textbox', { name: 'Name' }).fill('1app');
+	await expect(dialog).toContainText('A letter, then letters, digits');
+	await dialog.getByRole('textbox', { name: 'Name' }).fill('my-app');
+	await dialog.getByRole('textbox', { name: 'Name' }).press('Enter');
+	await expect(own).toHaveURL(/file=my-app\.nix/);
+	await expect(editor(own)).toContainText('containers.my-app');
+	await expect(own.getByRole('button', { name: 'Delete the file' })).toBeDisabled();
+	await expect(own.getByRole('button', { name: 'State' })).toBeDisabled();
+
+	// Discarded before the rebuild, it was never there.
+	await own.getByRole('button', { name: 'Discard the changes' }).click();
+	await own
+		.getByRole('dialog', { name: 'Discard my-app?' })
+		.getByRole('button', { name: 'Discard' })
+		.click();
+	await expect(files.getByRole('link', { name: 'my-app' })).toHaveCount(0);
+	await expect(own).not.toHaveURL(/my-app/);
+
+	dialog = await name('my-app');
+	await dialog.getByRole('button', { name: 'Create' }).click();
+	await rebuild(own).click();
+	await expect(files.getByRole('link', { name: 'my-app' }).getByLabel('New')).toHaveCount(0);
+	await own.reload();
+	await expect(editor(own)).toContainText('containers.my-app');
+	server.stop();
+});
+
 test('a file that sets autoStart itself may only be Disabled, and says why', async ({ page }) => {
 	await page.goto('/stack?file=vaultwarden.nix');
 	await expect(

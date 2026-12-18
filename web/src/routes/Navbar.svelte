@@ -3,7 +3,7 @@
 	import ThemeButton from '#lib/components/ThemeButton.svelte';
 	import Tooltip from '#lib/components/Tooltip.svelte';
 	import { files } from '#lib/files.svelte.ts';
-	import { AddIcon, HomeIcon, SettingsIcon, StackIcon } from '#lib/icons.ts';
+	import { HomeIcon, SettingsIcon, StackIcon } from '#lib/icons.ts';
 	import { meta } from '#lib/meta.ts';
 	import { fly } from 'svelte/transition';
 
@@ -34,7 +34,7 @@
 
 <svelte:window onscroll={scrolled} />
 
-{#snippet actions(compact: boolean)}
+{#snippet actions()}
 	<span class="theme"><ThemeButton /></span>
 	{#if files.paths}
 		<Tooltip text="Stack">
@@ -48,25 +48,13 @@
 			<span class="glyph"><SettingsIcon /></span>
 		</Button>
 	</Tooltip>
-	<span class="add" class:compact>
-		<Tooltip text="Coming soon">
-			<Button
-				disabled
-				size={compact ? 'square' : 'default'}
-				aria-label="Add Container"
-				label={compact ? undefined : 'Add Container'}
-			>
-				<AddIcon />
-			</Button>
-		</Tooltip>
-	</span>
 {/snippet}
 
 <header class="navbar" bind:this={bar}>
 	<Tooltip whole={meta.name}>
 		<a href="/" class="logo ellipsis" aria-label="Home">{meta.name}</a>
 	</Tooltip>
-	<div class="end">{@render actions(false)}</div>
+	<div class="end">{@render actions()}</div>
 </header>
 
 <!-- Back in reach once the bar is gone, as soon as the page scrolls up. -->
@@ -77,7 +65,7 @@
 				<span class="glyph"><HomeIcon /></span>
 			</Button>
 		</Tooltip>
-		{@render actions(true)}
+		{@render actions()}
 	</nav>
 {/if}
 
@@ -116,17 +104,8 @@
 		font-size: 1.2rem;
 	}
 
-	.theme,
-	.add {
+	.theme {
 		display: contents;
-	}
-
-	.add :global(.icon) {
-		font-size: 1rem;
-	}
-
-	.add:not(.compact) :global(.icon) {
-		margin-inline-start: -0.25rem;
 	}
 
 	.floating {
@@ -143,29 +122,7 @@
 		--button-radius: var(--radius-full);
 	}
 
-	/* As the bar narrows: Add loses its label, then goes, then the theme; the name ends in an
-	   ellipsis. */
-	@container navbar (width < 24rem) {
-		.add :global(.label) {
-			display: none;
-		}
-
-		.add :global(.button) {
-			width: var(--control-height);
-			padding: 0;
-		}
-
-		.add:not(.compact) :global(.icon) {
-			margin: 0;
-		}
-	}
-
-	@container navbar (width < 16.5rem) {
-		.add {
-			display: none;
-		}
-	}
-
+	/* As the bar narrows: the theme goes; the name ends in an ellipsis. */
 	@container navbar (width < 14rem) {
 		.theme {
 			display: none;

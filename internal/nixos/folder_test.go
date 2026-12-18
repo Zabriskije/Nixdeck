@@ -306,6 +306,30 @@ func TestFolderDelete(t *testing.T) {
 	}
 }
 
+func TestFolderCreate(t *testing.T) {
+	d, dir, git := folder(t, []string{"glance.nix"}, list)
+	var bad *BadNameError
+	for _, name := range []string{"../x.nix", "1x.nix", "x y.nix", "x", "x.json", ".nix"} {
+		if err := d.Apply(t.Context(), Changes{Create: []string{name}}); !errors.As(err, &bad) {
+			t.Errorf("create %q = %v, want a BadNameError", name, err)
+		}
+	}
+	var exists *ExistsError
+	if err := d.Apply(t.Context(), Changes{Create: []string{"glance.nix"}}); !errors.As(err, &exists) {
+		t.Errorf("create glance.nix = %v, want an ExistsError", err)
+	}
+	// Created with its text, and known to git.
+	if err := d.Apply(t.Context(), Changes{Create: []string{"new-app.nix"}, Files: map[string]string{"new-app.nix": "{ }\n"}}); err != nil {
+		t.Fatalf("create = %v", err)
+	}
+	if got, err := os.ReadFile(filepath.Join(dir, "new-app.nix")); err != nil || string(got) != "{ }\n" {
+		t.Errorf("new-app.nix = %q, %v", got, err)
+	}
+	if !slices.Contains(git.tracked, filepath.Join(dir, "new-app.nix")) {
+		t.Errorf("tracked %v, want new-app.nix", git.tracked)
+	}
+}
+
 func TestGitRemove(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("no git")

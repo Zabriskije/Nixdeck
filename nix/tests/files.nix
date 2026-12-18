@@ -141,6 +141,16 @@ in
         # A flake sees only what git knows.
         machine.succeed("runuser -u alice -- git -C /srv/repo ls-files --error-unmatch nix/tests/folder/sysdeck.json")
 
+    with subtest("creates a file in the folder, known to git, with a name Nix reads"):
+        assert rebuild({"create": ["../out.nix"], "files": {"../out.nix": ""}})[1] == "400"
+        assert rebuild({"create": ["idle.nix"], "files": {"idle.nix": ""}})[1] == "409"
+        body, status = rebuild({"create": ["made.nix"], "files": {"made.nix": "{ ... }: { }\n"}})
+        assert status == "200", body
+        machine.succeed(f"stat -c %U {folder}/made.nix | grep -x alice")
+        machine.succeed("runuser -u alice -- git -C /srv/repo ls-files --error-unmatch nix/tests/folder/made.nix")
+        names = [f["name"] for f in json.loads(api("http://127.0.0.1:9898/api/folder")[0])["files"]]
+        assert "made.nix" in names, names
+
     with subtest("names each container's file in the folder"):
         body, status = api("http://127.0.0.1:9898/api/files")
         assert status == "200", status

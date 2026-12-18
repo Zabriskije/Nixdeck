@@ -3,9 +3,28 @@
 
 import type { FileState } from '#lib/api.ts';
 
-/** A file's changes: its text, and the one on disk it was changed from; its state; or that it is
- *  deleted. */
-export type Draft = { text?: string; base?: string; state?: FileState; deleted?: true };
+/** A file's changes: its text, and the one on disk it was changed from; its state; that it is
+ *  deleted; or that it is new, with its text. */
+export type Draft = {
+	text?: string;
+	base?: string;
+	state?: FileState;
+	deleted?: true;
+	created?: true;
+};
+
+/** A new file's name, its container's too: a letter, then letters, digits, - and _ (as the server
+ *  allows). */
+export const validName = /^[A-Za-z][A-Za-z0-9_-]*$/;
+
+/** A new file's text: its container, named as the file, to fill in. */
+export const skeleton = (name: string) => `{ ... }:
+{
+  virtualisation.oci-containers.containers.${name} = {
+    image = "";
+  };
+}
+`;
 
 const key = 'stack-drafts';
 

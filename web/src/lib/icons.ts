@@ -7,6 +7,8 @@ export type IconComponent = Component<SvelteHTMLElements['svg']>;
 
 export { default as AccountIcon } from '~icons/lucide/user-round';
 export { default as AddIcon } from '~icons/lucide/plus';
+export { default as NewFileIcon } from '~icons/lucide/file-plus-corner';
+export { default as RebuildIcon } from '~icons/lucide/hammer';
 export { default as AlertIcon } from '~icons/lucide/triangle-exclamation-point';
 export { default as ClearIcon } from '~icons/lucide/x';
 export { default as UndoIcon } from '~icons/lucide/undo';

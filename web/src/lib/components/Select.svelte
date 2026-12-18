@@ -1,5 +1,6 @@
 <!-- A button that opens a list of choices below it and shows the one chosen. -->
 <script lang="ts" generics="T extends string">
+	import type { Snippet } from 'svelte';
 	import { SelectedIcon, SelectIcon } from '#lib/icons.ts';
 
 	type Props = {
@@ -11,6 +12,8 @@
 		labelledby?: string;
 		disabled?: boolean;
 		onchange?: (value: T) => void;
+		/** Draws a choice, in the list and as the one chosen, in place of its label. */
+		option?: Snippet<[T]>;
 	};
 	let {
 		value = $bindable(),
@@ -18,7 +21,8 @@
 		id,
 		labelledby,
 		disabled = false,
-		onchange
+		onchange,
+		option
 	}: Props = $props();
 
 	const uid = $props.id();
@@ -68,7 +72,9 @@
 	popovertarget="select-{uid}"
 	style:anchor-name="--select-{uid}"
 >
-	<span class="ellipsis">{label}</span>
+	{#if option && value !== null}<span class="option">{@render option(value)}</span>{:else}<span
+			class="ellipsis">{label}</span
+		>{/if}
 	<SelectIcon />
 </button>
 <div
@@ -92,7 +98,7 @@
 			aria-selected={v === value}
 			onclick={() => pick(v)}
 		>
-			{text}
+			{#if option}<span class="option">{@render option(v)}</span>{:else}{text}{/if}
 			<span class="check"
 				>{#if v === value}<SelectedIcon />{/if}</span
 			>
@@ -144,6 +150,14 @@
 		gap: 0.5rem;
 		padding: 0.375rem var(--item-inset);
 		font-size: 0.875rem;
+	}
+
+	.option {
+		display: flex;
+		flex: 1;
+		align-items: center;
+		gap: 0.5rem;
+		min-width: 0;
 	}
 
 	/* Kept by every option, so the list is as wide whichever is chosen. */

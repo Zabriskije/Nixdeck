@@ -18,6 +18,7 @@
 	import PendingDot from '#lib/components/PendingDot.svelte';
 	import FileDot from '#lib/components/FileDot.svelte';
 	import InfoCard, { type Fact } from '#lib/components/InfoCard.svelte';
+	import Input from '#lib/components/Input.svelte';
 	import Notice from '#lib/components/Notice.svelte';
 	import Select from '#lib/components/Select.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
@@ -30,6 +31,8 @@
 		ContainerIcon,
 		ContainerMultiIcon,
 		DeleteIcon,
+		NewFileIcon,
+		RebuildIcon,
 		StackFolderIcon,
 		UndoIcon
 	} from '#lib/icons.ts';
@@ -37,7 +40,8 @@
 	import { meta } from '#lib/meta.ts';
 	import { neededBy, ownStart, unmanaged } from '#lib/reasons.ts';
 	import Confirm from './Confirm.svelte';
-	import { loadDrafts, storeDrafts, type Draft } from './drafts.ts';
+	import CodeText from '#lib/components/CodeText.svelte';
+	import { loadDrafts, skeleton, storeDrafts, validName, type Draft } from './drafts.ts';
 	import NixEditor from './NixEditor.svelte';
 	import Rebuild from './Rebuild.svelte';
 
@@ -53,11 +57,33 @@
 		if (run === null && (last?.state === 'running' || last?.state === 'failed')) run = last;
 	});
 
-	const list = $derived(files.folder?.files ?? []);
+	let drafts = $state<Record<string, Draft>>(loadDrafts());
+	const created = (name: string) => !!drafts[name]?.created;
+	/** The folder's files, and the new ones not created yet. */
+	const list = $derived.by((): FolderFile[] => {
+		const folder = files.folder;
+		if (!folder) return [];
+		const fresh = Object.keys(drafts)
+			.filter((name) => created(name) && !folder.files.some((f) => f.name === name))
+			.map((name) => ({
+				name,
+				path: `${folder.folder}/${name}`,
+				state: 'autostart' as const,
+				built: false,
+				containers: [],
+				units: []
+			}));
+		return [...folder.files, ...fresh].sort((a, b) => (a.name < b.name ? -1 : 1));
+	});
 	const selected = $derived(page.url.searchParams.get('file') ?? list[0]?.name);
 	const file = $derived(list.find((f) => f.name === selected));
+	let fileList = $state<HTMLElement>();
+	// The file chosen in view in the list, a new one at its end too.
+	$effect(() => {
+		if (selected)
+			fileList?.querySelector(`[aria-current="page"]`)?.scrollIntoView({ block: 'nearest' });
+	});
 
-	let drafts = $state<Record<string, Draft>>(loadDrafts());
 	/** Each file's text on disk, once read. */
 	let saved = $state<Record<string, string>>({});
 	let problem = $state<string | null>(null);
@@ -84,7 +110,8 @@
 		const next: Draft = { ...drafts[name], ...patch };
 		for (const k of Object.keys(next) as (keyof Draft)[]) if (next[k] === undefined) delete next[k];
 		const all = { ...drafts };
-		if (next.text === undefined && next.state === undefined && !next.deleted) delete all[name];
+		if (next.text === undefined && next.state === undefined && !next.deleted && !next.created)
+			delete all[name];
 		else all[name] = next;
 		drafts = all;
 		storeDrafts(all);
@@ -107,9 +134,9 @@
 			change(name, { text: undefined, base: undefined });
 	}
 
-	// Only a file of the list: one deleted is gone from the disk too.
+	// Only a file of the list on disk: one deleted is gone from it, one new not there yet.
 	$effect(() => {
-		if (file && !(file.name in saved)) read(file.name);
+		if (file && !(file.name in saved) && !created(file.name)) read(file.name);
 	});
 
 	// Once the files are known: the drafts of files gone go, and so do the states already so.
@@ -117,6 +144,7 @@
 		if (!files.folder) return;
 		for (const [name, draft] of Object.entries(drafts)) {
 			const f = list.find((x) => x.name === name);
+			if (draft.created) continue;
 			if (!f)
 				change(name, { text: undefined, base: undefined, state: undefined, deleted: undefined });
 			else if (draft.state === f.state) change(name, { state: undefined });
@@ -126,7 +154,8 @@
 
 	const text = (name: string) => drafts[name]?.text ?? saved[name];
 	function setText(name: string, value: string) {
-		if (value === saved[name]) change(name, { text: undefined, base: undefined });
+		if (created(name)) change(name, { text: value });
+		else if (value === saved[name]) change(name, { text: undefined, base: undefined });
 		else change(name, { text: value, base: saved[name] });
 	}
 
@@ -156,9 +185,12 @@
 		if (busy) return;
 		busy = true;
 		problem = null;
-		const changes: Changes = { files: {}, states: {}, delete: [] };
+		const changes: Changes = { files: {}, states: {}, create: [], delete: [] };
 		for (const [name, draft] of Object.entries(drafts)) {
-			if (draft.deleted) changes.delete.push(name);
+			if (draft.created) {
+				changes.create.push(name);
+				changes.files[name] = draft.text ?? '';
+			} else if (draft.deleted) changes.delete.push(name);
 			else if (draft.text !== undefined) changes.files[name] = draft.text;
 			if (draft.state && !draft.deleted) changes.states[name] = draft.state;
 		}
@@ -184,6 +216,37 @@
 	$effect(() => {
 		if (run && run.state !== 'running') files.refresh();
 	});
+
+	let naming = $state(false);
+	let newName = $state('');
+	const newFile = $derived(`${newName.trim()}.nix`);
+	/** What is wrong with the new file's name, if anything. */
+	const nameProblem = $derived.by(() => {
+		const name = newName.trim();
+		if (!name) return;
+		if (!validName.test(name)) return 'A letter, then letters, digits, `-` and `_`.';
+		if (list.some((f) => f.name === newFile)) return `\`${newFile}\` is in the folder already.`;
+	});
+
+	function create() {
+		const name = newName.trim();
+		change(newFile, { created: true, text: skeleton(name) });
+		goto(stackPath(newFile));
+		newName = '';
+	}
+
+	/** Drops what a file's draft holds: a new one goes. */
+	async function discard(name: string) {
+		const fresh = created(name);
+		change(name, {
+			text: undefined,
+			base: undefined,
+			state: undefined,
+			deleted: undefined,
+			created: undefined
+		});
+		if (fresh) await goto(stackPath(), { replaceState: true });
+	}
 
 	const pageFacts = $derived.by((): Fact[] => {
 		const facts: Fact[] = [];
@@ -212,10 +275,26 @@
 		return facts;
 	});
 
-	const choices = $derived(
-		list.map((f): [string, string] => [f.name, fileTitle(f.name) + (pending(f.name) ? ' •' : '')])
-	);
+	const choices = $derived(list.map((f): [string, string] => [f.name, fileTitle(f.name)]));
 </script>
+
+<!-- A file as the list and the choice on a narrow screen show it. -->
+{#snippet fileLine(f: FolderFile)}
+	<FileDot file={f} count={!f.group} />
+	<span class="name ellipsis" class:deleted={deleted(f.name)}>{fileTitle(f.name)}</span>
+	{#if f.group}<GroupMark file={f} />{/if}
+	<StatePill state={f.state} />
+	{@const notice = blocker(f)}
+	{#if notice}
+		<Notice text={notice} />
+	{/if}
+	{#if pending(f.name)}<PendingDot end deleted={deleted(f.name)} created={created(f.name)} />{/if}
+{/snippet}
+
+{#snippet fileChoice(name: string)}
+	{@const f = list.find((x) => x.name === name)}
+	{#if f}{@render fileLine(f)}{/if}
+{/snippet}
 
 <svelte:head><title>Stack · {meta.name}</title></svelte:head>
 
@@ -226,8 +305,8 @@
 				variant="primary"
 				disabled={!files.folder || busy || !!wrong || blocked || run?.state === 'running'}
 				onclick={apply}
-				label="Rebuild"
-			/>
+				label="Rebuild"><RebuildIcon /></Button
+			>
 		{/snippet}
 	</InfoCard>
 	{#if problem}<p class="problem">{problem}</p>{/if}
@@ -239,7 +318,11 @@
 	{:else}
 		<div class="body">
 			<Card class="file-list">
-				<nav aria-label="Files">
+				<Button variant="outline" class="new-file" onclick={() => (naming = true)}>
+					<NewFileIcon />
+					<span>New file</span>
+				</Button>
+				<nav aria-label="Files" bind:this={fileList}>
 					{#each list as f (f.name)}
 						<Button
 							href={stackPath(f.name)}
@@ -247,27 +330,27 @@
 							class={f.name === selected ? 'current' : ''}
 							aria-current={f.name === selected ? 'page' : undefined}
 						>
-							<FileDot file={f} count={!f.group} />
-							<span class="name ellipsis" class:deleted={deleted(f.name)}>{fileTitle(f.name)}</span>
-							{#if f.group}<GroupMark file={f} />{/if}
-							<StatePill state={f.state} />
-							{@const notice = blocker(f)}
-							{#if notice}
-								<Notice text={notice} />
-							{/if}
-							{#if pending(f.name)}<PendingDot end deleted={deleted(f.name)} />{/if}
+							{@render fileLine(f)}
 						</Button>
 					{/each}
 				</nav>
 			</Card>
 			<div class="pick">
 				<span id="file-label" class="sr-only">File</span>
-				<Select
-					labelledby="file-label"
-					value={selected ?? null}
-					options={choices}
-					onchange={(name) => goto(stackPath(name), { reset: false })}
-				/>
+				<div class="choose">
+					<Select
+						labelledby="file-label"
+						value={selected ?? null}
+						options={choices}
+						option={fileChoice}
+						onchange={(name) => goto(stackPath(name), { reset: false })}
+					/>
+				</div>
+				<Tooltip text="New file">
+					<Button size="square" onclick={() => (naming = true)} aria-label="New file"
+						><NewFileIcon /></Button
+					>
+				</Tooltip>
 			</div>
 
 			{#if file}
@@ -286,6 +369,7 @@
 							/>{#if pending(file.name)}<PendingDot
 									size="0.625rem"
 									deleted={deleted(file.name)}
+									created={created(file.name)}
 								/>{/if}{/snippet}
 						{#snippet end()}
 							<div class="controls">
@@ -300,7 +384,7 @@
 								<Tooltip text="Delete the file">
 									<Button
 										size="square"
-										disabled={deleted(file.name)}
+										disabled={deleted(file.name) || created(file.name)}
 										onclick={() => (deleting = true)}
 										aria-label="Delete the file"><DeleteIcon /></Button
 									>
@@ -311,7 +395,9 @@
 										labelledby="state-label"
 										value={chosen(file)}
 										options={states(file)}
-										disabled={deleted(file.name) || (file.built && !!file.unmanaged)}
+										disabled={deleted(file.name) ||
+											created(file.name) ||
+											(file.built && !!file.unmanaged)}
 										onchange={(state) => setState(file, state)}
 									/>
 								</div>
@@ -319,7 +405,7 @@
 						{/snippet}
 					</InfoCard>
 					<Card class="edit-file">
-						{#if !(file.name in saved)}
+						{#if !(file.name in saved) && !created(file.name)}
 							<Spinner placeholder />
 						{:else}
 							{#key file.name}
@@ -340,13 +426,38 @@
 
 <Confirm
 	bind:open={restoring}
-	title="Discard the changes?"
-	text="The file's text and state go back to what the last rebuild applied."
+	title={file && created(file.name)
+		? `Discard \`${fileTitle(file.name)}\`?`
+		: 'Discard the changes?'}
+	text={file && created(file.name)
+		? 'The new file goes: it was not created yet.'
+		: "The file's text and state go back to what the last rebuild applied."}
 	action="Discard"
-	onconfirm={() =>
-		file &&
-		change(file.name, { text: undefined, base: undefined, state: undefined, deleted: undefined })}
+	onconfirm={() => file && discard(file.name)}
 />
+
+<Confirm
+	bind:open={naming}
+	title="New file"
+	text="A container in the folder, named as the file. It is created with the next rebuild."
+	action="Create"
+	ready={!!newName.trim() && !nameProblem}
+	onconfirm={create}
+>
+	<Input
+		bind:value={newName}
+		placeholder="glance"
+		aria-label="Name"
+		invalid={!!nameProblem}
+		autocomplete="off"
+		spellcheck="false"
+	/>
+	<p class="hint" class:wrong={nameProblem}>
+		{#if nameProblem}<CodeText text={nameProblem} />{:else if newName.trim()}<CodeText
+				text={`Becomes \`${newFile}\`.`}
+			/>{:else}&nbsp;{/if}
+	</p>
+</Confirm>
 
 <Confirm
 	bind:open={deleting}
@@ -414,6 +525,21 @@
 		display: none;
 	}
 
+	/* Above the files, apart from them, as wide as its label. */
+	:global(.new-file) {
+		margin-bottom: 0.5rem;
+	}
+
+	.hint {
+		margin-top: 0.5rem;
+		color: var(--color-muted);
+		font-size: 0.8125rem;
+
+		&.wrong {
+			color: var(--color-crit);
+		}
+	}
+
 	.file {
 		display: flex;
 		flex-direction: column;
@@ -449,7 +575,13 @@
 			display: none;
 		}
 		.pick {
-			display: block;
+			display: flex;
+			gap: 0.5rem;
+
+			.choose {
+				flex: 1;
+				min-width: 0;
+			}
 		}
 	}
 </style>

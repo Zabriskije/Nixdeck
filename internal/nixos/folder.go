@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 )
@@ -101,13 +102,30 @@ type Folder interface {
 	Apply(ctx context.Context, c Changes) error
 }
 
-// Changes are new texts and states for files of the folder, by name, and the files to delete
-// (which take no text or state then).
+// Changes are new texts and states for files of the folder, by name, the files to create (their
+// text in Files, Autostart) and the files to delete (which take no text or state then).
 type Changes struct {
 	Files  map[string]string `json:"files"`
 	States map[string]State  `json:"states"`
+	Create []string          `json:"create"`
 	Delete []string          `json:"delete"`
 }
+
+// validName is a new file's name: a letter, then letters, digits, - and _, then .nix. Its
+// container takes the same name, so it must be one Nix reads unquoted.
+var validName = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_-]*\.nix$`)
+
+// BadNameError: a new file's name is not one validName allows.
+type BadNameError struct{ File string }
+
+func (e *BadNameError) Error() string {
+	return e.File + ": a name is a letter, then letters, digits, - and _"
+}
+
+// ExistsError: a new file's name is a file of the folder already.
+type ExistsError struct{ File string }
+
+func (e *ExistsError) Error() string { return e.File + " is in the containers' folder already" }
 
 var (
 	// ErrUnknownState: not Autostart, Manual or Disabled.
@@ -231,8 +249,19 @@ func (d *Dir) Apply(ctx context.Context, c Changes) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	c = c.withoutDeleted()
+	for _, name := range c.Create {
+		if !validName.MatchString(name) {
+			return &BadNameError{name}
+		}
+		if _, err := os.Lstat(filepath.Join(d.dir, name)); err == nil {
+			return &ExistsError{name}
+		}
+	}
 	paths := map[string]string{}
 	for name := range c.Files {
+		if slices.Contains(c.Create, name) {
+			continue
+		}
 		path, err := d.inFolder(name)
 		if err != nil {
 			return err
@@ -242,12 +271,22 @@ func (d *Dir) Apply(ctx context.Context, c Changes) error {
 	if err := check(c, d.files, func(name string) error { _, err := d.inFolder(name); return err }); err != nil {
 		return err
 	}
-	for _, name := range slices.Sorted(maps.Keys(c.Files)) {
+	for _, name := range slices.Sorted(maps.Keys(paths)) {
 		info, err := os.Stat(paths[name])
 		if err != nil {
 			return err
 		}
 		if err := replace(paths[name], c.Files[name], info.Mode().Perm()); err != nil {
+			return err
+		}
+	}
+	for _, name := range slices.Sorted(slices.Values(c.Create)) {
+		path := filepath.Join(d.dir, name)
+		if err := replace(path, c.Files[name], 0o644); err != nil {
+			return err
+		}
+		// A flake sees only the files git knows.
+		if err := d.git.Track(ctx, path); err != nil {
 			return err
 		}
 	}
@@ -288,7 +327,7 @@ func (d *Dir) Apply(ctx context.Context, c Changes) error {
 
 // withoutDeleted is the changes with no text or state for the files deleted.
 func (c Changes) withoutDeleted() Changes {
-	out := Changes{Files: maps.Clone(c.Files), States: maps.Clone(c.States), Delete: c.Delete}
+	out := Changes{Files: maps.Clone(c.Files), States: maps.Clone(c.States), Create: c.Create, Delete: c.Delete}
 	for _, name := range c.Delete {
 		delete(out.Files, name)
 		delete(out.States, name)

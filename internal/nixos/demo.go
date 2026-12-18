@@ -213,8 +213,16 @@ func (d *Demo) Apply(_ context.Context, c Changes) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	c = c.withoutDeleted()
+	for _, name := range c.Create {
+		if !validName.MatchString(name) {
+			return &BadNameError{name}
+		}
+		if _, ok := d.files[name]; ok {
+			return &ExistsError{name}
+		}
+	}
 	for name := range c.Files {
-		if _, ok := d.files[name]; !ok {
+		if _, ok := d.files[name]; !ok && !slices.Contains(c.Create, name) {
 			return &NotInFolderError{name}
 		}
 	}

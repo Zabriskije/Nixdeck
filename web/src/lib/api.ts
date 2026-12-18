@@ -295,6 +295,8 @@ export type Run = { state: 'idle' | 'running' | 'succeeded' | 'failed'; started:
 export type Changes = {
 	files: Record<string, string>;
 	states: Record<string, FileState>;
+	/** Files to create, their text in files: Autostart. */
+	create: string[];
 	/** Files to delete: they take no text or state then. */
 	delete: string[];
 };

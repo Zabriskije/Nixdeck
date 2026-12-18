@@ -165,7 +165,7 @@ func startRebuild(n Nix) http.HandlerFunc {
 		started, err := n.Rebuild.Start(r.Context())
 		switch {
 		case err == nil:
-			slog.Info("rebuild started", "files", len(changes.Files), "states", len(changes.States), "deleted", len(changes.Delete))
+			slog.Info("rebuild started", "files", len(changes.Files), "states", len(changes.States), "created", len(changes.Create), "deleted", len(changes.Delete))
 			writeJSON(w, http.StatusOK, toRun(started))
 		case errors.Is(err, nixos.ErrRunning):
 			writeJSON(w, http.StatusConflict, map[string]string{"error": "a rebuild is already running"})
@@ -184,11 +184,17 @@ func applied(w http.ResponseWriter, err error) bool {
 	var unmanaged *nixos.UnmanagedError
 	var dependents *nixos.DependentsError
 	var ownStart *nixos.OwnStartError
+	var badName *nixos.BadNameError
+	var exists *nixos.ExistsError
 	switch {
 	case err == nil:
 		return true
 	case errors.Is(err, nixos.ErrUnknownState):
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "state: autostart, manual or disabled"})
+	case errors.As(err, &badName):
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error(), "file": badName.File})
+	case errors.As(err, &exists):
+		writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error(), "file": exists.File})
 	case errors.As(err, &outside):
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": err.Error(), "file": outside.File})
 	case errors.As(err, &unmanaged):
