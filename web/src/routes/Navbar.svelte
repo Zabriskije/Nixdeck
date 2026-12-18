@@ -23,6 +23,34 @@
 		return () => seen.disconnect();
 	});
 
+	let logo = $state<HTMLElement>();
+
+	/** As the bar narrows, its name stays whole as long as it can: the theme goes first, then the
+	 * stack, and only then the name ends in an ellipsis. Settings stays. */
+	function fit() {
+		if (!bar || !logo) return;
+		// Measured in fractions of a pixel: the ellipsis shows before the rounded widths differ.
+		const text = document.createRange();
+		text.selectNodeContents(logo);
+		for (const hide of ['0', '1', '2']) {
+			bar.dataset.hide = hide;
+			const s = getComputedStyle(logo);
+			const room =
+				logo.getBoundingClientRect().width - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
+			if (text.getBoundingClientRect().width <= room) return;
+		}
+	}
+
+	$effect(() => {
+		if (!bar) return;
+		void files.paths;
+		fit();
+		const resized = new ResizeObserver(fit);
+		resized.observe(bar);
+		document.fonts.ready.then(fit);
+		return () => resized.disconnect();
+	});
+
 	function scrolled() {
 		const y = window.scrollY;
 		// A few pixels either way are a hand's tremble, not a direction.
@@ -37,11 +65,13 @@
 {#snippet actions()}
 	<span class="theme"><ThemeButton /></span>
 	{#if files.paths}
-		<Tooltip text="Stack">
-			<Button href="/stack" variant="ghost" size="square" aria-label="Stack">
-				<span class="glyph"><StackIcon /></span>
-			</Button>
-		</Tooltip>
+		<span class="stack"
+			><Tooltip text="Stack">
+				<Button href="/stack" variant="ghost" size="square" aria-label="Stack">
+					<span class="glyph"><StackIcon /></span>
+				</Button>
+			</Tooltip></span
+		>
 	{/if}
 	<Tooltip text="Settings">
 		<Button href="/settings" variant="ghost" size="square" aria-label="Settings">
@@ -52,7 +82,7 @@
 
 <header class="navbar" bind:this={bar}>
 	<Tooltip whole={meta.name}>
-		<a href="/" class="logo ellipsis" aria-label="Home">{meta.name}</a>
+		<a href="/" class="logo ellipsis" aria-label="Home" bind:this={logo}>{meta.name}</a>
 	</Tooltip>
 	<div class="end">{@render actions()}</div>
 </header>
@@ -79,7 +109,6 @@
 		border: 1px solid var(--color-divider);
 		border-radius: var(--radius-md);
 		background: var(--color-card);
-		container: navbar / inline-size;
 	}
 
 	.logo {
@@ -104,7 +133,8 @@
 		font-size: 1.2rem;
 	}
 
-	.theme {
+	.theme,
+	.stack {
 		display: contents;
 	}
 
@@ -122,10 +152,8 @@
 		--button-radius: var(--radius-full);
 	}
 
-	/* As the bar narrows: the theme goes; the name ends in an ellipsis. */
-	@container navbar (width < 14rem) {
-		.theme {
-			display: none;
-		}
+	:global(.navbar:is([data-hide='1'], [data-hide='2'])) .theme,
+	:global(.navbar[data-hide='2']) .stack {
+		display: none;
 	}
 </style>

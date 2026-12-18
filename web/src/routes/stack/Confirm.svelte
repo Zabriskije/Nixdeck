@@ -68,6 +68,8 @@
 		background: var(--color-popover);
 		color: var(--color-text);
 		box-shadow: var(--shadow-lg);
+		/* A long name without spaces breaks rather than spill out. */
+		overflow-wrap: anywhere;
 
 		/* Holds the focus only until Tab moves it to a button. */
 		&:focus {

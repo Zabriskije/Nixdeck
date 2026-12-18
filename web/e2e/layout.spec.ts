@@ -134,3 +134,95 @@ test('a tooltip that wraps is as wide as its widest line', async ({ page }) => {
 	});
 	expect(box - line).toBeLessThan(2);
 });
+
+test('the bar drops the theme, then the stack, before it cuts the name', async ({ page }) => {
+	await page.goto('/');
+	await expect(page.locator('.navbar').getByRole('link', { name: 'Stack' })).toBeVisible();
+	const first: Record<string, number> = {};
+	for (let width = 400; width >= 180; width -= 2) {
+		await page.setViewportSize({ width, height: 800 });
+		// The bar fits itself when it sees its new size.
+		await page.evaluate(
+			() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+		);
+		const state = await page.locator('.navbar').evaluate((bar) => {
+			const logo = bar.querySelector('.logo')!;
+			const text = document.createRange();
+			text.selectNodeContents(logo);
+			const s = getComputedStyle(logo);
+			const room =
+				logo.getBoundingClientRect().width - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
+			const shown = (label: string) =>
+				!!bar.querySelector(`[aria-label="${label}"]`)?.getClientRects().length;
+			return {
+				theme: !!bar.querySelector('.theme button')?.getClientRects().length,
+				stack: shown('Stack'),
+				settings: shown('Settings'),
+				cut: text.getBoundingClientRect().width > room + 0.01
+			};
+		});
+		expect(state.settings, `at ${width}px`).toBe(true);
+		if (!state.theme) first.theme ??= width;
+		if (!state.stack) first.stack ??= width;
+		if (state.cut) first.cut ??= width;
+	}
+	expect(first.theme).toBeGreaterThan(first.stack);
+	expect(first.stack).toBeGreaterThan(first.cut);
+});
+
+test('a file’s controls go below its title only when it would be cut, the choice on top', async ({
+	page
+}) => {
+	const card = page.locator('.info-card').nth(1);
+	const place = async (width: number) => {
+		await page.setViewportSize({ width, height: 800 });
+		await page.goto('/stack?file=caddy.nix');
+		await expect(card.getByRole('button', { name: 'State' })).toBeVisible();
+		return card.evaluate((c) => {
+			const box = (sel: string) => c.querySelector(sel)!.getBoundingClientRect();
+			const buttons = [...c.querySelectorAll('.controls .button')].map(
+				(b) => b.getBoundingClientRect().width
+			);
+			return {
+				below: box('.end').top >= box('.main').bottom - 1,
+				over: box('.controls').right > c.getBoundingClientRect().right + 0.5,
+				squeezed: buttons.some((w) => w < buttons[0]),
+				choiceOnTop: box('.state').bottom <= box('.controls .button').top + 0.5
+			};
+		});
+	};
+	// caddy's title fits beside them well below the width the list leaves room for.
+	expect(await place(600)).toMatchObject({ below: false, over: false, squeezed: false });
+	expect(await place(300)).toEqual({
+		below: true,
+		over: false,
+		squeezed: false,
+		choiceOnTop: true
+	});
+});
+
+test('a long file name ends in an ellipsis in the list and breaks in a dialog', async ({
+	page
+}) => {
+	const long = 'a' + 'very'.repeat(20);
+	// Wide enough for the list beside the file.
+	await page.setViewportSize({ width: 1300, height: 800 });
+	await page.goto('/stack');
+	await page.getByRole('button', { name: 'New file' }).first().click();
+	await page
+		.getByRole('dialog', { name: 'New file' })
+		.getByRole('textbox', { name: 'Name' })
+		.fill(long);
+	await page.getByRole('button', { name: 'Create' }).click();
+	const list = page.locator('.file-list');
+	const name = list.locator('.name', { hasText: long });
+	await expect(name).toBeVisible();
+	expect(await list.evaluate((l) => l.scrollWidth - l.clientWidth)).toBe(0);
+	expect(await name.evaluate((n) => n.scrollWidth > n.clientWidth)).toBe(true);
+
+	await page.getByRole('button', { name: 'Discard the changes' }).click();
+	const dialog = page.getByRole('dialog', { name: `Discard ${long}?` });
+	await expect(dialog).toBeVisible();
+	expect(await dialog.evaluate((d) => d.scrollWidth - d.clientWidth)).toBe(0);
+	await dialog.getByRole('button', { name: 'Discard' }).click();
+});

@@ -96,6 +96,17 @@
 
 	:global(.info-card.wrap) {
 		flex-wrap: wrap;
+
+		/* As wide as its title line wants, so the end goes below only when the title would be cut:
+		   the facts and the notice take what is there and add nothing to it. */
+		.main {
+			flex-basis: auto;
+			min-width: 0;
+		}
+		.row,
+		.notice {
+			contain: inline-size;
+		}
 	}
 
 	/* Beside the title while it fits, else on a line of its own, where it may still narrow. */

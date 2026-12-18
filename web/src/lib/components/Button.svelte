@@ -122,12 +122,15 @@
 		}
 	}
 
+	/* An icon alone keeps its square whatever squeezes the row. */
 	.square {
+		flex-shrink: 0;
 		width: var(--control-height);
 		padding: 0;
 	}
 
 	.small-square {
+		flex-shrink: 0;
 		width: 2.25rem;
 		height: 2.25rem;
 		padding: 0;

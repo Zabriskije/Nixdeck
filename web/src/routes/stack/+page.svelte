@@ -453,9 +453,7 @@
 		spellcheck="false"
 	/>
 	<p class="hint" class:wrong={nameProblem}>
-		{#if nameProblem}<CodeText text={nameProblem} />{:else if newName.trim()}<CodeText
-				text={`Becomes \`${newFile}\`.`}
-			/>{:else}&nbsp;{/if}
+		{#if nameProblem}<CodeText text={nameProblem} />{:else}&nbsp;{/if}
 	</p>
 </Confirm>
 
@@ -500,9 +498,12 @@
 
 	nav {
 		display: grid;
+		/* No wider than the list's column: a long name ends in an ellipsis. */
+		grid-template-columns: minmax(0, 1fr);
 		gap: 0.125rem;
 
 		:global(.button) {
+			min-width: 0;
 			justify-content: start;
 			gap: 0.5rem;
 			transition-duration: 50ms;
@@ -549,6 +550,8 @@
 
 	.controls {
 		display: flex;
+		/* When the buttons and the choice part, the choice goes on top. */
+		flex-wrap: wrap-reverse;
 		gap: 0.5rem;
 	}
 

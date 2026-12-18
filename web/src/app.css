@@ -188,7 +188,10 @@ code {
 	color: var(--color-code-text);
 	font-family: var(--font-mono);
 	font-size: 0.95em;
-	white-space: nowrap;
+	/* Whole on its line, broken only when longer than it; each piece keeps its own background. */
+	overflow-wrap: anywhere;
+	-webkit-box-decoration-break: clone;
+	box-decoration-break: clone;
 }
 
 /* A form field with what goes under it. */
