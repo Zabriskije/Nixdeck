@@ -111,9 +111,6 @@
 		align-items: center;
 		gap: 0.25rem;
 
-		:global(.icon) {
-			font-size: 1.1em;
-		}
 		:global(.failed) {
 			color: var(--color-crit);
 		}

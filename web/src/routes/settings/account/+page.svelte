@@ -218,10 +218,6 @@
 		gap: 0.625rem;
 		max-width: 21.5em;
 		margin-top: 1rem;
-
-		:global(.icon) {
-			font-size: 1rem;
-		}
 	}
 
 	.submit {
@@ -247,9 +243,6 @@
 		}
 		:global(.button) {
 			gap: 0.5rem;
-		}
-		:global(.icon) {
-			font-size: 1rem;
 		}
 	}
 
@@ -306,10 +299,6 @@
 		width: 1%;
 		padding-inline-end: 0.75rem;
 		text-align: end;
-
-		:global(.icon) {
-			font-size: 1.1em;
-		}
 	}
 
 	.empty {

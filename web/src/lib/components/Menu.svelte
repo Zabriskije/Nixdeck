@@ -34,6 +34,11 @@
 		background: transparent;
 		transition: background-color 150ms;
 
+		/* As a button's. */
+		& > :global(.icon) {
+			font-size: 1rem;
+		}
+
 		&:active,
 		&:has(+ :popover-open) {
 			background: color-mix(in srgb, var(--color-accent) 70%, transparent);

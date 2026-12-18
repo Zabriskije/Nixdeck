@@ -132,4 +132,9 @@
 		height: 2.25rem;
 		padding: 0;
 	}
+
+	/* One size for its icon, alone or beside its label, framed or not. */
+	.button > :global(.icon) {
+		font-size: 1rem;
+	}
 </style>

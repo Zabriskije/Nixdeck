@@ -67,9 +67,6 @@
 			gap: 0.75rem;
 			transition-duration: 50ms;
 		}
-		:global(.button .icon) {
-			font-size: 1rem;
-		}
 		:global(.current) {
 			background: var(--color-muted-bg);
 		}
