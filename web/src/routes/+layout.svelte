@@ -25,12 +25,5 @@
 		max-width: var(--container);
 		margin: 0 auto;
 		padding: 0 1rem;
-
-		/* A page that fits the window gets what the bar leaves of it. */
-		&:has(> :global(.fit)) {
-			display: flex;
-			flex-direction: column;
-			height: 100dvh;
-		}
 	}
 </style>

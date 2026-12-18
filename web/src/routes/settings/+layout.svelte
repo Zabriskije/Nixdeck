@@ -16,37 +16,38 @@
 
 <svelte:head><title>Settings · {meta.name}</title></svelte:head>
 
-<Card class="settings-page">
-	<CardHead title="Settings" />
-	<hr />
-	<div class="body">
-		<nav class="stack">
-			{#each sections as section (section.href)}
-				<Button
-					href={section.href}
-					variant="ghost"
-					class={page.url.pathname === section.href ? 'current' : ''}
-					label={section.title}
-				>
-					<section.icon />
-				</Button>
-			{/each}
-		</nav>
-		<div class="content">
-			{@render children()}
+<main class="page">
+	<Card class="settings-page">
+		<CardHead title="Settings" />
+		<hr />
+		<div class="body">
+			<nav class="stack">
+				{#each sections as section (section.href)}
+					<Button
+						href={section.href}
+						variant="ghost"
+						class={page.url.pathname === section.href ? 'current' : ''}
+						label={section.title}
+					>
+						<section.icon />
+					</Button>
+				{/each}
+			</nav>
+			<div class="content">
+				{@render children()}
+			</div>
 		</div>
-	</div>
-</Card>
+	</Card>
+</main>
 
 <style>
 	:global(.settings-page) {
 		min-height: 24rem;
-		margin-bottom: 3.5rem;
 		padding: var(--card-padding);
 	}
 
 	hr {
-		margin: 0.25rem 0 1.25rem;
+		margin: 1.25rem 0;
 	}
 
 	.body {

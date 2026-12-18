@@ -140,7 +140,7 @@
 
 <svelte:head><title>{title ?? page.params.name} · {meta.name}</title></svelte:head>
 
-<main class="page stack">
+<main class="page">
 	{#if unit}
 		<InfoCard title={title ?? ''} {facts}>
 			{#snippet after()}{#if group}<GroupMark file={group.file} size="0.625rem" />{:else}<Unmanaged

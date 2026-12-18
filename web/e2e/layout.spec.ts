@@ -227,6 +227,39 @@ test('a long file name ends in an ellipsis in the list and breaks in a dialog', 
 	await dialog.getByRole('button', { name: 'Discard' }).click();
 });
 
+test('the editor is as tall as its file, and the list as its names, in a short window', async ({
+	page
+}) => {
+	for (const width of [1300, 390]) {
+		await page.setViewportSize({ width, height: 300 });
+		await page.goto('/stack');
+		const scroller = page.locator('.edit-file .cm-scroller');
+		await expect(scroller).toBeVisible();
+		// Shorter than the page: the page scrolls, not the editor.
+		expect(await page.evaluate(() => document.documentElement.scrollHeight > innerHeight)).toBe(
+			true
+		);
+		// The page's gap between its cards.
+		const gap = await page.evaluate(
+			() =>
+				document.querySelector('main > .body')!.getBoundingClientRect().top -
+				document.querySelector('main')!.firstElementChild!.getBoundingClientRect().bottom
+		);
+		expect(gap, `at ${width}px`).toBeCloseTo(16, 0);
+		// Every line drawn: nothing scrolls inside the editor.
+		expect(await scroller.evaluate((s) => s.scrollHeight - s.clientHeight)).toBeLessThanOrEqual(1);
+		const list = page.locator('.file-list');
+		if (await list.isVisible()) {
+			expect(await list.evaluate((l) => l.scrollHeight - l.clientHeight)).toBeLessThanOrEqual(1);
+			// As tall as its names, not stretched to the editor's.
+			const below = await list.evaluate(
+				(l) => l.getBoundingClientRect().bottom - l.lastElementChild!.getBoundingClientRect().bottom
+			);
+			expect(below).toBeLessThan(16);
+		}
+	}
+});
+
 test('a title card’s buttons fold only when they no longer fit, and leave their room', async ({
 	page
 }) => {

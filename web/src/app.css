@@ -242,22 +242,16 @@ code {
 	grid-template-columns: minmax(0, 1fr);
 }
 
-/* A page's cards, one under the other. */
+/* A page's cards, one under the other, as wide as the column. */
 .page {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
 	gap: 1rem;
 	margin-bottom: 1rem;
 
 	@media (width >= 48rem) {
 		margin-bottom: 8rem;
 	}
-}
-
-/* A page that fits the window: its blocks in a column, the ones that may shrink giving way. */
-.page.fit {
-	display: flex;
-	flex: 1 1 0;
-	flex-direction: column;
-	min-height: 0;
 }
 
 /* A list that opens over the page (a popover): its box, and each choice in it, in groups. */

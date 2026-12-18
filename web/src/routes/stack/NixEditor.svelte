@@ -136,8 +136,6 @@
 
 	const look = EditorView.theme({
 		'&': {
-			flex: '0 1 auto',
-			minHeight: 0,
 			color: 'var(--color-code-text)',
 			backgroundColor: 'transparent'
 		},
@@ -146,9 +144,7 @@
 			fontFamily: 'var(--font-mono)',
 			fontSize: '0.8125rem',
 			lineHeight: '1.6',
-			fontVariantLigatures: 'none',
-			// As tall as the file, up to 42 lines; shorter when the page has less room.
-			maxHeight: 'calc(42lh + 1.5rem)'
+			fontVariantLigatures: 'none'
 		},
 		'.cm-content': { caretColor: 'var(--color-text)', padding: '0.75rem 0' },
 		'.cm-cursor': { borderLeftColor: 'var(--color-text)' },
@@ -255,11 +251,3 @@
 </script>
 
 <div class="editor" {@attach editor}></div>
-
-<style>
-	.editor {
-		display: flex;
-		flex-direction: column;
-		min-height: 0;
-	}
-</style>

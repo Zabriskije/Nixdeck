@@ -302,7 +302,7 @@
 
 <svelte:head><title>Stack · {meta.name}</title></svelte:head>
 
-<main class="page fit">
+<main class="page">
 	<InfoCard title="Stack Editor" facts={pageFacts} wrap>
 		{#snippet end()}
 			<Button
@@ -483,18 +483,14 @@
 	/* The list beside the file; on a narrow screen, a choice above it. */
 	.body {
 		display: grid;
-		flex: 1 1 0;
 		/* The list as wide as its longest name, up to a point. */
 		grid-template-columns: fit-content(20rem) minmax(0, 1fr);
 		gap: 1rem;
-		min-height: 0;
 	}
 
 	:global(.file-list) {
 		align-self: start;
-		max-height: 100%;
 		padding: 0.5rem;
-		overflow-y: auto;
 	}
 
 	nav {
@@ -541,7 +537,6 @@
 		display: flex;
 		flex-direction: column;
 		gap: 1rem;
-		min-height: 0;
 	}
 
 	.controls {
@@ -555,14 +550,10 @@
 		width: 9rem;
 	}
 
-	/* Takes what the window leaves, down to ten lines of the editor. */
 	:global(.edit-file) {
 		display: flex;
-		flex: 0 1 auto;
 		position: relative;
 		flex-direction: column;
-		min-height: calc(10 * 1.3rem + 1.5rem + 2px);
-		overflow: hidden;
 	}
 
 	@media (width < 48rem) {
