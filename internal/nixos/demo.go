@@ -123,7 +123,33 @@ func NewDemo() *Demo {
   };
 }
 `
-	// A group as compose2nix writes one, running.
+	// A group as a user writes one, running: the containers only part of the target.
+	d.files["gitea.nix"] = `{ ... }:
+{
+  virtualisation.oci-containers.containers = {
+    gitea = {
+      image = "gitea/gitea:1";
+      dependsOn = [ "gitea-db" ];
+      ports = [ "3000:3000" ];
+    };
+    gitea-db = {
+      image = "postgres:16";
+      volumes = [ "/srv/gitea/db:/var/lib/postgresql/data" ];
+    };
+  };
+  systemd.services.docker-gitea.partOf = [ "gitea.target" ];
+  systemd.services.docker-gitea-db.partOf = [ "gitea.target" ];
+  systemd.targets.gitea.wantedBy = [ "multi-user.target" ];
+}
+`
+	gitea := facts{Group: strings.TrimSuffix(systemd.DemoGroup, ".target")}
+	for _, c := range []string{"gitea", "gitea-db"} {
+		gitea.Containers = append(gitea.Containers, c)
+		gitea.Units = append(gitea.Units, "docker-"+c+".service")
+		d.paths["docker-"+c+".service"] = demoDir + "/gitea.nix"
+	}
+	d.facts["gitea.nix"] = gitea
+	// Also a group as compose2nix writes one, running.
 	d.files["paperless.nix"] = `{ pkgs, lib, ... }:
 {
   virtualisation.oci-containers.containers = {
@@ -152,7 +178,7 @@ func NewDemo() *Demo {
   };
 }
 `
-	paperless := facts{Group: strings.TrimSuffix(systemd.DemoGroup, ".target")}
+	paperless := facts{Group: "docker-compose-paperless-root"}
 	for _, c := range []string{"paperless-db", "paperless-redis", "paperless-web"} {
 		paperless.Containers = append(paperless.Containers, c)
 		paperless.Units = append(paperless.Units, "docker-"+c+".service")

@@ -103,7 +103,7 @@ func TestGroupLogs(t *testing.T) {
 	logs := &fakeLogs{past: journal.Page{Lines: []journal.Entry{}}}
 	h := New(builtUI, &fakeUnits{units: []systemd.Unit{sshd}}, nil, logs, nil, nil, Nix{Folder: nixos.NewDemo()})
 	rec := get(t, h, "/api/units/"+systemd.DemoGroup+"/logs/older?cursor=x")
-	want := []string{"docker-paperless-db.service", "docker-paperless-redis.service", "docker-paperless-web.service"}
+	want := []string{"docker-gitea.service", "docker-gitea-db.service"}
 	if rec.Code != http.StatusOK || !slices.Equal(logs.units, want) {
 		t.Fatalf("got %d, read %v; want %v", rec.Code, logs.units, want)
 	}

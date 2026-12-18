@@ -95,7 +95,7 @@ func TestDemoActsOnGroupsAndWhatNeedsIt(t *testing.T) {
 		t.Fatalf("got %v", got)
 	}
 	// Starting the group starts those of its services that are not running.
-	if err := d.Act(t.Context(), DemoGroup, Start); err != nil {
+	if err := d.Act(t.Context(), demoComposeGroup, Start); err != nil {
 		t.Fatal(err)
 	}
 	if got := states(changes, 4); !slices.Equal(got, []string{
@@ -104,7 +104,7 @@ func TestDemoActsOnGroupsAndWhatNeedsIt(t *testing.T) {
 	}) {
 		t.Fatalf("got %v", got)
 	}
-	if err := d.Act(t.Context(), DemoGroup, Stop); err != nil {
+	if err := d.Act(t.Context(), demoComposeGroup, Stop); err != nil {
 		t.Fatal(err)
 	}
 	if got := states(changes, 6); len(got) != 6 || got[5] != "docker-paperless-web.service inactive" {

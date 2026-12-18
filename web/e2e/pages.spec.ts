@@ -43,23 +43,43 @@ test('a container not managed, or in a file to fix, says so after its name', asy
 	await expect(row(page, 'caddy').getByRole('img', { name: /Notice|Not managed/ })).toHaveCount(0);
 });
 
-test('a group is one row, which opens its containers under it', async ({ page }) => {
-	await page.goto('/');
-	await expect(row(page, 'paperless-db')).toHaveCount(0);
-	await row(page, 'paperless').getByRole('button', { name: 'Show paperless’s containers' }).click();
-	await expect(row(page, 'paperless-db')).toBeVisible();
-	await expect(row(page, 'paperless-web')).toBeVisible();
-	await row(page, 'paperless').getByRole('button', { name: 'Hide paperless’s containers' }).click();
-	await expect(row(page, 'paperless-db')).toHaveCount(0);
-});
+// A group as a user writes one, named as one of its containers, and also as compose2nix writes one.
+const groups = [
+	{
+		name: 'gitea',
+		target: 'gitea.target',
+		path: 'gitea.target',
+		containers: ['gitea', 'gitea-db']
+	},
+	{
+		name: 'paperless',
+		path: 'paperless',
+		target: 'docker-compose-paperless-root.target',
+		containers: ['paperless-db', 'paperless-web']
+	}
+];
 
-test('a group’s page, with its containers’ logs together', async ({ page }) => {
-	await page.goto('/containers/paperless');
-	await expect(page.getByRole('heading', { name: 'paperless' })).toBeVisible();
-	await expect(page.getByText('docker-compose-paperless-root.target')).toBeVisible();
-	await expect(page.locator('.line .from', { hasText: 'paperless-db' }).first()).toBeVisible();
-	await expect(page.locator('.line .from', { hasText: 'paperless-web' }).first()).toBeVisible();
-});
+for (const g of groups) {
+	test(`a group is one row, which opens its containers under it: ${g.name}`, async ({ page }) => {
+		await page.goto('/');
+		await expect(row(page, g.containers[1])).toHaveCount(0);
+		await page.getByRole('button', { name: `Show ${g.name}’s containers` }).click();
+		// The group's row is first: a container may have its name.
+		for (const c of g.containers) await expect(row(page, c).last()).toBeVisible();
+		await page.getByRole('button', { name: `Hide ${g.name}’s containers` }).click();
+		await expect(row(page, g.containers[1])).toHaveCount(0);
+	});
+
+	test(`a group’s page, with its containers’ logs together: ${g.name}`, async ({ page }) => {
+		await page.goto(`/containers/${g.path}`);
+		await expect(page.getByRole('heading', { name: g.name })).toBeVisible();
+		await expect(page.getByText(g.target)).toBeVisible();
+		for (const c of g.containers)
+			await expect(
+				page.locator('.line .from', { hasText: new RegExp(`^${c}$`) }).first()
+			).toBeVisible();
+	});
+}
 
 test('the settings', async ({ page }) => {
 	await page.goto('/settings');

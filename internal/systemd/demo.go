@@ -19,19 +19,25 @@ type Demo struct {
 	watchers map[chan Change]struct{}
 }
 
-// DemoGroup is the demo's group: its target, and its containers' services, all running.
-const DemoGroup = "docker-compose-paperless-root.target"
+// DemoGroup is a group of the demo, as a user writes one: its target, and its containers'
+// services, all running.
+const DemoGroup = "gitea.target"
+
+// demoComposeGroup is the demo's group also as compose2nix writes one.
+const demoComposeGroup = "docker-compose-paperless-root.target"
 
 // demoRequires is each service's that need others (dependsOn), as systemd binds them: one starts
 // with those it needs, and stops and restarts with them.
 var demoRequires = map[string][]string{
+	"docker-gitea.service":         {"docker-gitea-db.service"},
 	"docker-jellyfin.service":      {"docker-caddy.service"},
 	"docker-paperless-web.service": {"docker-paperless-db.service", "docker-paperless-redis.service"},
 }
 
 // demoGroups is the services attached to each target.
 var demoGroups = map[string][]string{
-	DemoGroup: {"docker-paperless-db.service", "docker-paperless-redis.service", "docker-paperless-web.service"},
+	DemoGroup:        {"docker-gitea-db.service", "docker-gitea.service"},
+	demoComposeGroup: {"docker-paperless-db.service", "docker-paperless-redis.service", "docker-paperless-web.service"},
 }
 
 // NewDemo makes the services: all running but one that failed. An action is answered after settle
@@ -40,6 +46,8 @@ func NewDemo(ctx context.Context, settle time.Duration) *Demo {
 	d := &Demo{ctx: ctx, settle: settle, units: map[string]Unit{}, watchers: map[chan Change]struct{}{}}
 	for _, u := range []struct{ name, description, active, sub string }{
 		{"docker-caddy.service", "Container caddy", "active", "running"},
+		{"docker-gitea.service", "Container gitea", "active", "running"},
+		{"docker-gitea-db.service", "Container gitea-db", "active", "running"},
 		{"docker-glance.service", "Container glance", "active", "running"},
 		{"docker-grafana.service", "Container grafana", "active", "running"},
 		{"docker-immich.service", "Container immich", "active", "running"},

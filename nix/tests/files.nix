@@ -71,7 +71,7 @@ in
     folder = "/srv/repo/nix/tests/folder"
 
     with subtest("imports the folder as sysdeck.json says"):
-        for unit in ["docker-idle", "docker-one", "docker-front", "docker-back", "pair.target"]:
+        for unit in ["docker-idle", "docker-one", "docker-front", "docker-back", "docker-network-pair", "pair.target"]:
             machine.fail(f"systemctl is-active {unit}")
         machine.fail("systemctl cat docker-off.service")
         machine.wait_for_unit("docker-own.service")
@@ -105,6 +105,7 @@ in
         assert needs["docker-front.service"] == ["docker-back.service"], needs
         assert needs["docker-other.service"] == ["docker-edited.service"], needs
         assert needs["docker-back.service"] is None, needs
+        assert "docker-network-pair.service" not in needs, needs
 
     def rebuild(changes):
         body, status = api(f"-X POST -d '{json.dumps(changes)}' http://127.0.0.1:9898/api/rebuild")
