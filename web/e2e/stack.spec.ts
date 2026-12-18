@@ -7,6 +7,9 @@ test.describe.configure({ mode: 'serial' });
 
 const editor = (page: Page) => page.locator('.cm-content');
 const rebuild = (page: Page) => page.getByRole('button', { name: 'Rebuild', exact: true });
+/** Waits for the rebuild started to end well: the demo's takes a few seconds. */
+const rebuilt = (page: Page) =>
+	expect(page.getByText('Rebuilt', { exact: true }).first()).toBeVisible({ timeout: 20_000 });
 /** A file's link in the list, marked with a change not applied yet. */
 const marked = (page: Page, name: string, what = 'Changed') =>
 	page
@@ -77,7 +80,7 @@ test('a rebuild writes the changes, then shows its output and how it ended', asy
 	await pickState(own, 'Manual');
 	await rebuild(own).click();
 	await expect(own.getByText('Rebuilding…', { exact: true }).first()).toBeVisible();
-	await expect(own.getByText('Rebuilt', { exact: true }).first()).toBeVisible({ timeout: 20_000 });
+	await rebuilt(own);
 	await own.getByRole('button', { name: 'Close' }).click();
 	await expect(own.getByText('Rebuilt', { exact: true })).toHaveCount(0);
 	await expect(changed(own, 'caddy')).toHaveCount(0);
@@ -88,7 +91,7 @@ test('a rebuild writes the changes, then shows its output and how it ended', asy
 	await expect(heading.getByText('Manual', { exact: true })).toBeVisible();
 	await own.goto('/');
 	await expect(row(own, 'caddy').getByText('Manual', { exact: true })).toBeVisible();
-	server.stop();
+	await server.stop(own);
 });
 
 test('a failed rebuild’s output is there again on opening, and from the title card', async ({
@@ -108,7 +111,7 @@ test('a failed rebuild’s output is there again on opening, and from the title 
 	await expect(output).toBeHidden();
 	await own.getByRole('button', { name: 'Last rebuild failed' }).click();
 	await expect(output).toBeVisible();
-	server.stop();
+	await server.stop(own);
 });
 
 test('a file whose state the app may not change says why', async ({ page }) => {
@@ -167,7 +170,7 @@ test('deleting a file asks first, waits for the rebuild, and keeps it if others 
 	await expect(own).not.toHaveURL(/glance/);
 	await expect(editor(own)).toContainText('virtualisation.oci-containers');
 	await expect(own.getByText('Could not read')).toHaveCount(0);
-	server.stop();
+	await server.stop(own);
 });
 
 test('a new file asks its name, waits for the rebuild, and may be discarded before', async ({
@@ -208,9 +211,11 @@ test('a new file asks its name, waits for the rebuild, and may be discarded befo
 	await dialog.getByRole('button', { name: 'Create' }).click();
 	await rebuild(own).click();
 	await expect(marked(own, 'my-app', 'New')).toHaveCount(0);
+	// Reloaded while it runs, the page would cut its stream of the rebuild.
+	await rebuilt(own);
 	await own.reload();
 	await expect(editor(own)).toContainText('containers.my-app');
-	server.stop();
+	await server.stop(own);
 });
 
 test('a file that sets autoStart itself may only be Disabled, and says why', async ({ page }) => {

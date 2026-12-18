@@ -4,13 +4,15 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import type { Page } from '@playwright/test';
 import { BINARY, TEST_PORT } from './data.ts';
 
 export type Server = {
 	origin: string;
 	/** Resolves with the first match of pattern in the server's log. */
 	logged: (pattern: RegExp) => Promise<string>;
-	stop: () => void;
+	/** Closes pages first: one still open may be asking the server, and would log the refusal. */
+	stop: (...pages: Page[]) => Promise<void>;
 };
 
 /** Starts the demo with args on a port of the worker's, and resolves once it answers. */
@@ -45,7 +47,8 @@ export async function startServer(worker: number, args: string[] = []): Promise<
 	return {
 		origin,
 		logged,
-		stop: () => {
+		stop: async (...pages) => {
+			await Promise.all(pages.map((page) => page.close()));
 			process.off('exit', leftover);
 			server.kill();
 			fs.rmSync(dir, { recursive: true, force: true });
