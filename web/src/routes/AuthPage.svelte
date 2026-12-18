@@ -77,8 +77,5 @@
 		:global(.icon) {
 			font-size: 1rem;
 		}
-		:global(.button) {
-			gap: 0.5rem;
-		}
 	}
 </style>

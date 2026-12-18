@@ -7,8 +7,12 @@ test.describe.configure({ mode: 'serial' });
 
 const editor = (page: Page) => page.locator('.cm-content');
 const rebuild = (page: Page) => page.getByRole('button', { name: 'Rebuild', exact: true });
-const changed = (page: Page, name: string) =>
-	page.getByRole('navigation', { name: 'Files' }).getByRole('link', { name }).getByLabel('Changed');
+/** A file's link in the list, marked with a change not applied yet. */
+const marked = (page: Page, name: string, what = 'Changed') =>
+	page
+		.getByRole('navigation', { name: 'Files' })
+		.getByRole('link', { name: new RegExp(`^${name}\\b.*${what}, not applied yet`) });
+const changed = (page: Page, name: string) => marked(page, name);
 
 /** Opens a file of the folder and writes text at its end. */
 async function append(page: Page, name: string, text: string) {
@@ -154,7 +158,7 @@ test('deleting a file asks first, waits for the rebuild, and keeps it if others 
 	const dialog = own.getByRole('dialog', { name: 'Delete glance?' });
 	await expect(dialog).toContainText('with it glance');
 	await dialog.getByRole('button', { name: 'Delete' }).click();
-	await expect(files.getByRole('link', { name: 'glance' }).getByLabel('Deleted')).toBeVisible();
+	await expect(marked(own, 'glance', 'Deleted')).toBeVisible();
 	await expect(editor(own)).toHaveAttribute('aria-readonly', 'true');
 	await expect(own.getByRole('button', { name: 'State' })).toBeDisabled();
 
@@ -203,7 +207,7 @@ test('a new file asks its name, waits for the rebuild, and may be discarded befo
 	dialog = await name('my-app');
 	await dialog.getByRole('button', { name: 'Create' }).click();
 	await rebuild(own).click();
-	await expect(files.getByRole('link', { name: 'my-app' }).getByLabel('New')).toHaveCount(0);
+	await expect(marked(own, 'my-app', 'New')).toHaveCount(0);
 	await own.reload();
 	await expect(editor(own)).toContainText('containers.my-app');
 	server.stop();

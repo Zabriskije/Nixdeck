@@ -226,3 +226,50 @@ test('a long file name ends in an ellipsis in the list and breaks in a dialog', 
 	expect(await dialog.evaluate((d) => d.scrollWidth - d.clientWidth)).toBe(0);
 	await dialog.getByRole('button', { name: 'Discard' }).click();
 });
+
+test('a title card’s buttons fold only when they no longer fit, and leave their room', async ({
+	page
+}) => {
+	await page.goto('/containers/caddy');
+	const card = page.locator('.info-card');
+	await expect(card.locator('.buttons')).toBeVisible();
+	let wide = 0;
+	let fold: number | undefined;
+	let cut: number | undefined;
+	for (let width = 700; width >= 260; width -= 2) {
+		await page.setViewportSize({ width, height: 800 });
+		// The card fits itself when it sees its new size.
+		await page.evaluate(
+			() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+		);
+		const state = await card.evaluate((c) => {
+			const title = c.querySelector('.heading .ellipsis')!;
+			const buttons = c.querySelector('.buttons')!;
+			const s = getComputedStyle(c);
+			return {
+				folded: getComputedStyle(buttons).display === 'none',
+				buttons: c.querySelector('.fold')!.getBoundingClientRect().width,
+				// Where the buttons would start if the title kept all it needs, and 2rem after it.
+				room:
+					c.getBoundingClientRect().right -
+					parseFloat(s.paddingRight) -
+					(title.getBoundingClientRect().right + 32),
+				cut: title.scrollWidth > title.clientWidth,
+				// What the title and the facts leave unused beside the menu, once folded.
+				spare:
+					c.querySelector('.end')!.getBoundingClientRect().left -
+					c.querySelector('.main')!.getBoundingClientRect().right -
+					32
+			};
+		});
+		if (!state.folded) wide = state.buttons;
+		else if (fold === undefined) {
+			fold = width;
+			expect(state.room, `at ${width}px`).toBeLessThan(wide);
+		}
+		if (state.folded) expect(state.spare, `at ${width}px`).toBeLessThan(1);
+		if (state.cut) cut ??= width;
+	}
+	expect(fold).toBeDefined();
+	if (cut !== undefined) expect(cut).toBeLessThan(fold!);
+});

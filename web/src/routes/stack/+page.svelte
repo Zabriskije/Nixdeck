@@ -15,7 +15,7 @@
 	import Button from '#lib/components/Button.svelte';
 	import Card from '#lib/components/Card.svelte';
 	import GroupMark from '#lib/components/GroupMark.svelte';
-	import PendingDot from '#lib/components/PendingDot.svelte';
+	import { pendingText, type Pending } from '#lib/pending.ts';
 	import FileDot from '#lib/components/FileDot.svelte';
 	import InfoCard, { type Fact } from '#lib/components/InfoCard.svelte';
 	import Input from '#lib/components/Input.svelte';
@@ -118,6 +118,8 @@
 	}
 
 	const pending = (name: string) => name in drafts;
+	const mark = (name: string): Pending | undefined =>
+		!pending(name) ? undefined : deleted(name) ? 'deleted' : created(name) ? 'created' : 'changed';
 	const deleted = (name: string) => !!drafts[name]?.deleted;
 	let deleting = $state(false);
 
@@ -281,14 +283,16 @@
 <!-- A file as the list and the choice on a narrow screen show it. -->
 {#snippet fileLine(f: FolderFile)}
 	<FileDot file={f} count={!f.group} />
-	<span class="name ellipsis" class:deleted={deleted(f.name)}>{fileTitle(f.name)}</span>
+	{@const m = mark(f.name)}
+	<Tooltip text={m && pendingText(m)}
+		><span class="name ellipsis {m ? `pending-${m}` : ''}">{fileTitle(f.name)}</span></Tooltip
+	>{#if m}<span class="sr-only">{pendingText(m)}</span>{/if}
 	{#if f.group}<GroupMark file={f} />{/if}
 	<StatePill state={f.state} />
 	{@const notice = blocker(f)}
 	{#if notice}
 		<Notice text={notice} />
 	{/if}
-	{#if pending(f.name)}<PendingDot end deleted={deleted(f.name)} created={created(f.name)} />{/if}
 {/snippet}
 
 {#snippet fileChoice(name: string)}
@@ -362,15 +366,12 @@
 						noticeTone={blocker(file) || !file.ownStart ? 'warn' : 'info'}
 						level={2}
 						wrap
+						pending={mark(file.name)}
 					>
 						{#snippet lead()}<FileDot {file} size="0.625rem" count={!file.group} />{/snippet}
 						{#snippet after()}{#if file.group}<GroupMark {file} size="0.625rem" />{/if}<StatePill
 								state={file.state}
-							/>{#if pending(file.name)}<PendingDot
-									size="0.625rem"
-									deleted={deleted(file.name)}
-									created={created(file.name)}
-								/>{/if}{/snippet}
+							/>{/snippet}
 						{#snippet end()}
 							<div class="controls">
 								<Tooltip text="Discard the changes">
@@ -515,11 +516,6 @@
 
 	.name {
 		min-width: 0;
-
-		&.deleted {
-			color: var(--color-muted);
-			text-decoration: line-through;
-		}
 	}
 
 	.pick {

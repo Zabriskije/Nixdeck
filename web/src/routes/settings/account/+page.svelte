@@ -8,6 +8,7 @@
 		type Timeout
 	} from '#lib/api.ts';
 	import Button from '#lib/components/Button.svelte';
+	import CardHead from '#lib/components/CardHead.svelte';
 	import Input from '#lib/components/Input.svelte';
 	import NewPassword, { newPasswordReady } from '#lib/components/NewPassword.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
@@ -90,10 +91,9 @@
 {#if session.auth === 'none'}
 	<p>Authentication is disabled in the NixOS configuration.</p>
 {:else}
-	<div class="head">
-		<h4>Active Sessions</h4>
+	<CardHead title="Active Sessions" level={4}>
 		<Button onclick={() => session.signOut()} label="Sign out"><SignOutIcon /></Button>
-	</div>
+	</CardHead>
 
 	{#if failed}<p class="error">Could not sign it out: {failed}.</p>{/if}
 
@@ -224,26 +224,6 @@
 		display: flex;
 		align-items: center;
 		gap: 1rem;
-
-		:global(.button) {
-			gap: 0.5rem;
-		}
-	}
-
-	.head {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: 1rem;
-		margin-bottom: 1rem;
-
-		h4 {
-			margin: 0;
-		}
-		:global(.button) {
-			gap: 0.5rem;
-		}
 	}
 
 	.timeout {

@@ -6,12 +6,22 @@
 	let {
 		title,
 		children,
-		class: className = ''
-	}: { title: string; children?: Snippet; class?: string } = $props();
+		class: className = '',
+		level = 2
+	}: {
+		title: string;
+		children?: Snippet;
+		class?: string;
+		/** 4 for a part of a card, under its own title. */
+		level?: 2 | 4;
+	} = $props();
 </script>
 
 <div class="card-head {className}" class:controls={children}>
-	<h2><Tooltip whole={title}><span class="trim-text ellipsis">{title}</span></Tooltip></h2>
+	<svelte:element this={`h${level}`} class="title" class:part={level === 4}
+		><Tooltip whole={title}><span class="trim-text ellipsis">{title}</span></Tooltip
+		></svelte:element
+	>
 	{@render children?.()}
 </div>
 
@@ -20,12 +30,13 @@
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 0.75rem;
+		gap: 0.75rem 2rem;
 		margin-bottom: 1rem;
 	}
 
-	h2 {
+	.title {
 		display: flex;
+		margin-block: 0;
 		align-items: center;
 		min-width: 0;
 		margin-inline-end: auto;
@@ -35,8 +46,14 @@
 		letter-spacing: -0.025em;
 	}
 
+	.part {
+		font-size: 1.125rem;
+		font-weight: 500;
+		letter-spacing: normal;
+	}
+
 	/* As tall as its controls, so they sit as far below it when they wrap. */
-	.controls h2 {
+	.controls .title {
 		min-height: var(--control-height);
 	}
 

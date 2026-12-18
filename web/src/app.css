@@ -194,6 +194,25 @@ code {
 	box-decoration-break: clone;
 }
 
+/* A name whose change is not applied yet (`Pending` in `$lib/pending.ts`). */
+.pending-changed,
+.pending-created {
+	text-decoration: underline dashed var(--color-warn);
+	text-decoration-skip-ink: none;
+	text-underline-offset: 0.12em;
+}
+
+.pending-created {
+	text-decoration-style: dotted;
+	text-decoration-color: var(--color-good);
+}
+
+.pending-deleted {
+	color: var(--color-muted);
+	text-decoration: line-through var(--color-crit);
+	text-decoration-thickness: 0.125em;
+}
+
 /* A form field with what goes under it. */
 .field {
 	display: grid;

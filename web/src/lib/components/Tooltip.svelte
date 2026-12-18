@@ -149,6 +149,8 @@
 		font-weight: 400;
 		line-height: 1.25rem;
 		text-wrap: balance;
+		/* A long name without spaces breaks rather than spill out. */
+		overflow-wrap: anywhere;
 		pointer-events: none;
 		opacity: 0;
 		scale: 0.95;

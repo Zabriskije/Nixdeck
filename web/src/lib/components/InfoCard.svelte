@@ -1,10 +1,11 @@
 <!-- A page's title card: the name, with what goes before and after it, and a row of facts. -->
 <script lang="ts">
-	import type { Snippet } from 'svelte';
+	import { untrack, type Snippet } from 'svelte';
 	import { InfoIcon, NoticeIcon, type IconComponent } from '#lib/icons.ts';
 	import Card from './Card.svelte';
 	import CodeText from './CodeText.svelte';
 	import Tooltip from './Tooltip.svelte';
+	import { pendingText, type Pending } from '#lib/pending.ts';
 
 	/** tone colors the icon: good for done, warn for waiting on the user. */
 	export type Fact = {
@@ -26,7 +27,8 @@
 		end,
 		wrap = false,
 		level = 1,
-		noticeTone = 'warn'
+		noticeTone = 'warn',
+		pending
 	}: {
 		title: string;
 		/** Where the title leads, if anywhere. */
@@ -42,23 +44,72 @@
 		after?: Snippet;
 		/** At the end of the card, beside the title and the facts. */
 		end?: Snippet;
-		/** The end goes below the title when it no longer fits beside it, rather than squeezing. */
+		/** The end goes below the title when it no longer fits beside it. Without it, the end folds into
+		 *  its menu instead (`UnitActions` with fold). */
 		wrap?: boolean;
 		/** The title's heading: 2 for a card under the page's own. */
 		level?: 1 | 2;
+		/** Marks the title with a change not applied yet. */
+		pending?: Pending;
 	} = $props();
+
+	let main = $state<HTMLElement>();
+	let heading = $state<HTMLElement>();
+	let endBox = $state<HTMLElement>();
+	let folded = $state(false);
+	// The end's width with its buttons out, read while they are.
+	let wide = 0;
+
+	/** Folds the end when the title line, the gap and the end's buttons no longer fit side by side:
+	 *  the facts under the title take what is left, and the title is cut only past the menu. */
+	function fit() {
+		const card = main?.parentElement;
+		if (!card || !heading || !endBox) return;
+		if (!folded) wide = endBox.getBoundingClientRect().width;
+		const line = document.createRange();
+		line.selectNodeContents(heading);
+		// The title's whole text, where its box may be cut.
+		const name = heading.querySelector('.ellipsis')!;
+		const text = document.createRange();
+		text.selectNodeContents(name);
+		const need =
+			line.getBoundingClientRect().width -
+			name.getBoundingClientRect().width +
+			text.getBoundingClientRect().width;
+		const s = getComputedStyle(card);
+		const room =
+			card.getBoundingClientRect().width -
+			(['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth'] as const).reduce(
+				(sum, k) => sum + parseFloat(s[k]),
+				0
+			) -
+			parseFloat(s.columnGap);
+		folded = need + wide > room + 0.01;
+	}
+
+	$effect(() => {
+		if (wrap || !main || !endBox) return;
+		const card = main.parentElement!;
+		untrack(fit);
+		const resized = new ResizeObserver(fit);
+		resized.observe(card);
+		resized.observe(heading!);
+		document.fonts.ready.then(fit);
+		return () => resized.disconnect();
+	});
 </script>
 
-<Card class="info-card {wrap ? 'wrap' : ''}">
-	<div class="main">
-		<svelte:element this={`h${level}`} class="heading">
+<Card class="info-card {wrap ? 'wrap' : ''} {folded ? 'folded' : ''}">
+	<div class="main" bind:this={main}>
+		<svelte:element this={`h${level}`} class="heading" bind:this={heading}>
 			{#if lead}{@render lead()}{/if}<span class="title"
-				><Tooltip whole={title}
-					><span class="trim-text-x ellipsis"
+				><Tooltip whole={title} text={pending && pendingText(pending)}
+					><span class="trim-text-x ellipsis {pending ? `pending-${pending}` : ''}"
 						>{#if href}<a {href}>{title}</a>{:else}{title}{/if}</span
 					></Tooltip
 				></span
-			>{#if after}{@render after()}{/if}
+			>{#if pending}<span class="sr-only">{pendingText(pending)}</span
+				>{/if}{#if after}{@render after()}{/if}
 		</svelte:element>
 		<div class="row">
 			{#each facts as fact (fact.icon)}
@@ -82,7 +133,7 @@
 			</p>{/if}
 	</div>
 	{#if end}
-		{#if wrap}<div class="end">{@render end()}</div>{:else}{@render end()}{/if}
+		<div class="end" bind:this={endBox}>{@render end()}</div>
 	{/if}
 </Card>
 
@@ -90,37 +141,48 @@
 	:global(.info-card) {
 		display: flex;
 		align-items: center;
-		gap: 1rem;
+		gap: 1rem 2rem;
 		padding: var(--card-padding);
+	}
+
+	/* The facts and the notice take what is there and add nothing to it: the title line alone
+	   says how wide the card's start wants to be. */
+	.row,
+	.notice {
+		contain: inline-size;
+	}
+
+	.main {
+		flex: 1 1 0;
+		min-width: 0;
+		margin-inline-end: auto;
+		/* Hides the separator of each line's first fact, which the row pulls past this edge. */
+		overflow-x: clip;
+	}
+
+	/* Its buttons out, or folded into the menu when they no longer fit beside the title line. */
+	.end {
+		flex: 0 0 auto;
+	}
+
+	:global(.info-card.folded) .end {
+		/* The menu's button. */
+		width: 2.25rem;
 	}
 
 	:global(.info-card.wrap) {
 		flex-wrap: wrap;
 
-		/* As wide as its title line wants, so the end goes below only when the title would be cut:
-		   the facts and the notice take what is there and add nothing to it. */
+		/* As wide as its title line wants, so the end goes below only when the title would be cut. */
 		.main {
 			flex-basis: auto;
+		}
+
+		/* Beside the title while it fits, else on a line of its own, where it may still narrow. */
+		.end {
+			flex-shrink: 1;
 			min-width: 0;
 		}
-		.row,
-		.notice {
-			contain: inline-size;
-		}
-	}
-
-	/* Beside the title while it fits, else on a line of its own, where it may still narrow. */
-	.end {
-		min-width: 0;
-	}
-
-	.main {
-		/* Room the name keeps before the end gives way, short of a menu's button beside it. */
-		flex: 1 1 0;
-		min-width: min(14rem, 100% - 3.25rem);
-		margin-inline-end: auto;
-		/* Hides the separator of each line's first fact, which the row pulls past this edge. */
-		overflow-x: clip;
 	}
 
 	.heading {

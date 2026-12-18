@@ -60,7 +60,7 @@
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		gap: 0.25rem;
+		gap: 0.5rem;
 		height: var(--control-height);
 		max-width: 100%;
 		padding: 0.5rem 1rem;
