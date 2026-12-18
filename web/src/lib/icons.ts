@@ -38,6 +38,7 @@ export { default as NameIcon } from '~icons/lucide/letters';
 export { default as NetIcon } from '~icons/lucide/ethernet-port';
 export { default as NixosIcon } from '~icons/simple-icons/nixos';
 export { default as NoticeIcon } from '~icons/lucide/file-exclamation-point';
+export { default as InfoIcon } from '~icons/lucide/info';
 export { default as NotificationsIcon } from '~icons/lucide/bell';
 export { default as RebuiltIcon } from '~icons/lucide/hammer';
 export { default as RestartIcon } from '~icons/lucide/rotate-cw';

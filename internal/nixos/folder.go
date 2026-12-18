@@ -38,6 +38,9 @@ type File struct {
 	Units []string `json:"units"`
 	// Group is the file's target, without ".target", when the file is a group.
 	Group string `json:"group,omitempty"`
+	// OwnStart: the file says itself whether its containers start at boot (autoStart), Autostart
+	// or Manual, so only Disabled is the app's to choose.
+	OwnStart State `json:"ownStart,omitempty"`
 	// Unmanaged says why the app may not change the file's state, when it may not.
 	Unmanaged *Unmanaged `json:"unmanaged,omitempty"`
 	// DependsOutside names the containers outside the file its containers need; Dependents
@@ -123,6 +126,14 @@ type UnmanagedError struct{ File, Reason string }
 
 func (e *UnmanagedError) Error() string {
 	return "the state of " + e.File + " is not the app's to change: " + e.Reason
+}
+
+// OwnStartError: the file says itself whether its containers start at boot, so it may only be
+// Disabled.
+type OwnStartError struct{ File string }
+
+func (e *OwnStartError) Error() string {
+	return e.File + " sets autoStart itself: it may only be Disabled"
 }
 
 // DependentsError: containers outside the file need its containers, so it cannot be Disabled
@@ -260,7 +271,8 @@ func (d *Dir) Apply(ctx context.Context, c Changes) error {
 		return changed || err != nil
 	}
 	s.Disabled = slices.DeleteFunc(s.Disabled, drop)
-	s.Manual = slices.DeleteFunc(s.Manual, drop)
+	// Manual means nothing for a file that sets autoStart itself.
+	s.Manual = slices.DeleteFunc(s.Manual, func(n string) bool { return drop(n) || d.files[n].OwnStart != "" })
 	for name, state := range c.States {
 		switch state {
 		case Disabled:
@@ -334,6 +346,9 @@ func check(c Changes, files map[string]facts, inFolder func(string) error) error
 		f, built := files[name]
 		if built && f.Unmanaged != nil {
 			return &UnmanagedError{name, f.Unmanaged.Reason}
+		}
+		if built && f.OwnStart != "" && state != Disabled {
+			return &OwnStartError{name}
 		}
 		if state == Disabled {
 			if err := needed(name); err != nil {

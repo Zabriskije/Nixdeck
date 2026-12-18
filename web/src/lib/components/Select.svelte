@@ -4,7 +4,8 @@
 
 	type Props = {
 		value: T | null;
-		options: [T, string][];
+		/** Each choice's value and label, and whether it may not be picked. */
+		options: [T, string, boolean?][];
 		id?: string;
 		/** The id of what names it. */
 		labelledby?: string;
@@ -28,7 +29,7 @@
 	const label = $derived(options.find(([v]) => v === value)?.[1] ?? '');
 
 	function items() {
-		return [...(list?.querySelectorAll<HTMLButtonElement>('[role="option"]') ?? [])];
+		return [...(list?.querySelectorAll<HTMLButtonElement>('[role="option"]:not(:disabled)') ?? [])];
 	}
 
 	function ontoggle(e: ToggleEvent) {
@@ -82,11 +83,12 @@
 	{ontoggle}
 	{onkeydown}
 >
-	{#each options as [v, text] (v)}
+	{#each options as [v, text, off] (v)}
 		<button
 			type="button"
 			class="item popover-item"
 			role="option"
+			disabled={off}
 			aria-selected={v === value}
 			onclick={() => pick(v)}
 		>

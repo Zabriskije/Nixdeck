@@ -224,6 +224,8 @@ export type FolderFile = {
 	group?: string;
 	/** Why the app may not change its state. */
 	unmanaged?: Unmanaged;
+	/** The file says itself whether its containers start at boot (`autoStart`): only Disabled is the app's to choose. */
+	ownStart?: FileState;
 	dependsOutside?: string[];
 	/** The containers outside the file that need its containers. */
 	dependents?: Dependent[];

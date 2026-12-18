@@ -74,13 +74,14 @@ in
         for unit in ["docker-idle", "docker-one", "docker-front", "docker-back", "pair.target"]:
             machine.fail(f"systemctl is-active {unit}")
         machine.fail("systemctl cat docker-off.service")
+        machine.wait_for_unit("docker-own.service")
 
     with subtest("tells what each file of the folder is, and its state"):
         body, status = api("http://127.0.0.1:9898/api/folder")
         assert status == "200", status
         assert json.loads(body)["folder"] == folder, body
         files = {f["name"]: f for f in json.loads(body)["files"]}
-        assert sorted(files) == ["cond.nix", "edited.nix", "idle.nix", "loose.nix", "off.nix", "pair.nix"], files
+        assert sorted(files) == ["cond.nix", "edited.nix", "idle.nix", "loose.nix", "off.nix", "own.nix", "pair.nix"], files
         expect = {
             "cond.nix": ("autostart", True, ["cond"], None, {"reason": "conditional", "mk": "mkIf"}, None),
             "edited.nix": ("autostart", True, ["edited"], None, None, [{"name": "other"}]),
@@ -88,12 +89,15 @@ in
             "loose.nix": ("manual", True, ["one", "two"], None, {"reason": "noGroup"}, None),
             "off.nix": ("disabled", False, [], None, None, None),
             "pair.nix": ("manual", True, ["back", "front"], "pair", None, None),
+            "own.nix": ("autostart", True, ["own"], None, None, None),
         }
         for name, (state, built, containers, group, unmanaged, dependents) in expect.items():
             f = files[name]
             got = (f["state"], f["built"], sorted(f["containers"]), f.get("group"), f.get("unmanaged"), f.get("dependents"))
             assert got == (state, built, containers, group, unmanaged, dependents), (name, f)
             assert sorted(f["units"]) == [f"docker-{c}.service" for c in containers], (name, f)
+        assert files["own.nix"]["ownStart"] == "autostart", files["own.nix"]
+        assert "ownStart" not in files["idle.nix"], files["idle.nix"]
 
     with subtest("names what each container needs, in the folder or not"):
         body, _ = api("http://127.0.0.1:9898/api/units")
@@ -118,6 +122,8 @@ in
         assert status == "409" and json.loads(body)["dependents"] == ["other"], body
         body, status = rebuild({"states": {"loose.nix": "manual"}})
         assert status == "409" and json.loads(body)["unmanaged"] == "noGroup", body
+        body, status = rebuild({"states": {"own.nix": "manual"}})
+        assert status == "409" and json.loads(body)["file"] == "own.nix", body
         body, status = rebuild({"files": {"other.nix": ""}})
         assert status == "404" and json.loads(body)["file"] == "other.nix", body
         machine.fail(f"grep -x '# edited' {folder}/edited.nix")
@@ -128,6 +134,7 @@ in
         machine.succeed(f"grep -x '# edited' {folder}/edited.nix")
         machine.succeed(f"stat -c %U {folder}/edited.nix | grep -x alice")
         written = json.loads(machine.succeed(f"cat {folder}/sysdeck.json"))
+        # own.nix sets autoStart itself: its Manual meant nothing, and goes.
         assert written == {"disabled": ["off.nix"], "manual": ["loose.nix", "pair.nix"]}, written
         machine.succeed(f"stat -c %U {folder}/sysdeck.json | grep -x alice")
         # A flake sees only what git knows.
@@ -139,7 +146,7 @@ in
         files = json.loads(body)["files"]
         assert files == {
             f"docker-{name}.service": f"{folder}/{file}.nix"
-            for name, file in [("cond", "cond"), ("edited", "edited"), ("idle", "idle"), ("one", "loose"), ("two", "loose"), ("front", "pair"), ("back", "pair")]
+            for name, file in [("cond", "cond"), ("edited", "edited"), ("idle", "idle"), ("one", "loose"), ("two", "loose"), ("front", "pair"), ("back", "pair"), ("own", "own")]
         }, files
 
     with subtest("checks a file's text with Nix's parser"):

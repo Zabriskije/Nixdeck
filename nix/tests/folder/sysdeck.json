@@ -1,4 +1,11 @@
 {
-  "disabled": ["off.nix"],
-  "manual": ["idle.nix", "loose.nix", "pair.nix"]
+  "disabled": [
+    "off.nix"
+  ],
+  "manual": [
+    "idle.nix",
+    "loose.nix",
+    "own.nix",
+    "pair.nix"
+  ]
 }

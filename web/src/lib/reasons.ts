@@ -34,3 +34,7 @@ export function neededBy(dependents: Dependent[], deleting = false): string {
 	);
 	return `Needed by ${names.join(', ')}: ${deleting ? 'deleting it' : 'Disabled'} would break the rebuild.`;
 }
+
+/** Why only Disabled may be chosen for a file that sets `autoStart` itself. */
+export const ownStart =
+	'`autoStart` is set in this file, so the file decides whether it starts at boot. Here it can only be Disabled.';

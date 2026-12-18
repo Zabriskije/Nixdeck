@@ -35,7 +35,7 @@
 	} from '#lib/icons.ts';
 	import { live } from '#lib/live.svelte.ts';
 	import { meta } from '#lib/meta.ts';
-	import { neededBy, unmanaged } from '#lib/reasons.ts';
+	import { neededBy, ownStart, unmanaged } from '#lib/reasons.ts';
 	import Confirm from './Confirm.svelte';
 	import { loadDrafts, storeDrafts, type Draft } from './drafts.ts';
 	import NixEditor from './NixEditor.svelte';
@@ -69,11 +69,15 @@
 	let wrong = $state<Problem | null>(null);
 	let restoring = $state(false);
 
-	const states: [FileState, string][] = [
-		['autostart', 'Autostart'],
-		['manual', 'Manual'],
-		['disabled', 'Disabled']
-	];
+	/** The states to choose from: only Disabled for a file that sets `autoStart` itself. */
+	const states = (f: FolderFile): [FileState, string, boolean][] =>
+		(
+			[
+				['autostart', 'Autostart'],
+				['manual', 'Manual'],
+				['disabled', 'Disabled']
+			] as const
+		).map(([v, label]) => [v, label, !!f.ownStart && v !== 'disabled']);
 
 	/** Changes a file's draft; one left empty goes. */
 	function change(name: string, patch: Draft) {
@@ -271,7 +275,8 @@
 					<InfoCard
 						title={fileTitle(file.name)}
 						facts={fileFacts}
-						notice={blocker(file)}
+						notice={blocker(file) ?? (file.ownStart ? ownStart : undefined)}
+						noticeTone={blocker(file) || !file.ownStart ? 'warn' : 'info'}
 						level={2}
 						wrap
 					>
@@ -305,7 +310,7 @@
 									<Select
 										labelledby="state-label"
 										value={chosen(file)}
-										options={states}
+										options={states(file)}
 										disabled={deleted(file.name) || (file.built && !!file.unmanaged)}
 										onchange={(state) => setState(file, state)}
 									/>

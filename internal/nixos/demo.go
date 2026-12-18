@@ -46,10 +46,11 @@ func NewDemo() *Demo {
 	}
 	d.applied = maps.Clone(d.states)
 	for name, image := range map[string]string{
-		"caddy":   "caddy:2",
-		"glance":  "glanceapp/glance",
-		"grafana": "grafana/grafana",
-		"immich":  "ghcr.io/immich-app/immich-server",
+		"caddy":       "caddy:2",
+		"glance":      "glanceapp/glance",
+		"grafana":     "grafana/grafana",
+		"immich":      "ghcr.io/immich-app/immich-server",
+		"vaultwarden": "vaultwarden/server",
 	} {
 		d.paths["docker-"+name+".service"] = demoDir + "/" + name + ".nix"
 		d.files[name+".nix"] = fmt.Sprintf(`{ ... }:
@@ -63,6 +64,12 @@ func NewDemo() *Demo {
 `, name, image, name)
 		d.facts[name+".nix"] = alone(name)
 	}
+	// Says itself that it does not start at boot.
+	d.files["vaultwarden.nix"] = strings.Replace(d.files["vaultwarden.nix"], `pull = "always";`, `pull = "always";
+    autoStart = false;`, 1)
+	vaultwarden := alone("vaultwarden")
+	vaultwarden.OwnStart = Manual
+	d.facts["vaultwarden.nix"] = vaultwarden
 	caddy := alone("caddy")
 	caddy.Dependents = []Dependent{{Name: "jellyfin"}}
 	d.facts["caddy.nix"] = caddy

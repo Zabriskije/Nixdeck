@@ -336,3 +336,32 @@ func TestGitRemove(t *testing.T) {
 		t.Errorf("git still knows %s", out)
 	}
 }
+
+func TestFolderOwnStart(t *testing.T) {
+	own := `{"units": {}, "folder": {
+	"stack/own.nix": {"containers": ["own"], "group": null, "ownStart": "manual", "dependsOutside": [], "dependents": [], "unmanaged": null}
+}}`
+	d, dir, _ := folder(t, []string{"own.nix"}, own)
+	if err := os.WriteFile(filepath.Join(dir, StatesFile), []byte(`{"manual": ["own.nix"]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	files, err := d.List()
+	if err != nil || len(files) != 1 || files[0].State != Manual || files[0].OwnStart != Manual {
+		t.Fatalf("List = %+v, %v; want own.nix Manual, from the file", files, err)
+	}
+	var refused *OwnStartError
+	for _, state := range []State{Autostart, Manual} {
+		if err := set(t, d, "own.nix", state); !errors.As(err, &refused) {
+			t.Errorf("%s = %v, want an OwnStartError", state, err)
+		}
+	}
+	if err := set(t, d, "own.nix", Disabled); err != nil {
+		t.Fatalf("Disabled = %v", err)
+	}
+	if got := statesJSON(t, dir); got != "{\n  \"disabled\": [\n    \"own.nix\"\n  ]\n}\n" {
+		t.Errorf("sysdeck.json = %s, want own.nix Disabled only", got)
+	}
+	if files, _ := d.List(); files[0].State != Disabled {
+		t.Errorf("state = %s, want Disabled over the file's own", files[0].State)
+	}
+}

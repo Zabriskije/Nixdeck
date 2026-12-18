@@ -29,6 +29,7 @@ type facts struct {
 	Containers     []string    `json:"containers"`
 	Units          []string    `json:"units"`
 	Group          string      `json:"group"`
+	OwnStart       State       `json:"ownStart"`
 	DependsOutside []string    `json:"dependsOutside"`
 	Dependents     []Dependent `json:"dependents"`
 	Unmanaged      *Unmanaged  `json:"unmanaged"`
@@ -38,8 +39,12 @@ type facts struct {
 func (f facts) file(name, path string, state State, built bool) File {
 	file := File{
 		Name: name, Path: path, State: state, Built: built,
-		Containers: f.Containers, Units: f.Units, Group: f.Group,
+		Containers: f.Containers, Units: f.Units, Group: f.Group, OwnStart: f.OwnStart,
 		Unmanaged: f.Unmanaged, DependsOutside: f.DependsOutside, Dependents: f.Dependents,
+	}
+	// The file says itself whether its containers start at boot: that is the state, unless off.
+	if f.OwnStart != "" && state != Disabled {
+		file.State = f.OwnStart
 	}
 	if file.Containers == nil {
 		file.Containers, file.Units = []string{}, []string{}

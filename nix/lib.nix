@@ -71,6 +71,10 @@ rec {
     {
       containers = plainNames containers;
       targets = plainNames (top.systemd.targets or { });
+      # The containers whose file says whether they start at boot: the file decides it then.
+      startSet = lib.filter (n: builtins.isAttrs containers.${n} && containers.${n} ? autoStart) (
+        plainNames containers
+      );
       # The function hiding what the file declares, if one does.
       wrapper = if wrapped == [ ] then null else mkName (lib.head wrapped);
     };

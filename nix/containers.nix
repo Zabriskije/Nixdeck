@@ -16,7 +16,8 @@ let
   imported = lib.filter (name: !(lib.elem name disabled)) (lib.attrNames nixFiles);
 
   declares = name: (import ./lib.nix { inherit lib; }).declares args (dir + "/${name}");
-  manualFiles = lib.filter (name: lib.elem name imported) manual;
+  # A file that says itself whether its containers start at boot decides it: Manual leaves it be.
+  manualFiles = lib.filter (name: lib.elem name imported && (declares name).startSet == [ ]) manual;
   found = map declares manualFiles;
 
   gone = list: lib.filter (name: !(nixFiles ? ${name})) list;

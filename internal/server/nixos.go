@@ -183,6 +183,7 @@ func applied(w http.ResponseWriter, err error) bool {
 	var outside *nixos.NotInFolderError
 	var unmanaged *nixos.UnmanagedError
 	var dependents *nixos.DependentsError
+	var ownStart *nixos.OwnStartError
 	switch {
 	case err == nil:
 		return true
@@ -192,6 +193,8 @@ func applied(w http.ResponseWriter, err error) bool {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": err.Error(), "file": outside.File})
 	case errors.As(err, &unmanaged):
 		writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error(), "file": unmanaged.File, "unmanaged": unmanaged.Reason})
+	case errors.As(err, &ownStart):
+		writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error(), "file": ownStart.File})
 	case errors.As(err, &dependents):
 		writeJSON(w, http.StatusConflict, map[string]any{"error": err.Error(), "file": dependents.File, "dependents": dependents.Names})
 	default:

@@ -83,7 +83,8 @@ let
       dependsOutside = lib.unique (lib.concatMap outside inFile);
       first = lib.findFirst (_: true) null;
       # The configuration has them applied already: the file itself says.
-      wrapped = (sysdeckLib.declares args file).wrapper;
+      declared = sysdeckLib.declares args file;
+      wrapped = declared.wrapper;
       shared = first (lib.filter (name: lib.length (defined name) > 1) inFile);
       needing = first (lib.filter (name: outside name != [ ]) inFile);
       loose = first (lib.filter (name: !(attached name)) inFile);
@@ -92,6 +93,15 @@ let
       containers = inFile;
       units = map (name: "${oci.containers.${name}.serviceName}.service") inFile;
       group = if lib.length targets == 1 then group else null;
+      # When the file says whether its containers start at boot: what it says, which the app
+      # leaves be (Autostart when one does).
+      ownStart =
+        if declared.startSet == [ ] then
+          null
+        else if lib.any (name: oci.containers.${name}.autoStart) inFile then
+          "autostart"
+        else
+          "manual";
       inherit dependsOutside;
       # Declared elsewhere and needing one of these: they would be left without it.
       dependents = map (name: {

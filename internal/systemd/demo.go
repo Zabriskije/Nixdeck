@@ -49,6 +49,7 @@ func NewDemo(ctx context.Context, settle time.Duration) *Demo {
 		{"docker-paperless-redis.service", "Container paperless-redis", "active", "running"},
 		{"docker-paperless-web.service", "Container paperless-web", "active", "running"},
 		{"docker-uptime-kuma.service", "Container uptime-kuma", "active", "running"},
+		{"docker-vaultwarden.service", "Container vaultwarden", "active", "running"},
 	} {
 		d.units[u.name] = Unit{u.name, u.description, "loaded", u.active, u.sub, demoRequires[u.name]}
 	}

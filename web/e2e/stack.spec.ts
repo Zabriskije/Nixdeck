@@ -165,3 +165,16 @@ test('deleting a file asks first, waits for the rebuild, and keeps it if others 
 	await expect(own.getByText('Could not read')).toHaveCount(0);
 	server.stop();
 });
+
+test('a file that sets autoStart itself may only be Disabled, and says why', async ({ page }) => {
+	await page.goto('/stack?file=vaultwarden.nix');
+	await expect(
+		page.getByRole('paragraph').getByText('so the file decides whether it starts at boot')
+	).toBeVisible();
+	const heading = page.getByRole('heading', { name: 'vaultwarden', level: 2 });
+	await expect(heading.getByText('Manual', { exact: true })).toBeVisible();
+	await page.getByRole('button', { name: 'State' }).click();
+	await expect(page.getByRole('option', { name: 'Autostart' })).toBeDisabled();
+	await expect(page.getByRole('option', { name: 'Manual' })).toBeDisabled();
+	await expect(page.getByRole('option', { name: 'Disabled' })).toBeEnabled();
+});
