@@ -290,7 +290,12 @@ export async function checkNix(content: string): Promise<Problem | null | undefi
 export type Run = { state: 'idle' | 'running' | 'succeeded' | 'failed'; started: number };
 
 /** New texts and states for files of the folder, by name. */
-export type Changes = { files: Record<string, string>; states: Record<string, FileState> };
+export type Changes = {
+	files: Record<string, string>;
+	states: Record<string, FileState>;
+	/** Files to delete: they take no text or state then. */
+	delete: string[];
+};
 
 /** Writes the changes, all or none, then starts a rebuild; the run once it is going, or what
  * went wrong. */

@@ -17,6 +17,10 @@ func (g *fakeGit) Track(_ context.Context, path string) error {
 	return nil
 }
 
+func (g *fakeGit) Remove(_ context.Context, path string) error {
+	return os.Remove(path)
+}
+
 // folder makes a folder with the files given, and the module's list of what the last rebuild
 // found in them.
 func folder(t *testing.T, names []string, list string) (*Dir, string, *fakeGit) {
@@ -267,5 +271,68 @@ func TestFolderApply(t *testing.T) {
 	}
 	if got := statesJSON(t, dir); got != "{\n  \"manual\": [\n    \"glance.nix\"\n  ]\n}\n" {
 		t.Errorf("sysdeck.json = %s", got)
+	}
+}
+
+func TestFolderDelete(t *testing.T) {
+	d, dir, _ := folder(t, []string{"glance.nix", "homepage.nix", "redis.nix", "loose.nix"}, list)
+	if err := set(t, d, "glance.nix", Manual); err != nil {
+		t.Fatal(err)
+	}
+	var dependents *DependentsError
+	if err := d.Apply(t.Context(), Changes{Delete: []string{"redis.nix"}}); !errors.As(err, &dependents) {
+		t.Errorf("delete redis.nix, needed by app = %v, want a DependentsError", err)
+	}
+	var outside *NotInFolderError
+	if err := d.Apply(t.Context(), Changes{Delete: []string{"../files.json"}}); !errors.As(err, &outside) {
+		t.Errorf("delete outside the folder = %v, want a NotInFolderError", err)
+	}
+	// An unmanaged file may go; a text or state for a file deleted is dropped.
+	err := d.Apply(t.Context(), Changes{
+		Delete: []string{"glance.nix", "loose.nix"},
+		Files:  map[string]string{"glance.nix": "{ }"},
+		States: map[string]State{"glance.nix": Disabled},
+	})
+	if err != nil {
+		t.Fatalf("delete = %v", err)
+	}
+	for _, name := range []string{"glance.nix", "loose.nix"} {
+		if _, err := os.Stat(filepath.Join(dir, name)); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("%s still there: %v", name, err)
+		}
+	}
+	if got := statesJSON(t, dir); got != "{}\n" {
+		t.Errorf("sysdeck.json = %s, want glance.nix gone from it", got)
+	}
+}
+
+func TestGitRemove(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("no git")
+	}
+	ctx := t.Context()
+	repo := t.TempDir()
+	if out, err := exec.Command("git", "init", "-q", repo).CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v: %s", err, out)
+	}
+	known, unknown := filepath.Join(repo, "known.nix"), filepath.Join(repo, "unknown.nix")
+	for _, p := range []string{known, unknown} {
+		if err := os.WriteFile(p, []byte("{ }\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := (GitCLI{}).Track(ctx, known); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{known, unknown} {
+		if err := (GitCLI{}).Remove(ctx, p); err != nil {
+			t.Fatalf("Remove %s = %v", p, err)
+		}
+		if _, err := os.Stat(p); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("%s still on disk", p)
+		}
+	}
+	if out, _ := exec.Command("git", "-C", repo, "ls-files").CombinedOutput(); len(out) != 0 {
+		t.Errorf("git still knows %s", out)
 	}
 }

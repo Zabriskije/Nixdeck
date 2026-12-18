@@ -179,12 +179,13 @@ func (d *Demo) Read(name string) (string, error) {
 func (d *Demo) Apply(_ context.Context, c Changes) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	c = c.withoutDeleted()
 	for name := range c.Files {
 		if _, ok := d.files[name]; !ok {
 			return &NotInFolderError{name}
 		}
 	}
-	if err := checkStates(c.States, d.built(), func(name string) error {
+	if err := check(c, d.built(), func(name string) error {
 		if _, ok := d.files[name]; !ok {
 			return &NotInFolderError{name}
 		}
@@ -194,6 +195,17 @@ func (d *Demo) Apply(_ context.Context, c Changes) error {
 	}
 	maps.Copy(d.files, c.Files)
 	maps.Copy(d.states, c.States)
+	for _, name := range c.Delete {
+		delete(d.files, name)
+		delete(d.states, name)
+		delete(d.applied, name)
+		delete(d.facts, name)
+		for unit, path := range d.paths {
+			if path == demoDir+"/"+name {
+				delete(d.paths, unit)
+			}
+		}
+	}
 	return nil
 }
 

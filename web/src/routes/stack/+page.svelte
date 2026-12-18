@@ -29,6 +29,7 @@
 		ContainerFileIcon,
 		ContainerIcon,
 		ContainerMultiIcon,
+		DeleteIcon,
 		StackFolderIcon,
 		UndoIcon
 	} from '#lib/icons.ts';
@@ -79,13 +80,15 @@
 		const next: Draft = { ...drafts[name], ...patch };
 		for (const k of Object.keys(next) as (keyof Draft)[]) if (next[k] === undefined) delete next[k];
 		const all = { ...drafts };
-		if (next.text === undefined && next.state === undefined) delete all[name];
+		if (next.text === undefined && next.state === undefined && !next.deleted) delete all[name];
 		else all[name] = next;
 		drafts = all;
 		storeDrafts(all);
 	}
 
 	const pending = (name: string) => name in drafts;
+	const deleted = (name: string) => !!drafts[name]?.deleted;
+	let deleting = $state(false);
 
 	/** Reads a file, and drops its text's draft if the file changed on disk since. */
 	async function read(name: string) {
@@ -100,8 +103,9 @@
 			change(name, { text: undefined, base: undefined });
 	}
 
+	// Only a file of the list: one deleted is gone from the disk too.
 	$effect(() => {
-		if (selected && !(selected in saved)) read(selected);
+		if (file && !(file.name in saved)) read(file.name);
 	});
 
 	// Once the files are known: the drafts of files gone go, and so do the states already so.
@@ -109,7 +113,8 @@
 		if (!files.folder) return;
 		for (const [name, draft] of Object.entries(drafts)) {
 			const f = list.find((x) => x.name === name);
-			if (!f) change(name, { text: undefined, base: undefined, state: undefined });
+			if (!f)
+				change(name, { text: undefined, base: undefined, state: undefined, deleted: undefined });
 			else if (draft.state === f.state) change(name, { state: undefined });
 			else if (draft.text !== undefined && !(name in saved)) read(name);
 		}
@@ -126,28 +131,32 @@
 		change(f.name, { state: state === f.state ? undefined : state });
 	}
 
-	/** What stops a file's chosen state: its state is not the app's to change, or it is Disabled and
-	 *  containers in files not Disabled need it. */
+	/** What stops a file's change: its state is not the app's to change, or it is Disabled or
+	 *  deleted and containers in files neither Disabled nor deleted need it. */
 	function blocker(f: FolderFile): string | undefined {
-		if (f.built && f.unmanaged) return unmanaged(f.unmanaged);
-		if (chosen(f) !== 'disabled') return;
+		const gone = deleted(f.name);
+		if (!gone && f.built && f.unmanaged) return unmanaged(f.unmanaged);
+		if (!gone && chosen(f) !== 'disabled') return;
 		const needing = (f.dependents ?? []).filter((d) => {
 			const other = d.file && list.find((x) => x.name === d.file);
-			return !other || chosen(other) !== 'disabled';
+			return !other || (chosen(other) !== 'disabled' && !deleted(other.name));
 		});
-		if (needing.length) return neededBy(needing);
+		if (needing.length) return neededBy(needing, gone);
 	}
 	/** A change that would break the rebuild: the server would refuse it. */
-	const blocked = $derived(list.some((f) => drafts[f.name]?.state && blocker(f)));
+	const blocked = $derived(
+		list.some((f) => (drafts[f.name]?.state || deleted(f.name)) && blocker(f))
+	);
 
 	async function apply() {
 		if (busy) return;
 		busy = true;
 		problem = null;
-		const changes: Changes = { files: {}, states: {} };
+		const changes: Changes = { files: {}, states: {}, delete: [] };
 		for (const [name, draft] of Object.entries(drafts)) {
-			if (draft.text !== undefined) changes.files[name] = draft.text;
-			if (draft.state) changes.states[name] = draft.state;
+			if (draft.deleted) changes.delete.push(name);
+			else if (draft.text !== undefined) changes.files[name] = draft.text;
+			if (draft.state && !draft.deleted) changes.states[name] = draft.state;
 		}
 		const started = await startRebuild(changes);
 		busy = false;
@@ -161,7 +170,10 @@
 		drafts = {};
 		storeDrafts({});
 		run = started;
-		files.refresh();
+		await files.refresh();
+		if (selected && changes.delete.includes(selected))
+			await goto(stackPath(), { replaceState: true });
+		for (const name of changes.delete) delete saved[name];
 	}
 
 	// What the rebuild changed: the files Disabled, and what each declares.
@@ -232,14 +244,14 @@
 							aria-current={f.name === selected ? 'page' : undefined}
 						>
 							<FileDot file={f} count={!f.group} />
-							<span class="name ellipsis">{fileTitle(f.name)}</span>
+							<span class="name ellipsis" class:deleted={deleted(f.name)}>{fileTitle(f.name)}</span>
 							{#if f.group}<GroupMark file={f} />{/if}
 							<StatePill state={f.state} />
 							{@const notice = blocker(f)}
 							{#if notice}
 								<Notice text={notice} />
 							{/if}
-							{#if pending(f.name)}<PendingDot end />{/if}
+							{#if pending(f.name)}<PendingDot end deleted={deleted(f.name)} />{/if}
 						</Button>
 					{/each}
 				</nav>
@@ -266,7 +278,10 @@
 						{#snippet lead()}<FileDot {file} size="0.625rem" count={!file.group} />{/snippet}
 						{#snippet after()}{#if file.group}<GroupMark {file} size="0.625rem" />{/if}<StatePill
 								state={file.state}
-							/>{#if pending(file.name)}<PendingDot size="0.625rem" />{/if}{/snippet}
+							/>{#if pending(file.name)}<PendingDot
+									size="0.625rem"
+									deleted={deleted(file.name)}
+								/>{/if}{/snippet}
 						{#snippet end()}
 							<div class="controls">
 								<Tooltip text="Discard the changes">
@@ -277,13 +292,21 @@
 										aria-label="Discard the changes"><UndoIcon /></Button
 									>
 								</Tooltip>
+								<Tooltip text="Delete the file">
+									<Button
+										size="square"
+										disabled={deleted(file.name)}
+										onclick={() => (deleting = true)}
+										aria-label="Delete the file"><DeleteIcon /></Button
+									>
+								</Tooltip>
 								<div class="state">
 									<span id="state-label" class="sr-only">State</span>
 									<Select
 										labelledby="state-label"
 										value={chosen(file)}
 										options={states}
-										disabled={file.built && !!file.unmanaged}
+										disabled={deleted(file.name) || (file.built && !!file.unmanaged)}
 										onchange={(state) => setState(file, state)}
 									/>
 								</div>
@@ -298,6 +321,7 @@
 								<NixEditor
 									bind:value={() => text(file.name), (v) => setText(file.name, v)}
 									bind:problem={wrong}
+									readonly={deleted(file.name)}
 								/>
 							{/key}
 						{/if}
@@ -315,7 +339,20 @@
 	text="The file's text and state go back to what the last rebuild applied."
 	action="Discard"
 	onconfirm={() =>
-		file && change(file.name, { text: undefined, base: undefined, state: undefined })}
+		file &&
+		change(file.name, { text: undefined, base: undefined, state: undefined, deleted: undefined })}
+/>
+
+<Confirm
+	bind:open={deleting}
+	title={`Delete \`${file ? fileTitle(file.name) : ''}\`?`}
+	text={file?.containers.length
+		? `The file goes with the next rebuild, and with it ${file.containers.map((c) => `\`${c}\``).join(', ')}.`
+		: 'The file goes with the next rebuild.'}
+	action="Delete"
+	onconfirm={() =>
+		file &&
+		change(file.name, { text: undefined, base: undefined, state: undefined, deleted: true })}
 />
 
 <style>
@@ -361,6 +398,11 @@
 
 	.name {
 		min-width: 0;
+
+		&.deleted {
+			color: var(--color-muted);
+			text-decoration: line-through;
+		}
 	}
 
 	.pick {

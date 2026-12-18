@@ -28,9 +28,9 @@ export function unmanaged(u: Unmanaged): string {
 	}
 }
 
-export function neededBy(dependents: Dependent[]): string {
+export function neededBy(dependents: Dependent[], deleting = false): string {
 	const names = dependents.map(
 		(d) => `${code(d.name)} (${d.file ? code(d.file) : 'outside the stack folder'})`
 	);
-	return `Needed by ${names.join(', ')}: Disabled would break the rebuild.`;
+	return `Needed by ${names.join(', ')}: ${deleting ? 'deleting it' : 'Disabled'} would break the rebuild.`;
 }

@@ -93,15 +93,17 @@ type Folder interface {
 	List() ([]File, error)
 	// Read gives a file of the folder.
 	Read(name string) (string, error)
-	// Apply checks every change, then writes them all: the files' texts, and the states in
-	// sysdeck.json, for the next rebuild.
+	// Apply checks every change, then writes them all: the files' texts, the files deleted, and
+	// the states in sysdeck.json, for the next rebuild.
 	Apply(ctx context.Context, c Changes) error
 }
 
-// Changes are new texts and states for files of the folder, by name.
+// Changes are new texts and states for files of the folder, by name, and the files to delete
+// (which take no text or state then).
 type Changes struct {
 	Files  map[string]string `json:"files"`
 	States map[string]State  `json:"states"`
+	Delete []string          `json:"delete"`
 }
 
 var (
@@ -123,7 +125,8 @@ func (e *UnmanagedError) Error() string {
 	return "the state of " + e.File + " is not the app's to change: " + e.Reason
 }
 
-// DependentsError: containers outside the file need its containers, so it cannot be Disabled.
+// DependentsError: containers outside the file need its containers, so it cannot be Disabled
+// or deleted.
 type DependentsError struct {
 	File  string
 	Names []string
@@ -216,6 +219,7 @@ func (d *Dir) Read(name string) (string, error) {
 func (d *Dir) Apply(ctx context.Context, c Changes) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	c = c.withoutDeleted()
 	paths := map[string]string{}
 	for name := range c.Files {
 		path, err := d.inFolder(name)
@@ -224,7 +228,7 @@ func (d *Dir) Apply(ctx context.Context, c Changes) error {
 		}
 		paths[name] = path
 	}
-	if err := checkStates(c.States, d.files, func(name string) error { _, err := d.inFolder(name); return err }); err != nil {
+	if err := check(c, d.files, func(name string) error { _, err := d.inFolder(name); return err }); err != nil {
 		return err
 	}
 	for _, name := range slices.Sorted(maps.Keys(c.Files)) {
@@ -236,7 +240,12 @@ func (d *Dir) Apply(ctx context.Context, c Changes) error {
 			return err
 		}
 	}
-	if len(c.States) == 0 {
+	for _, name := range c.Delete {
+		if err := d.git.Remove(ctx, filepath.Join(d.dir, name)); err != nil {
+			return err
+		}
+	}
+	if len(c.States) == 0 && len(c.Delete) == 0 {
 		return nil
 	}
 	s, err := readStates(d.dir)
@@ -265,18 +274,55 @@ func (d *Dir) Apply(ctx context.Context, c Changes) error {
 	return d.writeStates(ctx, s)
 }
 
-// checkStates refuses a state that is unknown, for a file not in the folder or not managed, or
-// Disabled for a file whose containers others need, unless those are Disabled too. files is
-// what the last rebuild found in them; inFolder refuses a name not of the folder.
-func checkStates(states map[string]State, files map[string]facts, inFolder func(string) error) error {
+// withoutDeleted is the changes with no text or state for the files deleted.
+func (c Changes) withoutDeleted() Changes {
+	out := Changes{Files: maps.Clone(c.Files), States: maps.Clone(c.States), Delete: c.Delete}
+	for _, name := range c.Delete {
+		delete(out.Files, name)
+		delete(out.States, name)
+	}
+	return out
+}
+
+// check refuses a state that is unknown, a state or deletion for a file not in the folder, a
+// state for a file not managed, or Disabled or deletion for a file whose containers others need,
+// unless those are Disabled or deleted too. files is what the last rebuild found in them;
+// inFolder refuses a name not of the folder.
+func check(c Changes, files map[string]facts, inFolder func(string) error) error {
 	off := map[string]bool{}
-	for name, state := range states {
+	for name, state := range c.States {
 		if state == Disabled {
-			for _, c := range files[name].Containers {
-				off[c] = true
+			for _, n := range files[name].Containers {
+				off[n] = true
 			}
 		}
 	}
+	for _, name := range c.Delete {
+		for _, n := range files[name].Containers {
+			off[n] = true
+		}
+	}
+	needed := func(name string) error {
+		var needing []string
+		for _, d := range files[name].Dependents {
+			if !off[d.Name] {
+				needing = append(needing, d.Name)
+			}
+		}
+		if len(needing) > 0 {
+			return &DependentsError{name, needing}
+		}
+		return nil
+	}
+	for _, name := range slices.Sorted(slices.Values(c.Delete)) {
+		if err := inFolder(name); err != nil {
+			return err
+		}
+		if err := needed(name); err != nil {
+			return err
+		}
+	}
+	states := c.States
 	for _, name := range slices.Sorted(maps.Keys(states)) {
 		state := states[name]
 		if state != Autostart && state != Manual && state != Disabled {
@@ -289,17 +335,10 @@ func checkStates(states map[string]State, files map[string]facts, inFolder func(
 		if built && f.Unmanaged != nil {
 			return &UnmanagedError{name, f.Unmanaged.Reason}
 		}
-		if state != Disabled {
-			continue
-		}
-		var needing []string
-		for _, c := range f.Dependents {
-			if !off[c.Name] {
-				needing = append(needing, c.Name)
+		if state == Disabled {
+			if err := needed(name); err != nil {
+				return err
 			}
-		}
-		if len(needing) > 0 {
-			return &DependentsError{name, needing}
 		}
 	}
 	return nil
@@ -326,24 +365,43 @@ func (d *Dir) writeStates(ctx context.Context, s states) error {
 type Git interface {
 	// Track adds a file git does not know yet; outside a repository it does nothing.
 	Track(ctx context.Context, path string) error
+	// Remove deletes a file, from git too when git knows it.
+	Remove(ctx context.Context, path string) error
 }
 
 // GitCLI is git itself.
 type GitCLI struct{}
 
-func (GitCLI) Track(ctx context.Context, path string) error {
+// tracked runs git in the file's folder, and says whether git knows the file.
+func tracked(ctx context.Context, path string) (git func(args ...string) error, known bool) {
 	dir, name := filepath.Dir(path), filepath.Base(path)
-	git := func(args ...string) ([]byte, error) {
+	run := func(args ...string) ([]byte, error) {
 		return exec.CommandContext(ctx, "git", append([]string{"-C", dir}, args...)...).CombinedOutput()
 	}
-	if _, err := git("rev-parse", "--is-inside-work-tree"); err != nil {
+	git = func(args ...string) error {
+		if out, err := run(append(args, "--", name)...); err != nil {
+			return fmt.Errorf("git %s %s: %w: %s", args[0], name, err, strings.TrimSpace(string(out)))
+		}
 		return nil
 	}
-	if _, err := git("ls-files", "--error-unmatch", "--", name); err == nil {
+	if _, err := run("rev-parse", "--is-inside-work-tree"); err != nil {
+		return nil, false
+	}
+	_, err := run("ls-files", "--error-unmatch", "--", name)
+	return git, err == nil
+}
+
+func (GitCLI) Track(ctx context.Context, path string) error {
+	git, known := tracked(ctx, path)
+	if git == nil || known {
 		return nil
 	}
-	if out, err := git("add", "--", name); err != nil {
-		return fmt.Errorf("git add %s: %w: %s", name, err, strings.TrimSpace(string(out)))
+	return git("add")
+}
+
+func (GitCLI) Remove(ctx context.Context, path string) error {
+	if git, known := tracked(ctx, path); known {
+		return git("rm", "-q", "-f")
 	}
-	return nil
+	return os.Remove(path)
 }

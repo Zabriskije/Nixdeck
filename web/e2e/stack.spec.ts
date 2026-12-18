@@ -125,3 +125,43 @@ test('Disabled on a file others need says so, and keeps from rebuilding', async 
 	).toBeVisible();
 	await expect(rebuild(page)).toBeDisabled();
 });
+
+test('deleting a file asks first, waits for the rebuild, and keeps it if others need it', async ({
+	open
+}, info) => {
+	const server = await startServer(info.parallelIndex, ['-auth', 'none']);
+	const own = await open({ baseURL: server.origin });
+	const files = own.getByRole('navigation', { name: 'Files' });
+	await own.goto('/stack?file=caddy.nix');
+	await own.getByRole('button', { name: 'Delete the file' }).click();
+	await own
+		.getByRole('dialog', { name: 'Delete caddy?' })
+		.getByRole('button', { name: 'Delete' })
+		.click();
+	await expect(
+		own.getByRole('paragraph').getByText('deleting it would break the rebuild')
+	).toBeVisible();
+	await expect(rebuild(own)).toBeDisabled();
+	await own.getByRole('button', { name: 'Discard the changes' }).click();
+	await own
+		.getByRole('dialog', { name: 'Discard the changes?' })
+		.getByRole('button', { name: 'Discard' })
+		.click();
+
+	await own.goto('/stack?file=glance.nix');
+	await expect(editor(own)).toContainText('virtualisation.oci-containers');
+	await own.getByRole('button', { name: 'Delete the file' }).click();
+	const dialog = own.getByRole('dialog', { name: 'Delete glance?' });
+	await expect(dialog).toContainText('with it glance');
+	await dialog.getByRole('button', { name: 'Delete' }).click();
+	await expect(files.getByRole('link', { name: 'glance' }).getByLabel('Deleted')).toBeVisible();
+	await expect(editor(own)).toHaveAttribute('aria-readonly', 'true');
+	await expect(own.getByRole('button', { name: 'State' })).toBeDisabled();
+
+	await rebuild(own).click();
+	await expect(files.getByRole('link', { name: 'glance' })).toHaveCount(0);
+	await expect(own).not.toHaveURL(/glance/);
+	await expect(editor(own)).toContainText('virtualisation.oci-containers');
+	await expect(own.getByText('Could not read')).toHaveCount(0);
+	server.stop();
+});

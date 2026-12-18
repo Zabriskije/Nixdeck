@@ -9,7 +9,6 @@
 	import {
 		NotificationsIcon,
 		CopyIcon,
-		DeleteIcon,
 		EditIcon,
 		MenuIcon,
 		RestartIcon,
@@ -102,9 +101,6 @@
 			<MenuItem icon={EditIcon} href={stackPath(files.fileOf(unit.name)?.name)}>Edit</MenuItem>
 		{/if}
 		<MenuItem icon={CopyIcon} onclick={() => copy(unit.name)}>Copy name</MenuItem>
-		{#if files.of(unit.name)}
-			<MenuItem icon={DeleteIcon} disabled>Delete</MenuItem>
-		{/if}
 	</Menu>
 </div>
 

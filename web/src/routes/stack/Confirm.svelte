@@ -1,6 +1,7 @@
 <!-- Asks before an action that cannot be undone. -->
 <script lang="ts">
 	import Button from '#lib/components/Button.svelte';
+	import CodeText from '#lib/components/CodeText.svelte';
 
 	let {
 		open = $bindable(),
@@ -34,8 +35,8 @@
 </script>
 
 <dialog bind:this={dialog} onclose={() => (open = false)} aria-labelledby={id} tabindex="-1">
-	<h2 {id}>{title}</h2>
-	<p>{text}</p>
+	<h2 {id}><CodeText text={title} /></h2>
+	<p><CodeText {text} /></p>
 	<div class="buttons">
 		<Button variant="outline" onclick={() => (open = false)} label="Cancel" />
 		<Button variant="primary" onclick={confirm} label={action} />

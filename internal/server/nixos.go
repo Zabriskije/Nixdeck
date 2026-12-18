@@ -142,7 +142,7 @@ func readFolderFile(n Nix) http.HandlerFunc {
 const maxChanges = 16 << 20
 
 // startRebuild writes the changes in the body, if any ({"files": {name: text}, "states":
-// {name: state}}), all or none, then starts a rebuild.
+// {name: state}, "delete": [name]}), all or none, then starts a rebuild.
 func startRebuild(n Nix) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if nixOff(w, n) {
@@ -165,7 +165,7 @@ func startRebuild(n Nix) http.HandlerFunc {
 		started, err := n.Rebuild.Start(r.Context())
 		switch {
 		case err == nil:
-			slog.Info("rebuild started", "files", len(changes.Files), "states", len(changes.States))
+			slog.Info("rebuild started", "files", len(changes.Files), "states", len(changes.States), "deleted", len(changes.Delete))
 			writeJSON(w, http.StatusOK, toRun(started))
 		case errors.Is(err, nixos.ErrRunning):
 			writeJSON(w, http.StatusConflict, map[string]string{"error": "a rebuild is already running"})

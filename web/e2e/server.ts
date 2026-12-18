@@ -26,6 +26,9 @@ export async function startServer(worker: number, args: string[] = []): Promise<
 		dir,
 		...args
 	]);
+	// A test that fails before stop would leave it holding the port for the next run.
+	const leftover = () => server.kill();
+	process.once('exit', leftover);
 	let log = '';
 	server.stderr.on('data', (chunk) => (log += chunk));
 	const logged = (pattern: RegExp) =>
@@ -43,6 +46,7 @@ export async function startServer(worker: number, args: string[] = []): Promise<
 		origin,
 		logged,
 		stop: () => {
+			process.off('exit', leftover);
 			server.kill();
 			fs.rmSync(dir, { recursive: true, force: true });
 		}

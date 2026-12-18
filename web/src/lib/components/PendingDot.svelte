@@ -1,13 +1,24 @@
-<!-- A file changed and not applied yet: smaller than the state's dot beside it, whose size it is
-     given. With end, it goes to the end of its line. -->
+<!-- A file changed, or deleted, and not applied yet: smaller than the state's dot beside it, whose
+     size it is given. With end, it goes to the end of its line. -->
 <script lang="ts">
 	import Tooltip from './Tooltip.svelte';
 
-	let { size = '0.5rem', end = false }: { size?: string; end?: boolean } = $props();
+	let {
+		size = '0.5rem',
+		end = false,
+		deleted = false
+	}: { size?: string; end?: boolean; deleted?: boolean } = $props();
 </script>
 
-<Tooltip text="Changed, not applied yet">
-	<span class="pending" class:end style:--size={size} role="img" aria-label="Changed"></span>
+<Tooltip text={deleted ? 'Deleted, not applied yet' : 'Changed, not applied yet'}>
+	<span
+		class="pending"
+		class:end
+		class:deleted
+		style:--size={size}
+		role="img"
+		aria-label={deleted ? 'Deleted' : 'Changed'}
+	></span>
 </Tooltip>
 
 <style>
@@ -18,6 +29,10 @@
 		height: calc(var(--size) * 0.75);
 		border-radius: var(--radius-full);
 		background: var(--color-warn);
+	}
+
+	.deleted {
+		background: var(--color-crit);
 	}
 
 	.end {

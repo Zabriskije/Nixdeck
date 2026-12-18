@@ -3,8 +3,9 @@
 
 import type { FileState } from '#lib/api.ts';
 
-/** A file's changes: its text, and the one on disk it was changed from; its state. */
-export type Draft = { text?: string; base?: string; state?: FileState };
+/** A file's changes: its text, and the one on disk it was changed from; its state; or that it is
+ *  deleted. */
+export type Draft = { text?: string; base?: string; state?: FileState; deleted?: true };
 
 const key = 'stack-drafts';
 

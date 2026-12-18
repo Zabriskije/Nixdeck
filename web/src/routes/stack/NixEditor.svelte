@@ -10,6 +10,7 @@
 	} from '@codemirror/language';
 	import { linter, type Diagnostic } from '@codemirror/lint';
 	import {
+		Compartment,
 		EditorState,
 		RangeSet,
 		RangeSetBuilder,
@@ -36,11 +37,14 @@
 
 	let {
 		value = $bindable(),
-		problem = $bindable(null)
+		problem = $bindable(null),
+		readonly = false
 	}: {
 		value: string;
 		/** What is wrong in the text, checked a moment after typing stops. */
 		problem?: Problem | null;
+		/** Shown, not edited. */
+		readonly?: boolean;
 	} = $props();
 
 	// The line of the problem, its number in red: where it starts, moved along with the edits.
@@ -191,6 +195,13 @@
 	});
 
 	let view: EditorView | undefined;
+	const locked = new Compartment();
+	const lock = (on: boolean) => EditorState.readOnly.of(on);
+
+	$effect(() => {
+		const on = readonly;
+		view?.dispatch({ effects: locked.reconfigure(lock(on)) });
+	});
 
 	// A value set from outside, such as the file restored, replaces the text.
 	$effect(() => {
@@ -205,6 +216,7 @@
 			state: EditorState.create({
 				doc: untrack(() => value),
 				extensions: [
+					locked.of(lock(untrack(() => readonly))),
 					lineNumbers(),
 					highlightActiveLine(),
 					highlightActiveLineGutter(),
