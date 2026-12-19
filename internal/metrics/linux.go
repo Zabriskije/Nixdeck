@@ -141,6 +141,7 @@ func (l *Linux) step(ctx context.Context, now time.Time) {
 	}
 
 	s := Sample{Units: map[string]Usage{}, Unmeasured: map[string]string{}, States: map[string]string{}}
+	s.Engines = containers.Problems(enginesErr)
 	sys := &s.System
 	var spaceErr error
 	sys.Memory, sys.MemoryTotal = memory(l.root)

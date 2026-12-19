@@ -14,6 +14,7 @@
 		UptimeIcon
 	} from '#lib/icons.ts';
 	import { live } from '#lib/live.svelte.ts';
+	import { enginesNotice } from '#lib/reasons.ts';
 	import { now } from '#lib/now.svelte.ts';
 
 	let { info }: { info: SystemInfo } = $props();
@@ -65,4 +66,4 @@
 	);
 </script>
 
-<InfoCard title={info.hostname} {facts} />
+<InfoCard title={info.hostname} {facts} notice={enginesNotice(live.stats?.engines)} />

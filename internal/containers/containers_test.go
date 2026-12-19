@@ -84,3 +84,48 @@ func TestEnginesKeepWhatAnswers(t *testing.T) {
 		})
 	}
 }
+
+func TestProblemsSayWhyAnEngineDidNotAnswer(t *testing.T) {
+	dir, err := os.MkdirTemp("", "sd")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	// A socket nothing listens on any more: the engine is stopped.
+	stopped := filepath.Join(dir, "stopped")
+	l, err := net.Listen("unix", stopped)
+	if err != nil {
+		t.Fatal(err)
+	}
+	l.(*net.UnixListener).SetUnlinkOnClose(false)
+	_ = l.Close()
+	// One Sysdeck may not open.
+	denied := serve(t, `[]`)
+	if err := os.Chmod(denied, 0); err != nil {
+		t.Fatal(err)
+	}
+	failed := serve(t, `not json`)
+
+	_, err = Engines{
+		NewEngine("docker", stopped),
+		NewEngine("podman", denied),
+		NewEngine("docker", failed),
+		NewEngine("podman", filepath.Join(dir, "missing")),
+	}.List(context.Background())
+	got := Problems(err)
+	want := []string{"docker stopped", "podman denied", "docker failed"}
+	if len(got) != len(want) {
+		t.Fatalf("got %+v, want %v", got, want)
+	}
+	for i, p := range got {
+		if p.Engine+" "+p.Why != want[i] {
+			t.Errorf("got %s %s, want %s", p.Engine, p.Why, want[i])
+		}
+		if (p.Error != "") != (p.Why == "failed") {
+			t.Errorf("%s: error %q", want[i], p.Error)
+		}
+	}
+	if Problems(nil) != nil {
+		t.Error("no error, yet problems")
+	}
+}

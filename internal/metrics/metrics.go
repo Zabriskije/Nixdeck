@@ -5,6 +5,8 @@ package metrics
 import (
 	"context"
 	"time"
+
+	"github.com/zabriskije/sysdeck/internal/containers"
 )
 
 // Info is what the machine is. Empty fields are unknown.
@@ -94,6 +96,8 @@ type Sample struct {
 	// States holds the containers not running, by their service's name, and systemd's state for
 	// them ("inactive", "failed", "activating"...).
 	States map[string]string `json:"states,omitempty"`
+	// Engines are Docker and Podman when there but not answering, and why.
+	Engines []containers.Problem `json:"engines,omitempty"`
 }
 
 // Source is what sysdeck needs to measure.

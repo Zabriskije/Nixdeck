@@ -28,6 +28,7 @@
 		type IconComponent
 	} from '#lib/icons.ts';
 	import { live } from '#lib/live.svelte.ts';
+	import { enginesOf } from '#lib/reasons.ts';
 	import Unmanaged from '#lib/components/Unmanaged.svelte';
 	import { files, fileTitle, stackPath } from '#lib/files.svelte.ts';
 	import { SvelteSet } from 'svelte/reactivity';
@@ -95,6 +96,13 @@
 	}
 
 	const usage = (u: Unit): Usage | undefined => live.stats?.units[u.name];
+	/** Why the numbers of these containers are not known, when not: their engine does not answer,
+	 *  or, for one running, neither engine knows it. */
+	function unknownWhy(units: Unit[]): 'engine' | 'unknown' | undefined {
+		const names = units.map((u) => u.name);
+		if (names.length && enginesOf(live.stats?.engines, names).length) return 'engine';
+		return units.length === 1 ? live.stats?.unmeasured?.[names[0]] : undefined;
+	}
 	const rowUsage = (r: Row): Usage | undefined =>
 		r.kind === 'unit'
 			? usage(r.unit)
@@ -186,8 +194,8 @@
 	/** The table's rows, the filter aside: the containers, and the files Disabled. */
 	const total = $derived(live.units.size + files.disabled.length);
 	const why = {
-		engine: 'No numbers: Docker or Podman did not answer',
-		unknown: 'No numbers: Docker and Podman do not know this container'
+		engine: 'No usage: Docker or Podman did not answer',
+		unknown: 'No usage: Docker and Podman do not know this container'
 	};
 	const memoryTotal = $derived(live.stats?.system.memoryTotal ?? 0);
 
@@ -201,10 +209,9 @@
 		yet: <a href={stackPath()}>create one in the Stack Editor</a>.{:else}No containers found.{/if}
 {/snippet}
 
-<!-- A number a container has not got: why, when it runs; with an empty bar where the column has
-     bars, when it does not. A group's are its containers' together. -->
-{#snippet missing(unit: Unit | undefined, widest?: string)}
-	{@const reason = unit && live.stats?.unmeasured?.[unit.name]}
+<!-- A number a row has not got: why, when unknown; an empty bar where the column has bars, when
+     it is 0 (not running). -->
+{#snippet missing(reason: 'engine' | 'unknown' | undefined, widest?: string)}
 	{#if reason}
 		<Tooltip text={why[reason]}><span class="missing">{none}</span></Tooltip>
 	{:else if widest !== undefined}
@@ -214,12 +221,16 @@
 	{/if}
 {/snippet}
 
-<!-- The numbers' cells; unit is the container whose numbers are missing, when one. -->
-{#snippet numbers(use: Usage | undefined, unit?: Unit)}
+<!-- The numbers' cells, of a row's containers: none at all when their engine does not answer,
+     running or not; and no empty bars in any row while an engine does not answer. -->
+{#snippet numbers(given: Usage | undefined, units: Unit[] = [])}
+	{@const reason = unknownWhy(units)}
+	{@const use = reason === 'engine' ? undefined : given}
+	{@const bars = !live.stats?.engines?.length}
 	<td class="col-cpu"
 		>{#if use}<Meter value={use.cpu} widest={widest.cpu} />{:else}{@render missing(
-				unit,
-				widest.cpu
+				reason,
+				bars ? widest.cpu : undefined
 			)}{/if}</td
 	>
 	<td class="col-memory">
@@ -230,7 +241,7 @@
 				widest={widest.memory}
 			/>
 		{:else}
-			{@render missing(unit, widest.memory)}
+			{@render missing(reason, bars ? widest.memory : undefined)}
 		{/if}
 	</td>
 	<td class="col-disk tabular">
@@ -239,7 +250,7 @@
 				<span>{rate(use.disk.in + use.disk.out)}</span>
 			</Tooltip>
 		{:else}
-			{@render missing(unit)}
+			{@render missing(reason)}
 		{/if}
 	</td>
 	<td class="col-net tabular">
@@ -248,7 +259,7 @@
 				<span>{rate(use.net.in + use.net.out)}</span>
 			</Tooltip>
 		{:else}
-			{@render missing(unit)}
+			{@render missing(reason)}
 		{/if}
 	</td>
 {/snippet}
@@ -333,7 +344,7 @@
 									<StatePill state={row.file.state} />
 								</span>
 							</td>
-							{@render numbers(rowUsage(row))}
+							{@render numbers(rowUsage(row), row.members)}
 							<td class="col-actions actions-cell"><UnitActions unit={row.unit} fold /></td>
 						</tr>
 					{:else}
@@ -362,7 +373,7 @@
 									{/if}
 								</span>
 							</td>
-							{@render numbers(usage(unit), unit)}
+							{@render numbers(usage(unit), [unit])}
 							<td class="col-actions actions-cell"><UnitActions {unit} fold /></td>
 						</tr>
 					{/if}

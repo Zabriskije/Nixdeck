@@ -54,8 +54,16 @@ func NewEngine(kind, path string) *Engine {
 	}
 }
 
-// List asks the engine for its running containers.
+// List asks the engine for its running containers. An error says which engine, as an *Error.
 func (e *Engine) List(ctx context.Context) ([]Container, error) {
+	list, err := e.list(ctx)
+	if err != nil {
+		return nil, &Error{Engine: e.Kind, Socket: e.Socket, Err: err}
+	}
+	return list, nil
+}
+
+func (e *Engine) list(ctx context.Context) ([]Container, error) {
 	// The host is ignored: the transport always dials the socket.
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://engine/containers/json", nil)
 	if err != nil {
@@ -93,6 +101,57 @@ func (e *Engine) List(ctx context.Context) ([]Container, error) {
 		})
 	}
 	return out, nil
+}
+
+// Error is an engine that did not answer.
+type Error struct {
+	Engine, Socket string
+	Err            error
+}
+
+func (e *Error) Error() string { return e.Engine + " (" + e.Socket + "): " + e.Err.Error() }
+func (e *Error) Unwrap() error { return e.Err }
+
+// Problem is an engine that is there but did not answer, as the front end says it.
+type Problem struct {
+	Engine string `json:"engine"`
+	Socket string `json:"socket"`
+	// Why is "denied" (no right to its socket), "stopped" (nothing answers on it) or "failed",
+	// with Error.
+	Why   string `json:"why"`
+	Error string `json:"error,omitempty"`
+}
+
+// Problems are the engines err names, as Engines.List returns it.
+func Problems(err error) []Problem {
+	var out []Problem
+	var walk func(error)
+	walk = func(err error) {
+		if joined, ok := err.(interface{ Unwrap() []error }); ok {
+			for _, e := range joined.Unwrap() {
+				walk(e)
+			}
+			return
+		}
+		var e *Error
+		if !errors.As(err, &e) {
+			return
+		}
+		p := Problem{Engine: e.Engine, Socket: e.Socket}
+		switch {
+		case errors.Is(e.Err, syscall.EACCES), errors.Is(e.Err, syscall.EPERM):
+			p.Why = "denied"
+		case errors.Is(e.Err, syscall.ECONNREFUSED):
+			p.Why = "stopped"
+		default:
+			p.Why, p.Error = "failed", e.Err.Error()
+		}
+		out = append(out, p)
+	}
+	if err != nil {
+		walk(err)
+	}
+	return out
 }
 
 // Engines lists the containers of several engines together.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { neededBy, unmanaged } from './reasons.ts';
+import { enginesNotice, engineProblem, neededBy, unmanaged } from './reasons.ts';
 
 describe('unmanaged', () => {
 	it('names the function hiding the containers', () => {
@@ -32,5 +32,28 @@ describe('neededBy', () => {
 		expect(neededBy([{ name: 'app', file: 'app.nix' }, { name: 'jellyfin' }])).toBe(
 			'Needed by `app` (`app.nix`), `jellyfin` (outside the stack folder): Disabled would break the rebuild.'
 		);
+	});
+});
+
+describe('engineProblem', () => {
+	it('says why an engine did not answer, and what to do', () => {
+		const p = { engine: 'docker', socket: '/run/docker.sock' } as const;
+		expect(engineProblem({ ...p, why: 'denied' })).toBe(
+			'`Docker` refused Sysdeck (`/run/docker.sock`): add its user to the `docker` group.'
+		);
+		expect(engineProblem({ ...p, why: 'stopped' })).toBe(
+			"`Docker` is not running: the containers' usage is missing."
+		);
+		expect(engineProblem({ ...p, why: 'failed', error: 'timeout' })).toBe(
+			"`Docker` did not answer (`timeout`): the containers' usage is missing."
+		);
+	});
+
+	it('keeps to the engines of the containers named', () => {
+		const problems = [{ engine: 'docker', socket: '/run/docker.sock', why: 'stopped' }] as const;
+		expect(enginesNotice([...problems])).toContain('`Docker`');
+		expect(enginesNotice([...problems], ['docker-caddy.service'])).toContain('`Docker`');
+		expect(enginesNotice([...problems], ['podman-web.service'])).toBeUndefined();
+		expect(enginesNotice([])).toBeUndefined();
 	});
 });

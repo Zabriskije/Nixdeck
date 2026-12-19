@@ -101,6 +101,16 @@ export type Sample = {
 	unmeasured?: Record<string, 'engine' | 'unknown'>;
 	/** The containers not running, by their service's name, with systemd's state. */
 	states?: Record<string, string>;
+	/** Docker and Podman when there but not answering. */
+	engines?: EngineProblem[];
+};
+
+/** An engine that did not answer: no right to its socket, nothing answering on it, or else. */
+export type EngineProblem = {
+	engine: 'docker' | 'podman';
+	socket: string;
+	why: 'denied' | 'stopped' | 'failed';
+	error?: string;
 };
 
 export type SystemInfo = {

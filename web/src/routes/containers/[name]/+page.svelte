@@ -23,6 +23,7 @@
 	} from '#lib/icons.ts';
 	import { live } from '#lib/live.svelte.ts';
 	import { meta } from '#lib/meta.ts';
+	import { enginesNotice } from '#lib/reasons.ts';
 	import { displayName, groupActive, groupName, groupPath, unitAt } from '#lib/units.ts';
 	import LogView from './LogView.svelte';
 
@@ -142,7 +143,14 @@
 
 <main class="page">
 	{#if unit}
-		<InfoCard title={title ?? ''} {facts}>
+		<InfoCard
+			title={title ?? ''}
+			{facts}
+			notice={enginesNotice(
+				live.stats?.engines,
+				group ? group.members.map((m) => m.name) : [unit.name]
+			)}
+		>
 			{#snippet after()}{#if group}<GroupMark file={group.file} size="0.625rem" />{:else}<Unmanaged
 						name={unit.name}
 						size="0.625rem"

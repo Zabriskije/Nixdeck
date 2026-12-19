@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -37,6 +38,7 @@ func main() {
 
 	listen := flag.String("listen", "127.0.0.1:9898", "address to listen on")
 	demo := flag.Bool("demo", false, "show made-up containers instead of the system's (no systemd needed)")
+	demoEngine := flag.String("demo-engine", "", "with -demo, Docker does not answer: stopped, denied or failed (for tests)")
 	units := flag.String("containers", "", "the containers' services, comma separated (docker-caddy.service,...); the NixOS module sets it")
 	needs := flag.String("needs", "", "what each container's service needs, comma separated (docker-app.service=docker-db.service+docker-redis.service,...); the NixOS module sets it")
 	groups := flag.String("groups", "", "the groups' targets, comma separated, which the app may start, stop and restart; the NixOS module sets it")
@@ -75,8 +77,12 @@ func main() {
 		slog.Error(meta.Name + " stopped: -containers-dir, -files and -flake go together")
 		os.Exit(1)
 	}
+	if !slices.Contains([]string{"", "stopped", "denied", "failed"}, *demoEngine) || (*demoEngine != "" && !*demo) {
+		slog.Error(meta.Name + " stopped: -demo-engine is stopped, denied or failed, and goes with -demo")
+		os.Exit(1)
+	}
 	list := func(s string) []string { return strings.FieldsFunc(s, func(r rune) bool { return r == ',' }) }
-	if err := run(*listen, *demo, list(*units), list(*groups), parseNeeds(*needs), *flake, *containersDir, *files, gate, proxies); err != nil {
+	if err := run(*listen, *demo, *demoEngine, list(*units), list(*groups), parseNeeds(*needs), *flake, *containersDir, *files, gate, proxies); err != nil {
 		slog.Error(meta.Name+" stopped", "error", err)
 		os.Exit(1)
 	}
@@ -100,7 +106,7 @@ func parseNeeds(s string) map[string][]string {
 	return needs
 }
 
-func run(listen string, demo bool, containerUnits, groupTargets []string, needs map[string][]string, flake, containersDir, files string, gate *auth.Gate, proxies server.Proxies) error {
+func run(listen string, demo bool, demoEngine string, containerUnits, groupTargets []string, needs map[string][]string, flake, containersDir, files string, gate *auth.Gate, proxies server.Proxies) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
@@ -114,6 +120,7 @@ func run(listen string, demo bool, containerUnits, groupTargets []string, needs 
 		units = systemd.NewDemo(ctx, time.Second)
 		logs = journal.NewDemo(units)
 		d := metrics.NewDemo(ctx, units, 2*time.Second)
+		d.Silence(demoEngine)
 		stats = metrics.NewRecorder(ctx, d, recordEvery, recordSpan, d.Past(ctx, recordSpan, recordEvery))
 	} else {
 		if len(containerUnits) == 0 {

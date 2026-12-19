@@ -3,9 +3,11 @@ package metrics
 import (
 	"context"
 	"math/rand/v2"
+	"strings"
 	"sync"
 	"time"
 
+	"github.com/zabriskije/sysdeck/internal/containers"
 	"github.com/zabriskije/sysdeck/internal/systemd"
 )
 
@@ -24,6 +26,16 @@ type Demo struct {
 	levels map[string]*level
 	temp   float64
 	sample Sample
+	// silent is why Docker does not answer, when it is made not to ("stopped", "denied", "failed").
+	silent string
+}
+
+// Silence makes Docker not answer, for why ("stopped", "denied" or "failed"): its containers get
+// no numbers.
+func (d *Demo) Silence(why string) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.silent = why
 }
 
 // level is where one service's numbers wander around.
@@ -69,7 +81,24 @@ func (d *Demo) Info(context.Context) (Info, error) {
 func (d *Demo) Sample(context.Context) (Sample, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	return d.sample, nil
+	if d.silent == "" {
+		return d.sample, nil
+	}
+	s := d.sample
+	s.Units, s.Unmeasured = map[string]Usage{}, map[string]string{}
+	for name, u := range d.sample.Units {
+		if strings.HasPrefix(name, "docker-") {
+			s.Unmeasured[name] = "engine"
+		} else {
+			s.Units[name] = u
+		}
+	}
+	p := containers.Problem{Engine: "docker", Socket: "/run/docker.sock", Why: d.silent}
+	if d.silent == "failed" {
+		p.Error = "unexpected EOF"
+	}
+	s.Engines = []containers.Problem{p}
+	return s, nil
 }
 
 // Past makes up the points of the last span, one every interval, oldest first.

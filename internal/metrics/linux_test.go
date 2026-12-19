@@ -7,6 +7,7 @@ import (
 	"maps"
 	"math"
 	"slices"
+	"syscall"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -174,6 +175,23 @@ func TestLinuxReadsTheMachine(t *testing.T) {
 	}
 	if s.Containers.Memory != app.Memory {
 		t.Errorf("containers memory %d, want %d", s.Containers.Memory, app.Memory)
+	}
+}
+
+// silent is an engine there but not answering.
+type silent struct{}
+
+func (silent) List(context.Context) ([]containers.Container, error) {
+	return nil, &containers.Error{Engine: "docker", Socket: "/run/docker.sock", Err: syscall.ECONNREFUSED}
+}
+
+func TestLinuxSaysWhichEngineDidNotAnswer(t *testing.T) {
+	l := newLinux(machine(), services, silent{})
+	l.space = func() (uint64, uint64, error) { return 0, 0, nil }
+	l.step(context.Background(), time.Now())
+	s, _ := l.Sample(context.Background())
+	if len(s.Engines) != 1 || s.Engines[0].Engine != "docker" || s.Engines[0].Why != "stopped" {
+		t.Errorf("engines %+v, want docker stopped", s.Engines)
 	}
 }
 
