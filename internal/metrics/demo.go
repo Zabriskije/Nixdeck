@@ -38,6 +38,18 @@ func (d *Demo) Silence(why string) {
 	d.silent = why
 }
 
+// demoHealth is the health checks of the demo's containers that have one, while running.
+var demoHealth = map[string]containers.Health{
+	"docker-caddy.service":        {Status: "healthy"},
+	"docker-gitea-db.service":     {Status: "healthy"},
+	"docker-ntfy.service":         {Status: "starting"},
+	"docker-paperless-db.service": {Status: "healthy"},
+	"docker-vaultwarden.service": {
+		Status: "unhealthy",
+		Output: "curl: (7) Failed to connect to localhost port 80 after 0 ms: Couldn't connect to server",
+	},
+}
+
 // level is where one service's numbers wander around.
 type level struct {
 	cpu, memory, disk, net float64
@@ -85,12 +97,17 @@ func (d *Demo) Sample(context.Context) (Sample, error) {
 		return d.sample, nil
 	}
 	s := d.sample
-	s.Units, s.Unmeasured = map[string]Usage{}, map[string]string{}
+	s.Units, s.Unmeasured, s.Health = map[string]Usage{}, map[string]string{}, map[string]containers.Health{}
 	for name, u := range d.sample.Units {
 		if strings.HasPrefix(name, "docker-") {
 			s.Unmeasured[name] = "engine"
 		} else {
 			s.Units[name] = u
+		}
+	}
+	for name, h := range d.sample.Health {
+		if !strings.HasPrefix(name, "docker-") {
+			s.Health[name] = h
 		}
 	}
 	p := containers.Problem{Engine: "docker", Socket: "/run/docker.sock", Why: d.silent}
@@ -134,6 +151,7 @@ func (d *Demo) step(ctx context.Context) {
 		Containers: Containers{Usage: Usage{Disk: &IO{}, Net: &IO{}}},
 		Units:      map[string]Usage{},
 		States:     map[string]string{},
+		Health:     map[string]containers.Health{},
 	}
 	d.temp = wander(d.temp, 0.3, 38, 60)
 	temp := d.temp
@@ -167,6 +185,9 @@ func (d *Demo) step(ctx context.Context) {
 		add(&s.System.Usage, use)
 		s.Containers.Running++
 		add(&s.Containers.Usage, use)
+		if h, ok := demoHealth[u.Name]; ok {
+			s.Health[u.Name] = h
+		}
 	}
 	d.sample = s
 }

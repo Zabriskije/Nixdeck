@@ -96,6 +96,8 @@ type Sample struct {
 	// States holds the containers not running, by their service's name, and systemd's state for
 	// them ("inactive", "failed", "activating"...).
 	States map[string]string `json:"states,omitempty"`
+	// Health holds the running containers with a health check, by their service's name.
+	Health map[string]containers.Health `json:"health,omitempty"`
 	// Engines are Docker and Podman when there but not answering, and why.
 	Engines []containers.Problem `json:"engines,omitempty"`
 }

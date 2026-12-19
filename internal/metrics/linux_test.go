@@ -195,6 +195,22 @@ func TestLinuxSaysWhichEngineDidNotAnswer(t *testing.T) {
 	}
 }
 
+func TestLinuxSaysTheRunningContainersHealth(t *testing.T) {
+	bad := &containers.Health{Status: "unhealthy", Output: "refused"}
+	l := newLinux(machine(), services, engine{
+		{ID: "abc", Name: "app", Unit: "docker-app.service", Health: bad},
+		{ID: "lost", Name: "lost", Unit: "docker-lost.service"},
+		// Still listed while its service stops: not running for the app.
+		{ID: "off", Name: "off", Unit: "docker-off.service", Health: &containers.Health{Status: "healthy"}},
+	})
+	l.space = func() (uint64, uint64, error) { return 0, 0, nil }
+	l.step(context.Background(), time.Now())
+	s, _ := l.Sample(context.Background())
+	if want := map[string]containers.Health{"docker-app.service": *bad}; !maps.Equal(s.Health, want) {
+		t.Errorf("health %v, want %v", s.Health, want)
+	}
+}
+
 func TestLinuxFirstReadingHasNoRates(t *testing.T) {
 	l := newLinux(machine(), services, engine{})
 	l.space = func() (uint64, uint64, error) { return 0, 0, nil }

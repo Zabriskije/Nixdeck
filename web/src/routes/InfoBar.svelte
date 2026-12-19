@@ -66,4 +66,4 @@
 	);
 </script>
 
-<InfoCard title={info.hostname} {facts} notice={enginesNotice(live.stats?.engines)} />
+<InfoCard title={info.hostname} {facts} notices={[enginesNotice(live.stats?.engines)]} />

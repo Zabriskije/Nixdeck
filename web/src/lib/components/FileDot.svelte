@@ -14,14 +14,21 @@
 
 	const units = $derived([...live.units.values()].filter((u) => file.units.includes(u.name)));
 	const order = ['crit', 'warn', 'idle', 'good'] as const;
-	const worst = $derived(order.find((s) => units.some((u) => unitState(u) === s)) ?? 'idle');
+	const worst = $derived(
+		order.find((s) => units.some((u) => unitState(u, live.stats?.health?.[u.name]) === s)) ?? 'idle'
+	);
 	const running = $derived(units.filter((u) => u.active === 'active').length);
+	const unhealthy = $derived(
+		units.filter(
+			(u) => u.active === 'active' && live.stats?.health?.[u.name]?.status === 'unhealthy'
+		).length
+	);
 </script>
 
 {#if units.length === 1}
 	<UnitDot unit={units[0]} {size} />
 {:else if units.length}
-	<Tooltip text="{running} of {units.length} running">
+	<Tooltip text="{running} of {units.length} running{unhealthy ? `, ${unhealthy} unhealthy` : ''}">
 		<span class="dot">
 			<StatusDot state={worst} {size} />
 			{#if count}<GroupCount {file} />{/if}

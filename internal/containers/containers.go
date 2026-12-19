@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"net/url"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -22,6 +24,15 @@ type Container struct {
 	Unit string
 	// HostNetwork: it shares the machine's network, so its traffic is not its own.
 	HostNetwork bool
+	// Health is what its health check says; nil without one, or when the engine did not say.
+	Health *Health
+}
+
+// Health is a container's health check: Status is "starting", "healthy" or "unhealthy", and
+// Output, only while unhealthy, the last line the latest check printed.
+type Health struct {
+	Status string `json:"status"`
+	Output string `json:"output,omitempty"`
 }
 
 // Lister lists the running containers.
@@ -64,19 +75,6 @@ func (e *Engine) List(ctx context.Context) ([]Container, error) {
 }
 
 func (e *Engine) list(ctx context.Context) ([]Container, error) {
-	// The host is ignored: the transport always dials the socket.
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://engine/containers/json", nil)
-	if err != nil {
-		return nil, err
-	}
-	resp, err := e.client.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = resp.Body.Close() }()
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("%s: %s", e.Socket, resp.Status)
-	}
 	var list []struct {
 		ID         string   `json:"Id"`
 		Names      []string `json:"Names"`
@@ -84,8 +82,8 @@ func (e *Engine) list(ctx context.Context) ([]Container, error) {
 			NetworkMode string `json:"NetworkMode"`
 		} `json:"HostConfig"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&list); err != nil {
-		return nil, fmt.Errorf("%s: %w", e.Socket, err)
+	if err := e.get(ctx, "/containers/json", &list); err != nil {
+		return nil, err
 	}
 	out := make([]Container, 0, len(list))
 	for _, c := range list {
@@ -98,9 +96,64 @@ func (e *Engine) list(ctx context.Context) ([]Container, error) {
 			Name:        name,
 			Unit:        e.Kind + "-" + name + ".service",
 			HostNetwork: c.HostConfig.NetworkMode == "host",
+			Health:      e.health(ctx, c.ID),
 		})
 	}
 	return out, nil
+}
+
+// health asks the engine for one container's health check: the list does not say it in every
+// engine. A container gone meanwhile, or one without a check, has none.
+func (e *Engine) health(ctx context.Context, id string) *Health {
+	var c struct {
+		State struct {
+			Health *struct {
+				Status string `json:"Status"`
+				Log    []struct {
+					Output string `json:"Output"`
+				} `json:"Log"`
+			} `json:"Health"`
+		} `json:"State"`
+	}
+	if err := e.get(ctx, "/containers/"+url.PathEscape(id)+"/json", &c); err != nil {
+		return nil
+	}
+	h := c.State.Health
+	if h == nil || !slices.Contains([]string{"starting", "healthy", "unhealthy"}, h.Status) {
+		return nil
+	}
+	out := &Health{Status: h.Status}
+	if h.Status == "unhealthy" && len(h.Log) > 0 {
+		out.Output = lastLine(h.Log[len(h.Log)-1].Output)
+	}
+	return out
+}
+
+// lastLine is the last line of s with any text, trimmed.
+func lastLine(s string) string {
+	lines := strings.Split(strings.TrimSpace(s), "\n")
+	return strings.TrimSpace(lines[len(lines)-1])
+}
+
+// get decodes the engine's answer to path into v.
+func (e *Engine) get(ctx context.Context, path string, v any) error {
+	// The host is ignored: the transport always dials the socket.
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://engine"+path, nil)
+	if err != nil {
+		return err
+	}
+	resp, err := e.client.Do(req)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("%s: %s", e.Socket, resp.Status)
+	}
+	if err := json.NewDecoder(resp.Body).Decode(v); err != nil {
+		return fmt.Errorf("%s: %w", e.Socket, err)
+	}
+	return nil
 }
 
 // Error is an engine that did not answer.

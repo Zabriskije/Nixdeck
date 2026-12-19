@@ -23,7 +23,7 @@
 	} from '#lib/icons.ts';
 	import { live } from '#lib/live.svelte.ts';
 	import { meta } from '#lib/meta.ts';
-	import { enginesNotice } from '#lib/reasons.ts';
+	import { enginesNotice, healthNotices } from '#lib/reasons.ts';
 	import { displayName, groupActive, groupName, groupPath, unitAt } from '#lib/units.ts';
 	import LogView from './LogView.svelte';
 
@@ -56,6 +56,8 @@
 	});
 	const unit = $derived(group?.unit ?? unitAt(page.params.name ?? '', live.units.values()));
 	const title = $derived(unit && (group ? groupName(unit.name) : displayName(unit)));
+	/** The containers' services the page is about: the group's, or its own. */
+	const names = $derived(group ? group.members.map((m) => m.name) : unit ? [unit.name] : []);
 	const color = (n: number) => `var(--color-chart-${n})`;
 	const times = $derived(live.history.map((p) => p.t));
 
@@ -146,10 +148,10 @@
 		<InfoCard
 			title={title ?? ''}
 			{facts}
-			notice={enginesNotice(
-				live.stats?.engines,
-				group ? group.members.map((m) => m.name) : [unit.name]
-			)}
+			notices={[
+				enginesNotice(live.stats?.engines, names),
+				...healthNotices(live.stats?.health, names)
+			]}
 		>
 			{#snippet after()}{#if group}<GroupMark file={group.file} size="0.625rem" />{:else}<Unmanaged
 						name={unit.name}

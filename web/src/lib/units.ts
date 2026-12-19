@@ -1,10 +1,20 @@
-import type { Action, Unit } from './api.ts';
+import type { Action, Health, Unit } from './api.ts';
 
-/** The color a service's state shows in: running, on the way, failed, or stopped. */
-export function unitState(u: Pick<Unit, 'active'>): 'good' | 'warn' | 'crit' | 'idle' {
+/**
+ * The color a service's state shows in: running, on the way, failed, or stopped. Its container's
+ * health check, if it has one, tells more of a running one: unhealthy is as bad as failed.
+ */
+export function unitState(
+	u: Pick<Unit, 'active'>,
+	health?: Health
+): 'good' | 'warn' | 'crit' | 'idle' {
 	switch (u.active) {
 		case 'active':
-			return 'good';
+			return health?.status === 'unhealthy'
+				? 'crit'
+				: health?.status === 'starting'
+					? 'warn'
+					: 'good';
 		case 'failed':
 			return 'crit';
 		case 'activating':
@@ -27,27 +37,43 @@ const stateNames: Record<string, string> = {
 	refreshing: 'Refreshing'
 };
 
-/** The service's state in plain words, not systemd's. */
-export function stateName(u: Pick<Unit, 'active'>): string {
-	return stateNames[u.active] ?? u.active.charAt(0).toUpperCase() + u.active.slice(1);
+const healthNames = { starting: 'not healthy yet', unhealthy: 'unhealthy' };
+
+/** The service's state in plain words, not systemd's, with its container's health when not healthy. */
+export function stateName(u: Pick<Unit, 'active'>, health?: Health): string {
+	const name = stateNames[u.active] ?? u.active.charAt(0).toUpperCase() + u.active.slice(1);
+	return u.active === 'active' && health && health.status !== 'healthy'
+		? `${name}, ${healthNames[health.status]}`
+		: name;
 }
 
 /**
  * The containers by state in plain words, running first and Disabled last, each only when there
- * is one: "6 running, 1 failed, 1 disabled", or "All running".
+ * is one: "6 running (1 unhealthy), 1 failed, 1 disabled", or "All running". The running ones
+ * whose health check is not passing are told among them, a check not passed yet as starting.
  */
-export function tally(units: Pick<Unit, 'active'>[], disabled: number): string {
+export function tally(
+	units: Pick<Unit, 'name' | 'active'>[],
+	disabled: number,
+	health: Record<string, Health> = {}
+): string {
 	const counts = new Map<string, number>([['running', 0]]);
+	const unwell = new Map<string, number>();
+	const add = (to: Map<string, number>, name: string) => to.set(name, (to.get(name) ?? 0) + 1);
 	for (const u of units) {
-		const name = stateName(u).toLowerCase();
-		counts.set(name, (counts.get(name) ?? 0) + 1);
+		add(counts, stateName(u).toLowerCase());
+		const status = u.active === 'active' ? health[u.name]?.status : undefined;
+		if (status && status !== 'healthy') add(unwell, status);
 	}
 	if (disabled) counts.set('disabled', disabled);
-	if (counts.size === 1) return 'All running';
-	return [...counts]
-		.filter(([, n]) => n)
-		.map(([name, n]) => `${n} ${name}`)
-		.join(', ');
+	const list = (m: Map<string, number>, among = '') =>
+		[...m]
+			.filter(([, n]) => n)
+			.map(([name, n]) => `${n} ${name}${name === 'running' ? among : ''}`)
+			.join(', ');
+	const among = unwell.size ? ` (${list(unwell)})` : '';
+	if (counts.size === 1) return `All running${among}`;
+	return list(counts, among);
 }
 
 /** The container's name: its service's, without the engine before it and the .service after. */

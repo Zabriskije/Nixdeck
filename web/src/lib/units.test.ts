@@ -28,6 +28,13 @@ describe('unitState', () => {
 		expect(unitState(unit('activating'))).toBe('warn');
 		expect(unitState(unit('inactive'))).toBe('idle');
 	});
+
+	it("tells a running container's health, and only a running one's", () => {
+		expect(unitState(unit('active'), { status: 'healthy' })).toBe('good');
+		expect(unitState(unit('active'), { status: 'starting' })).toBe('warn');
+		expect(unitState(unit('active'), { status: 'unhealthy' })).toBe('crit');
+		expect(unitState(unit('deactivating'), { status: 'unhealthy' })).toBe('warn');
+	});
 });
 
 describe('displayName', () => {
@@ -41,6 +48,15 @@ describe('stateName', () => {
 		expect(stateName({ active: 'inactive' })).toBe('Stopped');
 		expect(stateName({ active: 'deactivating' })).toBe('Stopping');
 		expect(stateName({ active: 'maintenance' })).toBe('Maintenance');
+	});
+
+	it('adds the health of a running container when it is not healthy', () => {
+		expect(stateName({ active: 'active' }, { status: 'healthy' })).toBe('Running');
+		expect(stateName({ active: 'active' }, { status: 'starting' })).toBe(
+			'Running, not healthy yet'
+		);
+		expect(stateName({ active: 'active' }, { status: 'unhealthy' })).toBe('Running, unhealthy');
+		expect(stateName({ active: 'failed' }, { status: 'unhealthy' })).toBe('Failed');
 	});
 });
 
@@ -61,7 +77,7 @@ describe('detailPath and unitAt', () => {
 });
 
 describe('tally', () => {
-	const of = (...active: string[]) => active.map((a) => ({ active: a }));
+	const of = (...active: string[]) => active.map((a, i) => ({ name: `u${i}`, active: a }));
 
 	it('says each state there is, running first and Disabled last', () => {
 		expect(tally(of('active', 'failed', 'active', 'inactive'), 1)).toBe(
@@ -72,6 +88,19 @@ describe('tally', () => {
 
 	it('says all are running when they are', () => {
 		expect(tally(of('active', 'active'), 0)).toBe('All running');
+		expect(tally(of('active', 'active'), 0, { u0: { status: 'healthy' } })).toBe('All running');
+	});
+
+	it('tells the running containers not healthy among them', () => {
+		const health = { u1: { status: 'unhealthy' }, u2: { status: 'starting' } } as const;
+		expect(tally(of('active', 'active', 'active', 'failed'), 1, health)).toBe(
+			'3 running (1 unhealthy, 1 starting), 1 failed, 1 disabled'
+		);
+		expect(tally(of('active', 'active'), 0, { u0: { status: 'unhealthy' } })).toBe(
+			'All running (1 unhealthy)'
+		);
+		// Only a running one's health counts.
+		expect(tally(of('failed'), 0, { u0: { status: 'unhealthy' } })).toBe('1 failed');
 	});
 });
 

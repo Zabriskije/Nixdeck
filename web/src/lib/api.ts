@@ -101,8 +101,16 @@ export type Sample = {
 	unmeasured?: Record<string, 'engine' | 'unknown'>;
 	/** The containers not running, by their service's name, with systemd's state. */
 	states?: Record<string, string>;
+	/** The running containers with a health check, by their service's name. */
+	health?: Record<string, Health>;
 	/** Docker and Podman when there but not answering. */
 	engines?: EngineProblem[];
+};
+
+/** A container's health check; output, only while unhealthy, is the last line its latest check printed. */
+export type Health = {
+	status: 'starting' | 'healthy' | 'unhealthy';
+	output?: string;
 };
 
 /** An engine that did not answer: no right to its socket, nothing answering on it, or else. */

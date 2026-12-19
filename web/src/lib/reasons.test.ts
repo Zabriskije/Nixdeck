@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { enginesNotice, engineProblem, neededBy, unmanaged } from './reasons.ts';
+import { enginesNotice, engineProblem, healthNotices, neededBy, unmanaged } from './reasons.ts';
 
 describe('unmanaged', () => {
 	it('names the function hiding the containers', () => {
@@ -51,9 +51,34 @@ describe('engineProblem', () => {
 
 	it('keeps to the engines of the containers named', () => {
 		const problems = [{ engine: 'docker', socket: '/run/docker.sock', why: 'stopped' }] as const;
-		expect(enginesNotice([...problems])).toContain('`Docker`');
-		expect(enginesNotice([...problems], ['docker-caddy.service'])).toContain('`Docker`');
+		expect(enginesNotice([...problems])?.text).toContain('`Docker`');
+		expect(enginesNotice([...problems], ['docker-caddy.service'])?.text).toContain('`Docker`');
 		expect(enginesNotice([...problems], ['podman-web.service'])).toBeUndefined();
 		expect(enginesNotice([])).toBeUndefined();
+	});
+});
+
+describe('healthNotices', () => {
+	const health = {
+		'docker-web.service': { status: 'unhealthy', output: 'connection refused' },
+		'docker-db.service': { status: 'unhealthy' },
+		'docker-cache.service': { status: 'healthy' }
+	} as const;
+
+	it("says what a container's failing check printed", () => {
+		expect(healthNotices(health, ['docker-web.service'])).toEqual([
+			{ text: 'Unhealthy: connection refused', tone: 'warn' }
+		]);
+		expect(healthNotices(health, ['docker-cache.service'])).toEqual([]);
+		expect(healthNotices(undefined, ['docker-web.service'])).toEqual([]);
+	});
+
+	it("names each of a group's unhealthy containers", () => {
+		expect(
+			healthNotices(health, ['docker-web.service', 'docker-db.service', 'docker-cache.service'])
+		).toEqual([
+			{ text: '`web` is unhealthy: connection refused', tone: 'warn' },
+			{ text: '`db` is unhealthy: its last check printed nothing.', tone: 'warn' }
+		]);
 	});
 });

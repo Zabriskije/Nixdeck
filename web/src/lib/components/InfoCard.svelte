@@ -1,11 +1,12 @@
 <!-- A page's title card: the name, with what goes before and after it, and a row of facts. -->
 <script lang="ts">
 	import { untrack, type Snippet } from 'svelte';
-	import { InfoIcon, NoticeIcon, type IconComponent } from '#lib/icons.ts';
+	import { AlertIcon, InfoIcon, NoticeIcon, type IconComponent } from '#lib/icons.ts';
 	import Card from './Card.svelte';
 	import CodeText from './CodeText.svelte';
 	import Tooltip from './Tooltip.svelte';
 	import { pendingText, type Pending } from '#lib/pending.ts';
+	import type { CardNotice } from '#lib/reasons.ts';
 
 	/** tone colors the icon: good for done, warn for waiting on the user. */
 	export type Fact = {
@@ -17,27 +18,27 @@
 		onclick?: () => void;
 	};
 
+	const noticeIcons = { warn: AlertIcon, file: NoticeIcon, info: InfoIcon };
+
 	let {
 		title,
 		facts,
-		notice,
+		notices = [],
 		href,
 		lead,
 		after,
 		end,
 		wrap = false,
 		level = 1,
-		noticeTone = 'warn',
 		pending
 	}: {
 		title: string;
 		/** Where the title leads, if anywhere. */
 		href?: string;
 		facts: Fact[];
-		/** Something the user needs to fix, whole on a line under the facts (names between backticks show as code). */
-		notice?: string;
-		/** warn for something to fix; info for something only to know. */
-		noticeTone?: 'warn' | 'info';
+		/** Each whole on its lines under the facts, in this order (names between backticks show as
+		 *  code); an undefined one is left out. */
+		notices?: (CardNotice | undefined)[];
 		/** Before the title, on its line. */
 		lead?: Snippet;
 		/** After the title, on its line. */
@@ -52,6 +53,8 @@
 		/** Marks the title with a change not applied yet. */
 		pending?: Pending;
 	} = $props();
+
+	const shown = $derived(notices.filter((n) => n !== undefined));
 
 	let main = $state<HTMLElement>();
 	let heading = $state<HTMLElement>();
@@ -126,11 +129,12 @@
 				>
 			{/each}
 		</div>
-		{#if notice}<p class="notice {noticeTone}">
-				{#if noticeTone === 'info'}<InfoIcon />{:else}<NoticeIcon />{/if}<span
-					><CodeText text={notice} /></span
-				>
-			</p>{/if}
+		{#if shown.length}<div class="notices">
+				{#each shown as notice (notice.text)}
+					{@const Icon = noticeIcons[notice.tone]}
+					<p class="notice {notice.tone}"><Icon /><span><CodeText text={notice.text} /></span></p>
+				{/each}
+			</div>{/if}
 	</div>
 	{#if end}
 		<div class="end" bind:this={endBox}>{@render end()}</div>
@@ -148,7 +152,7 @@
 	/* The facts and the notice take what is there and add nothing to it: the title line alone
 	   says how wide the card's start wants to be. */
 	.row,
-	.notice {
+	.notices {
 		contain: inline-size;
 	}
 
@@ -279,10 +283,16 @@
 		}
 	}
 
+	.notices {
+		display: flex;
+		flex-direction: column;
+		gap: 0.5rem;
+		margin-top: 0.75rem;
+	}
+
 	.notice {
 		display: flex;
 		gap: 0.375rem;
-		margin-top: 0.75rem;
 		font-size: 0.875rem;
 		line-height: 1.25rem;
 		color: var(--color-muted);

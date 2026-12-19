@@ -9,8 +9,9 @@ import (
 	"testing"
 )
 
-// serve answers the Docker API's container list on a socket, as an engine would.
-func serve(t *testing.T, body string) string {
+// serve answers the Docker API on a socket, as an engine would: each path with its body, any other
+// with 404.
+func serve(t *testing.T, bodies map[string]string) string {
 	t.Helper()
 	// Short: a socket path has a length limit that t.TempDir can pass on macOS.
 	dir, err := os.MkdirTemp("", "sd")
@@ -24,7 +25,8 @@ func serve(t *testing.T, body string) string {
 		t.Fatal(err)
 	}
 	srv := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/containers/json" {
+		body, ok := bodies[r.URL.Path]
+		if !ok {
 			http.NotFound(w, r)
 			return
 		}
@@ -36,10 +38,10 @@ func serve(t *testing.T, body string) string {
 }
 
 func TestEngineTiesContainersToServices(t *testing.T) {
-	path := serve(t, `[
+	path := serve(t, map[string]string{"/containers/json": `[
 		{"Id":"aaa","Names":["/caddy"],"HostConfig":{"NetworkMode":"bridge"}},
 		{"Id":"bbb","Names":["/plex"],"HostConfig":{"NetworkMode":"host"}}
-	]`)
+	]`})
 	list, err := NewEngine("docker", path).List(context.Background())
 	if err != nil {
 		t.Fatal(err)
@@ -58,8 +60,50 @@ func TestEngineTiesContainersToServices(t *testing.T) {
 	}
 }
 
+func TestEngineSaysEachContainersHealth(t *testing.T) {
+	path := serve(t, map[string]string{
+		"/containers/json": `[
+			{"Id":"ok","Names":["/caddy"]},
+			{"Id":"bad","Names":["/vaultwarden"]},
+			{"Id":"new","Names":["/ntfy"]},
+			{"Id":"none","Names":["/glance"]},
+			{"Id":"podman","Names":["/grafana"]},
+			{"Id":"gone","Names":["/immich"]}
+		]`,
+		"/containers/ok/json": `{"State":{"Health":{"Status":"healthy","Log":[{"ExitCode":0,"Output":"ok"}]}}}`,
+		"/containers/bad/json": `{"State":{"Health":{"Status":"unhealthy","Log":[
+			{"ExitCode":1,"Output":"old"},
+			{"ExitCode":7,"Output":"  % Total\n\ncurl: (7) Failed to connect\n\n"}
+		]}}}`,
+		"/containers/new/json":    `{"State":{"Health":{"Status":"starting","Log":[]}}}`,
+		"/containers/none/json":   `{"State":{"Status":"running"}}`,
+		"/containers/podman/json": `{"State":{"Health":{"Status":"","Log":null}}}`,
+	})
+	list, err := NewEngine("docker", path).List(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]*Health{
+		"caddy":       {Status: "healthy"},
+		"vaultwarden": {Status: "unhealthy", Output: "curl: (7) Failed to connect"},
+		"ntfy":        {Status: "starting"},
+		"glance":      nil,
+		"grafana":     nil,
+		"immich":      nil,
+	}
+	if len(list) != len(want) {
+		t.Fatalf("got %d containers, want %d", len(list), len(want))
+	}
+	for _, c := range list {
+		w := want[c.Name]
+		if (c.Health == nil) != (w == nil) || c.Health != nil && *c.Health != *w {
+			t.Errorf("%s: got %+v, want %+v", c.Name, c.Health, w)
+		}
+	}
+}
+
 func TestEnginesKeepWhatAnswers(t *testing.T) {
-	path := serve(t, `[{"Id":"ccc","Names":["/web"],"HostConfig":{}}]`)
+	path := serve(t, map[string]string{"/containers/json": `[{"Id":"ccc","Names":["/web"],"HostConfig":{}}]`})
 	// A file that is not a socket: the engine is there but does not answer.
 	broken := filepath.Join(t.TempDir(), "broken")
 	if err := os.WriteFile(broken, nil, 0o600); err != nil {
@@ -100,11 +144,11 @@ func TestProblemsSayWhyAnEngineDidNotAnswer(t *testing.T) {
 	l.(*net.UnixListener).SetUnlinkOnClose(false)
 	_ = l.Close()
 	// One Sysdeck may not open.
-	denied := serve(t, `[]`)
+	denied := serve(t, map[string]string{"/containers/json": `[]`})
 	if err := os.Chmod(denied, 0); err != nil {
 		t.Fatal(err)
 	}
-	failed := serve(t, `not json`)
+	failed := serve(t, map[string]string{"/containers/json": `not json`})
 
 	_, err = Engines{
 		NewEngine("docker", stopped),

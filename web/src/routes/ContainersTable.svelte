@@ -267,7 +267,7 @@
 <Card class="containers">
 	<CardHead title="Containers">
 		{#if total}
-			<Tooltip text={tally([...live.units.values()], files.disabled.length)}>
+			<Tooltip text={tally([...live.units.values()], files.disabled.length, live.stats?.health)}>
 				<span class="running tabular"><ContainerIcon />{running} / {total}</span>
 			</Tooltip>
 		{/if}

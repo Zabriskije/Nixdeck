@@ -38,7 +38,7 @@
 	} from '#lib/icons.ts';
 	import { live } from '#lib/live.svelte.ts';
 	import { meta } from '#lib/meta.ts';
-	import { neededBy, ownStart, unmanaged } from '#lib/reasons.ts';
+	import { neededBy, ownStart, unmanaged, type CardNotice } from '#lib/reasons.ts';
 	import Confirm from './Confirm.svelte';
 	import CodeText from '#lib/components/CodeText.svelte';
 	import { loadDrafts, skeleton, storeDrafts, validName, type Draft } from './drafts.ts';
@@ -177,6 +177,12 @@
 			return !other || (chosen(other) !== 'disabled' && !deleted(other.name));
 		});
 		if (needing.length) return neededBy(needing, gone);
+	}
+	/** What the file's card says under its facts: what stops its change, or why its state is its own. */
+	function fileNotice(f: FolderFile): CardNotice | undefined {
+		const stop = blocker(f);
+		if (stop) return { text: stop, tone: 'file' };
+		if (f.ownStart) return { text: ownStart, tone: 'info' };
 	}
 	/** A change that would break the rebuild: the server would refuse it. */
 	const blocked = $derived(
@@ -362,8 +368,7 @@
 					<InfoCard
 						title={fileTitle(file.name)}
 						facts={fileFacts}
-						notice={blocker(file) ?? (file.ownStart ? ownStart : undefined)}
-						noticeTone={blocker(file) || !file.ownStart ? 'warn' : 'info'}
+						notices={[fileNotice(file)]}
 						level={2}
 						wrap
 						pending={mark(file.name)}
