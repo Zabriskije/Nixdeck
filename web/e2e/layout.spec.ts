@@ -135,6 +135,20 @@ test('a tooltip that wraps is as wide as its widest line', async ({ page }) => {
 	expect(box - line).toBeLessThan(2);
 });
 
+test('a tooltip beside a title card’s name keeps its distance from what it is over', async ({
+	page
+}) => {
+	await page.goto('/containers/caddy');
+	const dot = page.getByRole('heading', { level: 1 }).locator('.dot').first();
+	await dot.hover();
+	const bubble = page.getByRole('tooltip').filter({ visible: true });
+	await expect(bubble).toBeVisible();
+	const over = (await dot.boundingBox())!;
+	const box = (await bubble.boundingBox())!;
+	const gap = Math.max(over.y - (box.y + box.height), box.y - (over.y + over.height));
+	expect(gap).toBeGreaterThan(4);
+});
+
 test('the bar drops the theme, then the stack, before it cuts the name', async ({ page }) => {
 	await page.goto('/');
 	await expect(page.locator('.navbar').getByRole('link', { name: 'Stack' })).toBeVisible();

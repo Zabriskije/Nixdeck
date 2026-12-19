@@ -198,8 +198,8 @@
 		line-height: 2rem;
 
 		/* Only the name gives way; what sits beside it, taller than its trimmed letters, does not
-		   make the line taller or move it. */
-		& > :global(:not(.title)) {
+		   make the line taller or move it. A tooltip's bubble is in the top layer, not on the line. */
+		& > :global(:not(.title, [popover])) {
 			flex-shrink: 0;
 			margin-block: -0.5rem;
 		}
