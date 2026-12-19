@@ -8,7 +8,7 @@ import path from 'node:path';
 
 export const TEST_DIR = path.resolve(import.meta.dirname, 'data');
 export const TEST_PORT = 9897;
-export const TEST_PASSWORD = 'correct-horse-9';
+export const TEST_PASSWORD = 'icanhasvrystrongpawssword';
 /** The signed-in browser the tests start from, written by sign-in.setup.ts. */
 export const TEST_SESSION = path.join(TEST_DIR, 'session.json');
 /** The binary `just build` makes: the tests run the app as it ships. */
