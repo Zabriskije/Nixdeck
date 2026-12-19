@@ -43,6 +43,8 @@
 	--color-good: var(--color-chart-2);
 	--color-warn: var(--color-chart-3);
 	--color-crit: var(--color-chart-5);
+	/* A newer image to take. */
+	--color-update: var(--color-chart-4);
 	--color-idle: color-mix(in srgb, var(--color-primary) 40%, transparent);
 
 	/* The colors apps write in their logs (ANSI escapes); the bright ones show as these. */

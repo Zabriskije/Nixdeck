@@ -146,18 +146,76 @@ export async function systemInfo(): Promise<SystemInfo | null> {
 export type Action = 'start' | 'stop' | 'restart';
 
 /**
- * Asks the server to start, stop or restart a service. Resolves with null once systemd has the
- * job (the new state arrives on the event stream), or with what went wrong.
+ * A container's update of its image: one found, under way, or failed (with why); version is the
+ * new image's, when it says one. A current one has none.
  */
-export async function act(name: string, action: Action): Promise<string | null> {
+export type UpdateState = {
+	status: 'available' | 'updating' | 'failed';
+	image: string;
+	version?: string;
+	error?: string;
+};
+
+/**
+ * What the last check for updates found, by service; checked is when it ended, unchecked the
+ * images it could not ask about, and why.
+ */
+export type Updates = {
+	checked?: string;
+	checking: boolean;
+	units: Record<string, UpdateState>;
+	unchecked?: { image: string; error: string }[];
+};
+
+/** An image no container needs; name is its first tag, missing for one without. */
+export type Prunable = { id: string; engine: string; name?: string; size: number };
+
+/** Starts a check for updates; resolves with what went wrong, if anything. */
+export async function checkUpdates(): Promise<string | null> {
+	return post('/api/updates/check');
+}
+
+/** Starts a container's update; resolves with what went wrong, if anything. */
+export async function updateImage(name: string): Promise<string | null> {
+	return post(`/api/units/${encodeURIComponent(name)}/update`);
+}
+
+/** The images no container needs, or what went wrong. */
+export async function prunable(): Promise<Prunable[] | string> {
 	try {
-		const res = await request(`/api/units/${encodeURIComponent(name)}/${action}`, {
-			method: 'POST'
+		const res = await request('/api/images/prunable');
+		return res.ok ? res.json() : failure(res);
+	} catch {
+		return 'the server did not answer';
+	}
+}
+
+/** Removes the images named, those still unneeded; resolves with what went wrong, if anything. */
+export async function prune(ids: string[]): Promise<string | null> {
+	return post('/api/images/prune', { ids });
+}
+
+/** POSTs body as JSON, if any: null when done, or what went wrong. */
+async function post(path: string, body?: unknown): Promise<string | null> {
+	try {
+		const res = await request(path, {
+			method: 'POST',
+			...(body === undefined
+				? {}
+				: { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
 		});
 		return res.ok ? null : failure(res);
 	} catch {
 		return 'the server did not answer';
 	}
+}
+
+/**
+ * Asks the server to start, stop or restart a service. Resolves with null once systemd has the
+ * job (the new state arrives on the event stream), or with what went wrong.
+ */
+export async function act(name: string, action: Action): Promise<string | null> {
+	return post(`/api/units/${encodeURIComponent(name)}/${action}`);
 }
 
 /** A browser signed in to this machine. */

@@ -43,7 +43,19 @@
 	}
 </script>
 
-<dialog bind:this={dialog} onclose={() => (open = false)} aria-labelledby={id} tabindex="-1">
+<!-- Moved to the page's end: wherever it is asked from (a heading, a table's row), it takes none
+     of that place's style, and its clicks do not reach it. -->
+<dialog
+	bind:this={dialog}
+	{@attach (node) => {
+		document.body.append(node);
+		// Svelte removes it only where it was.
+		return () => node.remove();
+	}}
+	onclose={() => (open = false)}
+	aria-labelledby={id}
+	tabindex="-1"
+>
 	<form onsubmit={confirm}>
 		<h2 {id}><CodeText text={title} /></h2>
 		<p><CodeText {text} /></p>

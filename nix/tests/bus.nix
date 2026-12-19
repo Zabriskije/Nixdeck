@@ -4,6 +4,13 @@ self:
 { pkgs, ... }:
 let
   image = import ./image.nix pkgs;
+  # An image no container declares, for a prune to remove.
+  spare = pkgs.dockerTools.buildImage {
+    name = "spare";
+    tag = "1";
+    copyToRoot = [ pkgs.busybox ];
+    config.Cmd = [ "true" ];
+  };
   password = import ./password.nix;
 in
 {
@@ -142,5 +149,17 @@ in
     with subtest("sends the list again after a reload"):
         machine.succeed("systemctl daemon-reload")
         machine.wait_until_succeeds("test $(grep -c '^event: snapshot$' /tmp/events) -ge 2", timeout=30)
+
+    # Stopped, a container is gone, and its image used by none: a declared one's stays all the same.
+    with subtest("prunes only the images no container needs"):
+        machine.succeed("docker load -i ${spare}")
+        machine.succeed("systemctl stop docker-ticker.service docker-idle.service")
+        machine.wait_until_succeeds('test -z "$(docker ps -aq)"', timeout=90)
+        prunable = json.loads(machine.succeed("curl -sf -b /tmp/jar http://127.0.0.1:9898/api/images/prunable"))
+        assert [p.get("name") for p in prunable] == ["spare:1"], prunable
+        ids = json.dumps({"ids": [p["id"] for p in prunable]})
+        machine.succeed(f"curl -sf -b /tmp/jar -d '{ids}' http://127.0.0.1:9898/api/images/prune")
+        machine.fail("docker image inspect spare:1")
+        machine.succeed("docker image inspect ticker:latest")
   '';
 }

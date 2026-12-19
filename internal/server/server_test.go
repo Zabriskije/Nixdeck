@@ -28,21 +28,21 @@ func get(t *testing.T, h http.Handler, target string) *httptest.ResponseRecorder
 }
 
 func TestHealth(t *testing.T) {
-	rec := get(t, New(builtUI, &fakeUnits{}, nil, nil, nil, nil, Nix{}), "/api/health")
+	rec := get(t, New(builtUI, &fakeUnits{}, nil, nil, nil, nil, Nix{}, nil), "/api/health")
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"status":"ok"`) {
 		t.Fatalf("got %d %q", rec.Code, rec.Body.String())
 	}
 }
 
 func TestUnknownAPIPathIsJSONNotTheApp(t *testing.T) {
-	rec := get(t, New(builtUI, &fakeUnits{}, nil, nil, nil, nil, Nix{}), "/api/nope")
+	rec := get(t, New(builtUI, &fakeUnits{}, nil, nil, nil, nil, Nix{}, nil), "/api/nope")
 	if rec.Code != http.StatusNotFound || rec.Header().Get("Content-Type") != "application/json" {
 		t.Fatalf("got %d %q", rec.Code, rec.Header().Get("Content-Type"))
 	}
 }
 
 func TestFrontEnd(t *testing.T) {
-	h := New(builtUI, &fakeUnits{}, nil, nil, nil, nil, Nix{})
+	h := New(builtUI, &fakeUnits{}, nil, nil, nil, nil, Nix{}, nil)
 	cases := []struct {
 		target, body, cache string
 	}{
@@ -83,7 +83,7 @@ func TestPageCarriesTheFirstData(t *testing.T) {
 	readings <- metrics.Reading{}
 	stats := &fakeStats{info: metrics.Info{Hostname: "box"}, history: []metrics.Point{{}}, readings: readings}
 	units := &fakeUnits{units: []systemd.Unit{{Name: "docker-</script>.service"}}}
-	h := New(builtUI, units, stats, nil, newGate(t), nil, Nix{})
+	h := New(builtUI, units, stats, nil, newGate(t), nil, Nix{}, nil)
 
 	out := pageData(t, get(t, h, "/"))
 	if string(out["session"]) != `{"auth":"declared","setup":false,"signedIn":false}` {
@@ -114,7 +114,7 @@ func TestPageIsCompressed(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
 	req.Header.Set("Accept-Encoding", "gzip")
 	rec := httptest.NewRecorder()
-	New(builtUI, &fakeUnits{}, nil, nil, nil, nil, Nix{}).ServeHTTP(rec, req)
+	New(builtUI, &fakeUnits{}, nil, nil, nil, nil, Nix{}, nil).ServeHTTP(rec, req)
 	gz, err := gzip.NewReader(rec.Body)
 	if err != nil {
 		t.Fatal(err)
@@ -126,7 +126,7 @@ func TestPageIsCompressed(t *testing.T) {
 }
 
 func TestFrontEndNotBuilt(t *testing.T) {
-	rec := get(t, New(fstest.MapFS{".gitkeep": {}}, &fakeUnits{}, nil, nil, nil, nil, Nix{}), "/")
+	rec := get(t, New(fstest.MapFS{".gitkeep": {}}, &fakeUnits{}, nil, nil, nil, nil, Nix{}, nil), "/")
 	if rec.Code != http.StatusServiceUnavailable {
 		t.Fatalf("got %d", rec.Code)
 	}

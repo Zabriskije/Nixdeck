@@ -18,6 +18,10 @@
 		href?: string;
 		/** Raised with a shadow, for a button over what scrolls. */
 		floating?: boolean;
+		/** Its last action failed: drawn in the color of failure, its tooltip saying why. */
+		failed?: boolean;
+		/** Something about it wants a look: drawn in the color of warning, its tooltip saying what. */
+		warned?: boolean;
 	};
 	let {
 		children,
@@ -28,6 +32,8 @@
 		class: className = '',
 		href,
 		floating = false,
+		failed = false,
+		warned = false,
 		...rest
 	}: Props = $props();
 </script>
@@ -37,12 +43,21 @@
 		{href}
 		class="button {variant} {size} {className}"
 		class:floating
+		class:failed
+		class:warned
 		aria-label={rest['aria-label']}
 	>
 		{@render content()}
 	</a>
 {:else}
-	<button {type} class="button {variant} {size} {className}" class:floating {...rest}>
+	<button
+		{type}
+		class="button {variant} {size} {className}"
+		class:floating
+		class:failed
+		class:warned
+		{...rest}
+	>
 		{@render content()}
 	</button>
 {/if}
@@ -137,6 +152,15 @@
 	}
 
 	/* One size for its icon, alone or beside its label, framed or not. */
+	/* After .button, whose color it overrides. */
+	.failed {
+		color: var(--color-crit);
+	}
+
+	.warned {
+		color: var(--color-warn);
+	}
+
 	.button > :global(.icon) {
 		font-size: 1rem;
 	}

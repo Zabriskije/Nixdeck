@@ -23,6 +23,7 @@
 	import Select from '#lib/components/Select.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
 	import StatePill from '#lib/components/StatePill.svelte';
+	import Tools from '#lib/components/Tools.svelte';
 	import Tooltip from '#lib/components/Tooltip.svelte';
 	import { files, fileTitle, stackPath } from '#lib/files.svelte.ts';
 	import {
@@ -39,7 +40,7 @@
 	import { live } from '#lib/live.svelte.ts';
 	import { meta } from '#lib/meta.ts';
 	import { neededBy, ownStart, unmanaged, type CardNotice } from '#lib/reasons.ts';
-	import Confirm from './Confirm.svelte';
+	import Confirm from '#lib/components/Confirm.svelte';
 	import CodeText from '#lib/components/CodeText.svelte';
 	import { loadDrafts, skeleton, storeDrafts, validName, type Draft } from './drafts.ts';
 	import NixEditor from './NixEditor.svelte';
@@ -345,7 +346,7 @@
 					{/each}
 				</nav>
 			</Card>
-			<div class="pick">
+			<Tools class="pick">
 				<span id="file-label" class="sr-only">File</span>
 				<div class="choose">
 					<Select
@@ -361,7 +362,7 @@
 						><NewFileIcon /></Button
 					>
 				</Tooltip>
-			</div>
+			</Tools>
 
 			{#if file}
 				<div class="file">
@@ -378,7 +379,7 @@
 								state={file.state}
 							/>{/snippet}
 						{#snippet end()}
-							<div class="controls">
+							<Tools reverse>
 								<Tooltip text="Discard the changes">
 									<Button
 										size="square"
@@ -407,7 +408,7 @@
 										onchange={(state) => setState(file, state)}
 									/>
 								</div>
-							</div>
+							</Tools>
 						{/snippet}
 					</InfoCard>
 					<Card class="edit-file">
@@ -519,7 +520,8 @@
 		min-width: 0;
 	}
 
-	.pick {
+	/* Only narrow, in place of the list. */
+	.body :global(.pick) {
 		display: none;
 	}
 
@@ -544,13 +546,6 @@
 		gap: 1rem;
 	}
 
-	.controls {
-		display: flex;
-		/* When the buttons and the choice part, the choice goes on top. */
-		flex-wrap: wrap-reverse;
-		gap: 0.5rem;
-	}
-
 	.state {
 		width: 9rem;
 	}
@@ -569,14 +564,13 @@
 		:global(.file-list) {
 			display: none;
 		}
-		.pick {
+		.body :global(.pick) {
 			display: flex;
-			gap: 0.5rem;
+		}
 
-			.choose {
-				flex: 1;
-				min-width: 0;
-			}
+		.choose {
+			flex: 1;
+			min-width: 0;
 		}
 	}
 </style>

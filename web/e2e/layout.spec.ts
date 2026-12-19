@@ -194,14 +194,14 @@ test('a file’s controls go below its title only when it would be cut, the choi
 		await expect(card.getByRole('button', { name: 'State' })).toBeVisible();
 		return card.evaluate((c) => {
 			const box = (sel: string) => c.querySelector(sel)!.getBoundingClientRect();
-			const buttons = [...c.querySelectorAll('.controls .button')].map(
+			const buttons = [...c.querySelectorAll('.tools .button')].map(
 				(b) => b.getBoundingClientRect().width
 			);
 			return {
 				below: box('.end').top >= box('.main').bottom - 1,
-				over: box('.controls').right > c.getBoundingClientRect().right + 0.5,
+				over: box('.tools').right > c.getBoundingClientRect().right + 0.5,
 				squeezed: buttons.some((w) => w < buttons[0]),
-				choiceOnTop: box('.state').bottom <= box('.controls .button').top + 0.5
+				choiceOnTop: box('.state').bottom <= box('.tools .button').top + 0.5
 			};
 		});
 	};
@@ -279,7 +279,7 @@ test('a title card’s buttons fold only when they no longer fit, and leave thei
 }) => {
 	await page.goto('/containers/caddy');
 	const card = page.locator('.info-card');
-	await expect(card.locator('.buttons')).toBeVisible();
+	await expect(card.locator('.buttons')).toBeAttached();
 	let wide = 0;
 	let fold: number | undefined;
 	let cut: number | undefined;
@@ -292,15 +292,19 @@ test('a title card’s buttons fold only when they no longer fit, and leave thei
 		const state = await card.evaluate((c) => {
 			const title = c.querySelector('.heading .ellipsis')!;
 			const buttons = c.querySelector('.buttons')!;
+			// The title line: the name, cut or not, with what sits beside it.
+			const line = document.createRange();
+			line.selectNodeContents(c.querySelector('.heading')!);
+			const cutBy = title.scrollWidth - title.clientWidth;
 			const s = getComputedStyle(c);
 			return {
 				folded: getComputedStyle(buttons).display === 'none',
 				buttons: c.querySelector('.fold')!.getBoundingClientRect().width,
-				// Where the buttons would start if the title kept all it needs, and 2rem after it.
+				// Where the buttons would start if the title line kept all it needs, and 2rem after it.
 				room:
 					c.getBoundingClientRect().right -
 					parseFloat(s.paddingRight) -
-					(title.getBoundingClientRect().right + 32),
+					(line.getBoundingClientRect().right + cutBy + 32),
 				cut: title.scrollWidth > title.clientWidth,
 				// What the title and the facts leave unused beside the menu, once folded.
 				spare:
@@ -319,4 +323,25 @@ test('a title card’s buttons fold only when they no longer fit, and leave thei
 	}
 	expect(fold).toBeDefined();
 	if (cut !== undefined) expect(cut).toBeLessThan(fold!);
+});
+
+test('a card head’s tools sit as close as a field’s buttons', async ({ page, isMobile }) => {
+	const gap = async (left: Locator, right: Locator) => {
+		const [a, b] = [await left.boundingBox(), await right.boundingBox()];
+		return b!.x - (a!.x + a!.width);
+	};
+	await page.goto('/');
+	const head = page.locator('.card-head', { hasText: 'Containers' });
+	const check = head.getByRole('button', { name: 'Check for updates' });
+	const prune = head.getByRole('button', { name: 'Clean up images' });
+	const filter = head.locator('.filter');
+	expect(await gap(check, prune)).toBeCloseTo(8, 0);
+	// Narrow, on a line of their own, the buttons go after the filter.
+	if (isMobile) expect(await gap(filter, check)).toBeCloseTo(8, 0);
+	else expect(await gap(prune, filter)).toBeCloseTo(8, 0);
+
+	await page.goto('/containers/caddy');
+	const logs = page.locator('.card-head', { hasText: 'Live Logs' });
+	if (!isMobile)
+		expect(await gap(logs.locator('.since'), logs.locator('.filter'))).toBeCloseTo(8, 0);
 });

@@ -2,7 +2,7 @@
 
 import { untrack } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
-import type { Point, Sample, Unit } from './api.ts';
+import type { Point, Sample, Unit, Updates } from './api.ts';
 import { extend } from './history.ts';
 import { take } from './initial.ts';
 import { session } from './session.svelte.ts';
@@ -12,6 +12,8 @@ class Live {
 	stats = $state.raw<Sample | null>(null);
 	/** The machine and the containers over the last historySpan, oldest first. */
 	history = $state.raw<Point[]>([]);
+	/** What the last check for the images' updates found. */
+	updates = $state.raw<Updates>({ checking: false, units: {} });
 	/** The first list arrived. */
 	ready = $state(false);
 
@@ -56,6 +58,9 @@ class Live {
 		source.addEventListener('history', (e) => {
 			this.history = extend(this.history, JSON.parse(e.data));
 		});
+		source.addEventListener('updates', (e) => {
+			this.updates = JSON.parse(e.data);
+		});
 		source.addEventListener('stats', (e) => {
 			const s: Sample = JSON.parse(e.data);
 			this.stats = s;
@@ -83,6 +88,7 @@ class Live {
 		for (const u of list) this.units.set(u.name, u);
 		this.history = take('history') ?? [];
 		this.stats = take('stats') ?? null;
+		this.updates = take('updates') ?? this.updates;
 		this.ready = true;
 	}
 

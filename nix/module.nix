@@ -16,6 +16,25 @@ let
   needs = lib.mapAttrsToList (name: c: "${oci.backend}-${name}.service=${lib.concatMapStringsSep "+" (d: "${oci.backend}-${d}.service") c.dependsOn}") (
     lib.filterAttrs (_: c: c.dependsOn != [ ]) oci.containers
   );
+  # Each container's image, kept by a prune and checked for updates: unit=image.
+  images = lib.mapAttrsToList (name: c: "${oci.backend}-${name}.service=${c.image}") oci.containers;
+  # The containers whose image Nix builds: a rebuild updates it, not a pull.
+  built = map (name: "${oci.backend}-${name}.service") (
+    lib.attrNames (lib.filterAttrs (_: c: c.imageFile != null || (c.imageStream or null) != null) oci.containers)
+  );
+  # The registries' logins the containers declare, one per registry, each password passed to the
+  # app as a credential: registry=user=file.
+  logins = lib.imap0 (i: l: l // { credential = "registry-${toString i}"; }) (
+    lib.attrValues (
+      lib.listToAttrs (
+        map (c: lib.nameValuePair c.login.registry c.login) (
+          lib.filter (c: c.login.registry != null && c.login.username != null && c.login.passwordFile != null) (
+            lib.attrValues oci.containers
+          )
+        )
+      )
+    )
+  );
   declared = cfg.passwordHash != null || cfg.passwordHashFile != null;
   passwordFile =
     if cfg.passwordHash != null then
@@ -337,6 +356,12 @@ in
                 (lib.concatStringsSep "," units)
                 "-needs"
                 (lib.concatStringsSep "," needs)
+                "-images"
+                (lib.concatStringsSep "," images)
+                "-built"
+                (lib.concatStringsSep "," built)
+                "-logins"
+                (lib.concatMapStringsSep "," (l: "${l.registry}=${l.username}=%d/${l.credential}") logins)
                 "-auth"
                 cfg.auth
                 "-trusted-proxies"
@@ -363,7 +388,9 @@ in
             User = lib.mkIf manages cfg.user;
             # systemd copies the file where the app can read it, even if only root can read the
             # original.
-            LoadCredential = lib.mkIf declared "password:${passwordFile}";
+            LoadCredential =
+              lib.optional declared "password:${passwordFile}"
+              ++ map (l: "${l.credential}:${l.passwordFile}") logins;
             StateDirectory = "sysdeck";
             # The journal, for the containers' logs: the app asks only for those, but the group
             # reads the whole journal. The container engines' sockets, to tell which container is

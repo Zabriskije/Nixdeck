@@ -1,0 +1,469 @@
+// Package images keeps the containers' images current and the engines clean: whether a
+// container's registry has a newer image for its tag, the update (pull, restart, the old image
+// removed), and the images no container needs. The real one (New) goes through the engines'
+// sockets and the registries; Demo makes it up.
+package images
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"log/slog"
+	"maps"
+	"net"
+	"net/http"
+	"slices"
+	"strings"
+	"sync"
+	"syscall"
+	"time"
+
+	"github.com/zabriskije/sysdeck/internal/containers"
+	"github.com/zabriskije/sysdeck/internal/systemd"
+)
+
+// ErrNoUpdate is a container with no update to take.
+var ErrNoUpdate = errors.New("no update")
+
+// State is a container's update of its Image: "available", "updating", or "failed" with Error.
+// Version is the new image's, when it says one. A container whose image is current has none.
+type State struct {
+	Status  string `json:"status"`
+	Image   string `json:"image"`
+	Version string `json:"version,omitempty"`
+	Error   string `json:"error,omitempty"`
+}
+
+// Unchecked is an image the last check could not ask about, and why, in a few words.
+type Unchecked struct {
+	Image string `json:"image"`
+	Error string `json:"error"`
+}
+
+// Updates is what the last check found, by service.
+type Updates struct {
+	// Checked is when the last check ended; zero before the first.
+	Checked  time.Time        `json:"checked,omitzero"`
+	Checking bool             `json:"checking"`
+	Units    map[string]State `json:"units"`
+	// Unchecked is what the last check could not ask about, by image.
+	Unchecked []Unchecked `json:"unchecked,omitempty"`
+}
+
+// Prunable is an image no container needs: Name is its first tag, empty for one left without.
+type Prunable struct {
+	ID     string `json:"id"`
+	Engine string `json:"engine"`
+	Name   string `json:"name,omitempty"`
+	Size   int64  `json:"size"`
+}
+
+// Engine is what the images need of an engine (containers.Engine).
+type Engine interface {
+	Image(ctx context.Context, ref string) (containers.LocalImage, error)
+	Images(ctx context.Context) ([]containers.Image, error)
+	ImagesInUse(ctx context.Context) (map[string]bool, error)
+	Pull(ctx context.Context, name, tag string, login *containers.Login) error
+	RemoveImage(ctx context.Context, id string, names bool) error
+}
+
+// Units is what an update needs of systemd: whether the container runs, and its restart.
+type Units interface {
+	Units(ctx context.Context) ([]systemd.Unit, error)
+	Act(ctx context.Context, name string, action systemd.Action) error
+}
+
+// Manager checks the images every interval, and on demand.
+type Manager struct {
+	ctx      context.Context
+	engines  map[string]Engine
+	registry Registry
+	units    Units
+	images   map[string]string
+	built    []string
+	logins   []containers.Login
+	// retry is how often, and how long, a replaced image's removal is tried while its old
+	// container still runs.
+	retry, retryFor time.Duration
+
+	mu       sync.Mutex
+	updates  Updates
+	watchers map[chan Updates]struct{}
+}
+
+// New checks every interval until ctx ends, starting now. engines are by kind (docker, podman),
+// as a service's name starts; images are the containers' images, by service, as the
+// configuration names them, built the services whose image Nix builds (not checked); logins sign
+// in to the registries they name.
+func New(ctx context.Context, engines map[string]Engine, registry Registry, units Units, images map[string]string, built []string, logins []containers.Login, interval time.Duration) *Manager {
+	m := &Manager{
+		ctx: ctx, engines: engines, registry: registry, units: units, images: images, built: built, logins: logins,
+		retry: 5 * time.Second, retryFor: 3 * time.Minute,
+		updates:  Updates{Units: map[string]State{}},
+		watchers: map[chan Updates]struct{}{},
+	}
+	go func() {
+		m.check()
+		tick := time.NewTicker(interval)
+		defer tick.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-tick.C:
+				m.check()
+			}
+		}
+	}()
+	return m
+}
+
+// Watch hands over the updates at once and then on each change, until ctx ends. A watcher that
+// falls behind gets only the newest.
+func (m *Manager) Watch(ctx context.Context) <-chan Updates {
+	return watch(ctx, &m.mu, m.watchers, func() Updates { return m.updates })
+}
+
+// Check starts a check, unless one runs.
+func (m *Manager) Check() {
+	go m.check()
+}
+
+func (m *Manager) check() {
+	m.mu.Lock()
+	if m.updates.Checking {
+		m.mu.Unlock()
+		return
+	}
+	m.updates.Checking = true
+	m.publish()
+	m.mu.Unlock()
+
+	// A tag several containers use is asked for once: by image, its update (nil when none) or
+	// why it could not be asked.
+	found := map[string]*State{}
+	failed := map[string]string{}
+	units := map[string]State{}
+	for _, unit := range slices.Sorted(maps.Keys(m.images)) {
+		name := m.images[unit]
+		e := m.engineOf(unit)
+		ref := ParseRef(name)
+		if e == nil || ref.Pinned || slices.Contains(m.built, unit) {
+			continue
+		}
+		s, seen := found[name]
+		_, unasked := failed[name]
+		if !seen && !unasked {
+			newer, err := m.newer(e, name, ref)
+			if err != nil {
+				slog.Warn("could not check an image for updates", "image", name, "error", err)
+				failed[name] = reason(err, m.loginFor(ref) != nil)
+				continue
+			}
+			if newer {
+				s = &State{Status: "available", Image: name, Version: m.version(ref)}
+			}
+			found[name] = s
+		}
+		if s != nil {
+			units[unit] = *s
+		}
+	}
+	var unchecked []Unchecked
+	for _, name := range slices.Sorted(maps.Keys(failed)) {
+		unchecked = append(unchecked, Unchecked{Image: name, Error: failed[name]})
+	}
+
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for unit, s := range m.updates.Units {
+		if s.Status == "updating" {
+			units[unit] = s
+		}
+	}
+	m.updates = Updates{Checked: time.Now(), Units: units, Unchecked: unchecked}
+	m.publish()
+}
+
+// version is the version the registry's image for ref says, empty when it says none or cannot
+// be read: the update is there all the same.
+func (m *Manager) version(ref Ref) string {
+	ctx, cancel := context.WithTimeout(m.ctx, time.Minute)
+	defer cancel()
+	v, err := m.registry.Version(ctx, ref, m.loginFor(ref))
+	if err != nil {
+		slog.Warn("could not read an image's version", "image", ref.Name()+":"+ref.Tag, "error", err)
+	}
+	return v
+}
+
+// reason says in a few words why an image could not be checked.
+func reason(err error, login bool) string {
+	var status *StatusError
+	var netErr net.Error
+	switch {
+	case errors.Is(err, errNeedsLogin):
+		return "needs a login"
+	case errors.As(err, &status) && (status.Code == http.StatusUnauthorized || status.Code == http.StatusForbidden):
+		if login {
+			return "login refused"
+		}
+		return "needs a login"
+	case errors.As(err, &status) && status.Code == http.StatusNotFound:
+		return "not found"
+	case errors.As(err, &netErr):
+		return "registry not reachable"
+	default:
+		return err.Error()
+	}
+}
+
+// newer reports whether the registry's image for ref's tag is not the one the engine has. An
+// image the engine does not have yet has nothing to compare with.
+func (m *Manager) newer(e Engine, name string, ref Ref) (bool, error) {
+	ctx, cancel := context.WithTimeout(m.ctx, time.Minute)
+	defer cancel()
+	local, err := e.Image(ctx, name)
+	if errors.Is(err, containers.ErrNoImage) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	remote, err := m.registry.Digest(ctx, ref, m.loginFor(ref))
+	if err != nil {
+		return false, err
+	}
+	for _, d := range local.Digests {
+		if ref.sameRepo(d) && strings.HasSuffix(d, "@"+remote) {
+			return false, nil
+		}
+	}
+	return true, nil
+}
+
+// Update starts unit's update: the new image pulled, the container restarted on it when it runs
+// (else it takes it at its next start), and the image it replaced removed. ErrNoUpdate when the
+// last check found none for it.
+func (m *Manager) Update(unit string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if s, ok := m.updates.Units[unit]; !ok || s.Status == "updating" {
+		return ErrNoUpdate
+	}
+	s := m.updates.Units[unit]
+	s.Status, s.Error = "updating", ""
+	m.updates.Units = with(m.updates.Units, unit, s)
+	m.publish()
+	go func() {
+		err := m.update(unit)
+		m.mu.Lock()
+		defer m.mu.Unlock()
+		if err != nil {
+			slog.Error("update a container's image", "unit", unit, "error", err)
+			s.Status, s.Error = "failed", err.Error()
+			m.updates.Units = with(m.updates.Units, unit, s)
+		} else {
+			m.updates.Units = without(m.updates.Units, unit)
+		}
+		m.publish()
+	}()
+	return nil
+}
+
+func (m *Manager) update(unit string) error {
+	name := m.images[unit]
+	e := m.engineOf(unit)
+	if e == nil {
+		return errors.New("its engine is not here")
+	}
+	ref := ParseRef(name)
+	old, err := e.Image(m.ctx, name)
+	if err != nil && !errors.Is(err, containers.ErrNoImage) {
+		return err
+	}
+	if err := e.Pull(m.ctx, ref.Name(), ref.Tag, m.loginFor(ref)); err != nil {
+		return err
+	}
+	list, err := m.units.Units(m.ctx)
+	if err != nil {
+		return err
+	}
+	for _, u := range list {
+		if u.Name == unit && (u.ActiveState == "active" || u.ActiveState == "activating") {
+			if err := m.units.Act(m.ctx, unit, systemd.Restart); err != nil {
+				return err
+			}
+		}
+	}
+	if old.ID != "" {
+		go m.remove(e, name, old.ID)
+	}
+	return nil
+}
+
+// remove deletes the image an update replaced, once its old container is gone: tried until the
+// restart is through, and left when another container keeps it.
+func (m *Manager) remove(e Engine, name, id string) {
+	if now, err := e.Image(m.ctx, name); err == nil && now.ID == id {
+		return
+	}
+	deadline := time.Now().Add(m.retryFor)
+	for {
+		err := e.RemoveImage(m.ctx, id, false)
+		if !errors.Is(err, containers.ErrInUse) {
+			if err != nil {
+				slog.Warn("could not remove a replaced image", "image", name, "error", err)
+			}
+			return
+		}
+		if time.Now().After(deadline) {
+			return
+		}
+		select {
+		case <-m.ctx.Done():
+			return
+		case <-time.After(m.retry):
+		}
+	}
+}
+
+// Prunable lists the images no container needs: none of the engine's containers uses it, the
+// stopped ones' included, and no container of the configuration names it (the image of a
+// stopped one, whose container is gone until it starts again).
+func (m *Manager) Prunable(ctx context.Context) ([]Prunable, error) {
+	var out []Prunable
+	for _, kind := range slices.Sorted(maps.Keys(m.engines)) {
+		e := m.engines[kind]
+		list, err := e.Images(ctx)
+		if errors.Is(err, syscall.ENOENT) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		used, err := e.ImagesInUse(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for unit, name := range m.images {
+			if !strings.HasPrefix(unit, kind+"-") {
+				continue
+			}
+			if img, err := e.Image(ctx, name); err == nil {
+				used[img.ID] = true
+			}
+		}
+		for _, img := range list {
+			if used[img.ID] {
+				continue
+			}
+			p := Prunable{ID: img.ID, Engine: kind, Size: img.Size}
+			if len(img.Tags) > 0 {
+				p.Name = img.Tags[0]
+			}
+			out = append(out, p)
+		}
+	}
+	sortPrunable(out)
+	return out, nil
+}
+
+// Prune removes the images ids names that are still prunable, and says how much room they held.
+func (m *Manager) Prune(ctx context.Context, ids []string) (int64, error) {
+	list, err := m.Prunable(ctx)
+	if err != nil {
+		return 0, err
+	}
+	var freed int64
+	var errs []error
+	for _, p := range list {
+		if !slices.Contains(ids, p.ID) {
+			continue
+		}
+		err := m.engines[p.Engine].RemoveImage(ctx, p.ID, true)
+		switch {
+		case err == nil:
+			freed += p.Size
+		case !errors.Is(err, containers.ErrInUse):
+			errs = append(errs, err)
+		}
+	}
+	return freed, errors.Join(errs...)
+}
+
+// engineOf is the engine of unit, by how its name starts.
+func (m *Manager) engineOf(unit string) Engine {
+	kind, _, _ := strings.Cut(unit, "-")
+	return m.engines[kind]
+}
+
+// loginFor is the login for ref's registry, if any.
+func (m *Manager) loginFor(ref Ref) *containers.Login {
+	for i, l := range m.logins {
+		if registryName(l.Server) == ref.Registry {
+			return &m.logins[i]
+		}
+	}
+	return nil
+}
+
+// publish hands the updates to the watchers; with mu held.
+func (m *Manager) publish() {
+	for w := range m.watchers {
+		offer(w, m.updates)
+	}
+}
+
+// with is units, copied, with unit's state: a watcher may still hold the old map.
+func with(units map[string]State, unit string, s State) map[string]State {
+	out := maps.Clone(units)
+	if out == nil {
+		out = map[string]State{}
+	}
+	out[unit] = s
+	return out
+}
+
+func without(units map[string]State, unit string) map[string]State {
+	out := with(units, unit, State{})
+	delete(out, unit)
+	return out
+}
+
+// sortPrunable puts the named images first, by name, then the others, the largest first.
+func sortPrunable(list []Prunable) {
+	slices.SortFunc(list, func(a, b Prunable) int {
+		if (a.Name == "") != (b.Name == "") {
+			if a.Name == "" {
+				return 1
+			}
+			return -1
+		}
+		return cmp.Or(cmp.Compare(a.Name, b.Name), cmp.Compare(b.Size, a.Size), cmp.Compare(a.ID, b.ID))
+	})
+}
+
+// watch adds a watcher to watchers, handed current at once, until ctx ends.
+func watch(ctx context.Context, mu *sync.Mutex, watchers map[chan Updates]struct{}, current func() Updates) <-chan Updates {
+	w := make(chan Updates, 1)
+	mu.Lock()
+	w <- current()
+	watchers[w] = struct{}{}
+	mu.Unlock()
+	context.AfterFunc(ctx, func() {
+		mu.Lock()
+		delete(watchers, w)
+		mu.Unlock()
+	})
+	return w
+}
+
+// offer puts u in w, in place of one still waiting there.
+func offer(w chan Updates, u Updates) {
+	select {
+	case <-w:
+	default:
+	}
+	w <- u
+}

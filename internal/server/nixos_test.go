@@ -19,7 +19,7 @@ func send(t *testing.T, h http.Handler, method, target, body string) *httptest.R
 }
 
 func TestNixOff(t *testing.T) {
-	h := New(builtUI, &fakeUnits{}, nil, nil, nil, nil, Nix{})
+	h := New(builtUI, &fakeUnits{}, nil, nil, nil, nil, Nix{}, nil)
 	for _, c := range []struct{ method, path string }{
 		{"GET", "/api/files"},
 		{"GET", "/api/folder"},
@@ -36,7 +36,7 @@ func TestNixOff(t *testing.T) {
 
 func TestFilesAndRebuild(t *testing.T) {
 	demo := nixos.NewDemo()
-	h := New(builtUI, &fakeUnits{}, nil, nil, nil, nil, Nix{demo, demo, demo, demo})
+	h := New(builtUI, &fakeUnits{}, nil, nil, nil, nil, Nix{demo, demo, demo, demo}, nil)
 
 	if rec := send(t, h, "GET", "/api/files", ""); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"docker-caddy.service":"/home/demo/nixos/containers/caddy.nix"`) {
 		t.Errorf("GET /api/files = %d %s", rec.Code, rec.Body.String())
@@ -108,7 +108,7 @@ func TestRebuildRefuses(t *testing.T) {
 		{&nixos.UnmanagedError{File: "x.nix", Reason: nixos.UnmanagedNoGroup}, `{}`, http.StatusConflict, `"unmanaged":"noGroup"`},
 		{&nixos.DependentsError{File: "x.nix", Names: []string{"app"}}, `{}`, http.StatusConflict, `"dependents":["app"]`},
 	} {
-		h := New(builtUI, &fakeUnits{}, nil, nil, nil, nil, Nix{demo, fakeFolder{err: c.err}, demo, demo})
+		h := New(builtUI, &fakeUnits{}, nil, nil, nil, nil, Nix{demo, fakeFolder{err: c.err}, demo, demo}, nil)
 		rec := send(t, h, "POST", "/api/rebuild", c.body)
 		if rec.Code != c.code || !strings.Contains(rec.Body.String(), c.want) {
 			t.Errorf("Apply fails with %v: %d %s, want %d with %s", c.err, rec.Code, rec.Body.String(), c.code, c.want)

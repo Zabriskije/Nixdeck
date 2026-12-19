@@ -97,3 +97,35 @@ test('from one page to another without reloading', async ({ page }) => {
 	await page.getByRole('link', { name: 'Home', exact: true }).first().click();
 	await expect(page.getByRole('link', { name: 'caddy', exact: true })).toBeVisible();
 });
+
+test('the question before an update, and before a clean up', async ({ page }) => {
+	await page.goto('/');
+	await row(page, 'grafana').getByRole('button', { name: 'Update', exact: true }).click();
+	const update = page.getByRole('dialog', { name: 'Update grafana?' });
+	await expect(update).toContainText('New version found for grafana/grafana:latest.');
+	await update.getByRole('button', { name: 'Cancel' }).click();
+	await expect(page).toHaveURL(/\/$/);
+
+	await page.getByRole('button', { name: 'Clean up images' }).click();
+	const prune = page.getByRole('dialog', { name: 'Clean up images?' });
+	await expect(prune).toContainText(
+		'Deletes nginx:1.25, postgres:15, and 2 untagged images, freeing up to 749 MB.'
+	);
+	await prune.getByRole('button', { name: 'Cancel' }).click();
+});
+
+test('a check that could not ask about an image is drawn as a warning', async ({ page }) => {
+	await page.goto('/');
+	const color = (name: string) =>
+		page.getByRole('button', { name }).evaluate((el) => getComputedStyle(el).color);
+	const warn = await page.evaluate(() => {
+		const probe = document.createElement('span');
+		probe.style.color = 'var(--color-warn)';
+		document.body.append(probe);
+		const c = getComputedStyle(probe).color;
+		probe.remove();
+		return c;
+	});
+	expect(await color('Check for updates')).toBe(warn);
+	expect(await color('Clean up images')).not.toBe(warn);
+});

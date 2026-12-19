@@ -18,6 +18,7 @@ import (
 
 	"github.com/zabriskije/sysdeck/internal/auth"
 	"github.com/zabriskije/sysdeck/internal/containers"
+	"github.com/zabriskije/sysdeck/internal/images"
 	"github.com/zabriskije/sysdeck/internal/journal"
 	"github.com/zabriskije/sysdeck/internal/meta"
 	"github.com/zabriskije/sysdeck/internal/metrics"
@@ -41,6 +42,9 @@ func main() {
 	demoEngine := flag.String("demo-engine", "", "with -demo, Docker does not answer: stopped, denied or failed (for tests)")
 	units := flag.String("containers", "", "the containers' services, comma separated (docker-caddy.service,...); the NixOS module sets it")
 	needs := flag.String("needs", "", "what each container's service needs, comma separated (docker-app.service=docker-db.service+docker-redis.service,...); the NixOS module sets it")
+	imageList := flag.String("images", "", "each container's image, comma separated (docker-caddy.service=caddy:2,...), kept by a prune and checked for updates; the NixOS module sets it")
+	built := flag.String("built", "", "the containers whose image Nix builds, comma separated, which a rebuild updates, not a pull; the NixOS module sets it")
+	logins := flag.String("logins", "", "the registries' logins, comma separated (ghcr.io=user=file,...), the file holding the password or token; the NixOS module sets it")
 	groups := flag.String("groups", "", "the groups' targets, comma separated, which the app may start, stop and restart; the NixOS module sets it")
 	authMode := flag.String("auth", "password", "`password` to sign in with one, or none: anyone who reaches the app has full control of the containers")
 	passwordFile := flag.String("password-file", "", "`file` with the password's hash, as hash-password prints it; empty: chosen in the browser")
@@ -82,7 +86,18 @@ func main() {
 		os.Exit(1)
 	}
 	list := func(s string) []string { return strings.FieldsFunc(s, func(r rune) bool { return r == ',' }) }
-	if err := run(*listen, *demo, *demoEngine, list(*units), list(*groups), parseNeeds(*needs), *flake, *containersDir, *files, gate, proxies); err != nil {
+	registryLogins, err := parseLogins(*logins)
+	if err != nil {
+		slog.Error(meta.Name+" stopped", "error", err)
+		os.Exit(1)
+	}
+	cfg := config{
+		listen: *listen, demo: *demo, demoEngine: *demoEngine,
+		units: list(*units), groups: list(*groups), needs: parseNeeds(*needs),
+		images: parseImages(*imageList), built: list(*built), logins: registryLogins,
+		flake: *flake, containersDir: *containersDir, files: *files,
+	}
+	if err := run(cfg, gate, proxies); err != nil {
 		slog.Error(meta.Name+" stopped", "error", err)
 		os.Exit(1)
 	}
@@ -92,7 +107,53 @@ func main() {
 const (
 	recordEvery = 5 * time.Second
 	recordSpan  = time.Hour
+	// checkEvery is how often the images are checked for updates.
+	checkEvery = 6 * time.Hour
 )
+
+// config is what the flags say.
+type config struct {
+	listen, demoEngine          string
+	demo                        bool
+	units, groups               []string
+	needs                       map[string][]string
+	images                      map[string]string
+	built                       []string
+	logins                      []containers.Login
+	flake, containersDir, files string
+}
+
+// parseImages reads -images: unit=image, comma separated.
+func parseImages(s string) map[string]string {
+	images := map[string]string{}
+	for entry := range strings.SplitSeq(s, ",") {
+		unit, image, ok := strings.Cut(entry, "=")
+		if ok && unit != "" && image != "" {
+			images[unit] = image
+		}
+	}
+	return images
+}
+
+// parseLogins reads -logins: registry=user=file, comma separated, each password read from its file.
+func parseLogins(s string) ([]containers.Login, error) {
+	var logins []containers.Login
+	for entry := range strings.SplitSeq(s, ",") {
+		if entry == "" {
+			continue
+		}
+		parts := strings.SplitN(entry, "=", 3)
+		if len(parts) != 3 || parts[0] == "" || parts[1] == "" || parts[2] == "" {
+			return nil, fmt.Errorf("-logins: %q is not registry=user=file", entry)
+		}
+		password, err := os.ReadFile(parts[2])
+		if err != nil {
+			return nil, fmt.Errorf("-logins: the password for %s: %w", parts[0], err)
+		}
+		logins = append(logins, containers.Login{Server: parts[0], Username: parts[1], Password: strings.TrimSpace(string(password))})
+	}
+	return logins, nil
+}
 
 // parseNeeds reads -needs: unit=needed+needed, comma separated.
 func parseNeeds(s string) map[string][]string {
@@ -106,7 +167,7 @@ func parseNeeds(s string) map[string][]string {
 	return needs
 }
 
-func run(listen string, demo bool, demoEngine string, containerUnits, groupTargets []string, needs map[string][]string, flake, containersDir, files string, gate *auth.Gate, proxies server.Proxies) error {
+func run(cfg config, gate *auth.Gate, proxies server.Proxies) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
@@ -114,38 +175,48 @@ func run(listen string, demo bool, demoEngine string, containerUnits, groupTarge
 	var stats *metrics.Recorder
 	var logs journal.Reader = journal.Journalctl{}
 	var nix server.Nix
-	if demo {
+	var imgs server.Images
+	if cfg.demo {
 		n := nixos.NewDemo()
 		nix = server.Nix{Files: n, Folder: n, Check: n, Rebuild: n}
 		units = systemd.NewDemo(ctx, time.Second)
 		logs = journal.NewDemo(units)
 		d := metrics.NewDemo(ctx, units, 2*time.Second)
-		d.Silence(demoEngine)
+		d.Silence(cfg.demoEngine)
 		stats = metrics.NewRecorder(ctx, d, recordEvery, recordSpan, d.Past(ctx, recordSpan, recordEvery))
+		imgs = images.NewDemo(ctx, units, 1500*time.Millisecond)
 	} else {
-		if len(containerUnits) == 0 {
+		if len(cfg.units) == 0 {
 			slog.Warn("no containers given: set -containers, or enable the NixOS module")
 		}
-		bus, err := systemd.Connect(ctx, containerUnits, groupTargets, needs)
+		bus, err := systemd.Connect(ctx, cfg.units, cfg.groups, cfg.needs)
 		if err != nil {
 			return fmt.Errorf("%w (no systemd here? run with -demo)", err)
 		}
 		defer func() { _ = bus.Close() }()
 		units = bus
-		if containersDir != "" {
-			dir, err := nixos.NewFiles(nixos.SourceRoot(ctx, flake), containersDir, files, nixos.GitCLI{})
+		if cfg.containersDir != "" {
+			dir, err := nixos.NewFiles(nixos.SourceRoot(ctx, cfg.flake), cfg.containersDir, cfg.files, nixos.GitCLI{})
 			if err != nil {
 				return err
 			}
 			nix = server.Nix{Files: dir, Folder: dir, Check: nixos.Parser{}, Rebuild: nixos.NewRebuild(bus)}
 		}
-		src := metrics.NewLinux(ctx, os.DirFS("/"), units, containers.System(), 2*time.Second)
+		engines := containers.System()
+		src := metrics.NewLinux(ctx, os.DirFS("/"), units, engines, 2*time.Second)
 		stats = metrics.NewRecorder(ctx, src, recordEvery, recordSpan, nil)
+		byKind := map[string]images.Engine{}
+		for _, e := range engines {
+			if e, ok := e.(*containers.Engine); ok {
+				byKind[e.Kind] = e
+			}
+		}
+		imgs = images.New(ctx, byKind, images.NewDistribution(), bus, cfg.images, cfg.built, cfg.logins, checkEvery)
 	}
 
 	srv := &http.Server{
-		Addr:              listen,
-		Handler:           server.New(ui.Files(), units, stats, logs, gate, proxies, nix),
+		Addr:              cfg.listen,
+		Handler:           server.New(ui.Files(), units, stats, logs, gate, proxies, nix, imgs),
 		ReadHeaderTimeout: 10 * time.Second,
 		// Requests end with the app, so the live streams close and Shutdown need not wait them out.
 		BaseContext: func(net.Listener) context.Context { return ctx },
@@ -153,7 +224,7 @@ func run(listen string, demo bool, demoEngine string, containerUnits, groupTarge
 
 	failed := make(chan error, 1)
 	go func() {
-		slog.Info(meta.Name + " running at http://" + listen)
+		slog.Info(meta.Name + " running at http://" + cfg.listen)
 		if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
 			failed <- err
 		}

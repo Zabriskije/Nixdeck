@@ -15,12 +15,11 @@
 	} from '#lib/icons.ts';
 	import { live } from '#lib/live.svelte.ts';
 	import { enginesNotice } from '#lib/reasons.ts';
-	import { now } from '#lib/now.svelte.ts';
+	import { since } from '#lib/now.svelte.ts';
 
 	let { info }: { info: SystemInfo } = $props();
 
 	const system = $derived(live.stats?.system);
-	const since = (iso: string) => (now.current - Date.parse(iso)) / 1000;
 	const date = (iso: string) =>
 		new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 

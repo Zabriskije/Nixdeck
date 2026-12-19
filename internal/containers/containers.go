@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net"
 	"net/http"
 	"net/url"
@@ -46,22 +47,23 @@ type Engine struct {
 	Kind   string
 	Socket string
 	client *http.Client
+	// long is client without its time limit, for a pull, which takes as long as the download.
+	long *http.Client
 }
 
 // NewEngine talks to the engine kind through the socket at path.
 func NewEngine(kind, path string) *Engine {
+	socket := &http.Transport{
+		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+			var d net.Dialer
+			return d.DialContext(ctx, "unix", path)
+		},
+	}
 	return &Engine{
 		Kind:   kind,
 		Socket: path,
-		client: &http.Client{
-			Timeout: 5 * time.Second,
-			Transport: &http.Transport{
-				DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-					var d net.Dialer
-					return d.DialContext(ctx, "unix", path)
-				},
-			},
-		},
+		client: &http.Client{Timeout: 5 * time.Second, Transport: socket},
+		long:   &http.Client{Transport: socket},
 	}
 }
 
@@ -137,23 +139,55 @@ func lastLine(s string) string {
 
 // get decodes the engine's answer to path into v.
 func (e *Engine) get(ctx context.Context, path string, v any) error {
-	// The host is ignored: the transport always dials the socket.
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://engine"+path, nil)
-	if err != nil {
-		return err
-	}
-	resp, err := e.client.Do(req)
+	resp, err := e.do(ctx, e.client, http.MethodGet, path, nil)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = resp.Body.Close() }()
-	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("%s: %s", e.Socket, resp.Status)
-	}
 	if err := json.NewDecoder(resp.Body).Decode(v); err != nil {
 		return fmt.Errorf("%s: %w", e.Socket, err)
 	}
 	return nil
+}
+
+// do sends a request to the engine: an answer other than 2xx is an *httpError.
+func (e *Engine) do(ctx context.Context, client *http.Client, method, path string, header http.Header) (*http.Response, error) {
+	// The host is ignored: the transport always dials the socket.
+	req, err := http.NewRequestWithContext(ctx, method, "http://engine"+path, nil)
+	if err != nil {
+		return nil, err
+	}
+	maps.Copy(req.Header, header)
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	if resp.StatusCode/100 != 2 {
+		var body struct {
+			Message string `json:"message"`
+		}
+		_ = json.NewDecoder(resp.Body).Decode(&body)
+		_ = resp.Body.Close()
+		return nil, &httpError{status: resp.StatusCode, text: fmt.Sprintf("%s: %s %s", e.Socket, resp.Status, body.Message)}
+	}
+	return resp, nil
+}
+
+// httpError is an engine's answer other than 2xx.
+type httpError struct {
+	status int
+	text   string
+}
+
+func (e *httpError) Error() string { return strings.TrimSpace(e.text) }
+
+// statusOf is the HTTP status err carries, or 0.
+func statusOf(err error) int {
+	var h *httpError
+	if errors.As(err, &h) {
+		return h.status
+	}
+	return 0
 }
 
 // Error is an engine that did not answer.

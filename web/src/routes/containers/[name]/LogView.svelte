@@ -174,9 +174,13 @@
 
 <Card class="log-view" style="--from-width: {fromWidth}ch">
 	<CardHead title="Live Logs" class="log-head">
-		<span id="log-since" class="sr-only">Since</span>
-		<div class="since"><Select labelledby="log-since" options={choices} bind:value={since} /></div>
-		<Filter bind:value={filter} />
+		{#snippet tools()}
+			<span id="log-since" class="sr-only">Since</span>
+			<div class="since">
+				<Select labelledby="log-since" options={choices} bind:value={since} />
+			</div>
+			<Filter bind:value={filter} />
+		{/snippet}
 	</CardHead>
 	<div class="frame">
 		<LogLines
@@ -380,7 +384,9 @@
 	}
 
 	@media (width < 48rem) {
+		/* On a line of its own, above the filter. */
 		.since {
+			order: -2;
 			width: 100%;
 		}
 	}

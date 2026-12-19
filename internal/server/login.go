@@ -116,7 +116,12 @@ func writeAuthError(w http.ResponseWriter, err error, what string) {
 
 // readJSON decodes a small JSON body into v, answering 400 when it cannot.
 func readJSON(w http.ResponseWriter, r *http.Request, v any) bool {
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(v); err != nil {
+	return readJSONUpTo(w, r, v, 4096)
+}
+
+// readJSONUpTo decodes a JSON body of at most limit bytes into v, answering 400 when it cannot.
+func readJSONUpTo(w http.ResponseWriter, r *http.Request, v any, limit int64) bool {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit)).Decode(v); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "send the fields as JSON"})
 		return false
 	}

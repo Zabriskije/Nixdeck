@@ -30,6 +30,9 @@
 	import { live } from '#lib/live.svelte.ts';
 	import { enginesOf } from '#lib/reasons.ts';
 	import Unmanaged from '#lib/components/Unmanaged.svelte';
+	import UpdateMark from '#lib/components/UpdateMark.svelte';
+	import CheckUpdates from './CheckUpdates.svelte';
+	import Prune from './Prune.svelte';
 	import { files, fileTitle, stackPath } from '#lib/files.svelte.ts';
 	import { SvelteSet } from 'svelte/reactivity';
 	import {
@@ -271,7 +274,11 @@
 				<span class="running tabular"><ContainerIcon />{running} / {total}</span>
 			</Tooltip>
 		{/if}
-		<Filter bind:value={filter} />
+		{#snippet tools()}
+			<CheckUpdates />
+			<Prune />
+			<Filter bind:value={filter} />
+		{/snippet}
 	</CardHead>
 
 	<div class="held" bind:clientHeight={height} style:min-height={filter ? `${unfiltered}px` : null}>
@@ -329,6 +336,7 @@
 									<FileDot file={row.file} count={false} />
 									<a class="text ellipsis" {href}>{name}</a>
 									<GroupMark file={row.file} />
+									<UpdateMark units={row.file.units} {name} />
 									<Tooltip text={isOpen ? 'Hide its containers' : 'Show its containers'}>
 										<Button
 											variant="ghost"
@@ -371,6 +379,7 @@
 										<StatePill state={files.fileOf(unit.name)?.state} />
 										<Unmanaged name={unit.name} />
 									{/if}
+									<UpdateMark units={[unit.name]} name={displayName(unit)} />
 								</span>
 							</td>
 							{@render numbers(usage(unit), [unit])}

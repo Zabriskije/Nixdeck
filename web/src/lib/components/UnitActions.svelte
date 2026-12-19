@@ -50,7 +50,7 @@
 			variant="ghost"
 			size="small-square"
 			aria-label={name}
-			class={failed ? 'failed' : ''}
+			{failed}
 			disabled={!what || pending.has(unit.name)}
 			onclick={() => what && run(unit.name, what)}
 		>
@@ -117,10 +117,6 @@
 		justify-content: end;
 		align-items: center;
 		gap: 0.25rem;
-
-		:global(.failed) {
-			color: var(--color-crit);
-		}
 	}
 
 	.buttons {

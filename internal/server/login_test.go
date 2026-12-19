@@ -27,7 +27,7 @@ func newGate(t *testing.T) *auth.Gate {
 
 func gated(t *testing.T) http.Handler {
 	t.Helper()
-	return New(builtUI, &fakeUnits{}, nil, nil, newGate(t), nil, Nix{})
+	return New(builtUI, &fakeUnits{}, nil, nil, newGate(t), nil, Nix{}, nil)
 }
 
 func request(h http.Handler, method, target, body string, cookies ...*http.Cookie) *httptest.ResponseRecorder {
@@ -189,7 +189,7 @@ func TestCookieIsSecureBehindHTTPS(t *testing.T) {
 }
 
 func TestNoLogin(t *testing.T) {
-	h := New(builtUI, &fakeUnits{}, nil, nil, nil, nil, Nix{})
+	h := New(builtUI, &fakeUnits{}, nil, nil, nil, nil, Nix{}, nil)
 	if rec := request(h, http.MethodGet, "/api/session", ""); !strings.Contains(rec.Body.String(), `{"auth":"none","setup":false,"signedIn":true}`) {
 		t.Errorf("session: %s", rec.Body.String())
 	}
@@ -207,7 +207,7 @@ func TestChooseThePasswordInTheBrowser(t *testing.T) {
 		t.Fatal(err)
 	}
 	gate.FailDelay = 0
-	h := New(builtUI, &fakeUnits{}, nil, nil, gate, nil, Nix{})
+	h := New(builtUI, &fakeUnits{}, nil, nil, gate, nil, Nix{}, nil)
 
 	if rec := request(h, http.MethodGet, "/api/session", ""); !strings.Contains(rec.Body.String(), `{"auth":"browser","setup":true,"signedIn":false}`) {
 		t.Errorf("session: %s", rec.Body.String())
