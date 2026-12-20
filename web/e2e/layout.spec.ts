@@ -402,3 +402,53 @@ test('Convert to Nix sits in the editor card’s top end corner', async ({ page 
 	expect(end).toBeGreaterThan(0);
 	expect(top).toBeCloseTo(end, 0);
 });
+
+test('the alerts’ events are evenly spaced, and a number’s steppers as far from its edges', async ({
+	page
+}) => {
+	await page.goto('/settings/alerts');
+	const switches = page.locator('.events').getByRole('switch');
+	await expect(switches.first()).toBeVisible();
+	const tops = await switches.evaluateAll((all) => all.map((s) => s.getBoundingClientRect().top));
+	const steps = tops.slice(1).map((t, i) => t - tops[i]);
+	for (const s of steps) expect(s).toBeCloseTo(steps[0], 0);
+
+	const field = page.getByRole('spinbutton', { name: 'minutes' }).first();
+	const [f, up, down] = [
+		(await field.boundingBox())!,
+		(await page.getByRole('button', { name: 'Increase' }).nth(1).boundingBox())!,
+		(await page.getByRole('button', { name: 'Decrease' }).nth(1).boundingBox())!
+	];
+	const end = f.x + f.width - (up.x + up.width);
+	expect(end).toBeCloseTo(4, 0);
+	expect(up.y - f.y).toBeCloseTo(end, 0);
+	expect(f.y + f.height - (down.y + down.height)).toBeCloseTo(end, 0);
+	// Three digits, the room before them, the same after, the steppers and their edge.
+	const digits = await field.evaluate((e) => {
+		const cs = getComputedStyle(e);
+		const probe = document.createElement('span');
+		probe.style.fontFamily = cs.fontFamily;
+		probe.style.fontSize = cs.fontSize;
+		probe.style.fontWeight = cs.fontWeight;
+		probe.style.fontVariantNumeric = cs.fontVariantNumeric;
+		probe.textContent = '000';
+		document.body.append(probe);
+		const w = probe.getBoundingClientRect().width;
+		probe.remove();
+		return w;
+	});
+	// As much room after the three digits, to the arrow drawn, as before them.
+	const arrow = (await page
+		.getByRole('button', { name: 'Increase' })
+		.nth(1)
+		.locator('path')
+		.boundingBox())!;
+	expect(arrow.x - (f.x + 1 + 16 + digits)).toBeCloseTo(16, 0);
+	// Three digits show whole, not cut short.
+	expect(
+		await field.evaluate((e: HTMLInputElement) => {
+			e.value = '100';
+			return e.scrollWidth <= e.clientWidth;
+		})
+	).toBe(true);
+});

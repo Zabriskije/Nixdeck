@@ -113,9 +113,12 @@
 	scrollbar-width: thin;
 }
 
+/* Digits all as wide, so numbers keep their place as they change and line up in columns; text to
+   read has its own (p, and the toasts' and tooltips' text), as a 1 that wide leaves a gap there. */
 body {
 	margin: 0;
 	cursor: default;
+	font-variant-numeric: tabular-nums;
 	/* No grey box where a finger touches: what is pressed shows it itself. */
 	-webkit-tap-highlight-color: transparent;
 }
@@ -129,6 +132,13 @@ button {
 	font: inherit;
 	color: inherit;
 	cursor: pointer;
+}
+
+/* Nothing to type in or press: the plain arrow. */
+input:disabled,
+textarea:disabled,
+button:disabled {
+	cursor: default;
 }
 
 h1,
@@ -326,8 +336,8 @@ code {
 	margin-top: 0.125rem;
 }
 
-.tabular {
-	font-variant-numeric: tabular-nums;
+p {
+	font-variant-numeric: normal;
 }
 
 /* Text that ends at its capitals and baseline, so a card's padding reads as the space around the

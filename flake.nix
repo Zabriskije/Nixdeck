@@ -28,6 +28,7 @@
 
       # NixOS VM tests: `just test-vm`.
       checks = forSystems linux (pkgs: {
+        alerts = pkgs.testers.runNixOSTest (import ./nix/tests/alerts.nix self);
         auth = pkgs.testers.runNixOSTest (import ./nix/tests/auth.nix self);
         bus = pkgs.testers.runNixOSTest (import ./nix/tests/bus.nix self);
         metrics = pkgs.testers.runNixOSTest (import ./nix/tests/metrics.nix self);

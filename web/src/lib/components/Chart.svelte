@@ -272,7 +272,7 @@
 				<span class="row">
 					<span class="swatch area" style:--swatch={s.color}></span>
 					<span class="label">{s.label}</span>
-					<span class="value tabular">{v === undefined ? none : format(v)}</span>
+					<span class="value">{v === undefined ? none : format(v)}</span>
 				</span>
 			{/each}
 			{#if parts.length}
@@ -282,7 +282,7 @@
 						<span class="row">
 							<span class="swatch part" style:--swatch={whole.color}></span>
 							<span class="label">{whole.label}</span>
-							<span class="value tabular">{v === undefined ? none : format(v)}</span>
+							<span class="value">{v === undefined ? none : format(v)}</span>
 						</span>
 					{/if}
 					{#each parts as p (p.label)}
@@ -292,7 +292,7 @@
 							{#if p.value === undefined}
 								<span class="value label">{none}</span>
 							{:else}
-								<span class="value tabular">{format(p.value)}</span>
+								<span class="value">{format(p.value)}</span>
 							{/if}
 						</span>
 					{/each}

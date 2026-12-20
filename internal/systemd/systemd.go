@@ -69,3 +69,8 @@ var (
 func sortUnits(units []Unit) {
 	slices.SortFunc(units, func(a, b Unit) int { return strings.Compare(a.Name, b.Name) })
 }
+
+// DisplayName is a container's name, from its service's: docker-caddy.service is caddy.
+func DisplayName(unit string) string {
+	return strings.TrimSuffix(strings.TrimPrefix(strings.TrimPrefix(unit, "docker-"), "podman-"), ".service")
+}

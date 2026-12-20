@@ -23,7 +23,7 @@ func post(t *testing.T, h http.Handler, target, body string) *httptest.ResponseR
 }
 
 func TestImagesAnswerNotFoundWithoutThem(t *testing.T) {
-	h := New(builtUI, &fakeUnits{}, nil, nil, nil, nil, Nix{}, nil)
+	h := New(builtUI, &fakeUnits{}, nil, nil, nil, nil, Nix{}, nil, nil)
 	for _, rec := range []*httptest.ResponseRecorder{
 		post(t, h, "/api/updates/check", ""),
 		post(t, h, "/api/units/docker-caddy.service/update", ""),
@@ -48,7 +48,7 @@ func demoImages(t *testing.T, file string) *images.Auto {
 
 func TestUpdatesSchedule(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "updates.json")
-	h := New(builtUI, &fakeUnits{}, nil, nil, nil, nil, Nix{}, demoImages(t, file))
+	h := New(builtUI, &fakeUnits{}, nil, nil, nil, nil, Nix{}, demoImages(t, file), nil)
 
 	if rec := get(t, h, "/api/updates/schedule"); rec.Body.String() != `{"removeReplaced":true,"update":{"on":false,"at":"04:00"},"prune":{"on":false,"at":"05:00"}}`+"\n" {
 		t.Errorf("at first: %s", rec.Body)
@@ -60,14 +60,14 @@ func TestUpdatesSchedule(t *testing.T) {
 		t.Errorf("a schedule: %d %s", rec.Code, rec.Body)
 	}
 	// Kept: the app started again reads it.
-	h = New(builtUI, &fakeUnits{}, nil, nil, nil, nil, Nix{}, demoImages(t, file))
+	h = New(builtUI, &fakeUnits{}, nil, nil, nil, nil, Nix{}, demoImages(t, file), nil)
 	if rec := get(t, h, "/api/updates/schedule"); rec.Body.String() != `{"removeReplaced":false,"update":{"on":true,"at":"03:30"},"prune":{"on":true,"at":"06:00"}}`+"\n" {
 		t.Errorf("kept: %s", rec.Body)
 	}
 }
 
 func TestImagesUpdateAndPrune(t *testing.T) {
-	h := New(builtUI, &fakeUnits{}, nil, nil, nil, nil, Nix{}, demoImages(t, ""))
+	h := New(builtUI, &fakeUnits{}, nil, nil, nil, nil, Nix{}, demoImages(t, ""), nil)
 
 	if rec := post(t, h, "/api/units/docker-nothing.service/update", ""); rec.Code != http.StatusConflict {
 		t.Errorf("an update with none to take: %d, want 409", rec.Code)
@@ -107,7 +107,7 @@ func TestImagesUpdateAndPrune(t *testing.T) {
 
 func TestEventsSendTheUpdates(t *testing.T) {
 	imgs := demoImages(t, "")
-	srv := httptest.NewServer(New(builtUI, &fakeUnits{units: []systemd.Unit{sshd}, watch: make(chan systemd.Change)}, nil, nil, nil, nil, Nix{}, imgs))
+	srv := httptest.NewServer(New(builtUI, &fakeUnits{units: []systemd.Unit{sshd}, watch: make(chan systemd.Change)}, nil, nil, nil, nil, Nix{}, imgs, nil))
 	defer srv.Close()
 
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)

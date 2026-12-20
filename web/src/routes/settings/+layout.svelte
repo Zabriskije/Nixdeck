@@ -4,14 +4,15 @@
 	import Card from '#lib/components/Card.svelte';
 	import CardHead from '#lib/components/CardHead.svelte';
 	import SideNav from '#lib/components/SideNav.svelte';
-	import { AccountIcon, ImagesIcon, type IconComponent } from '#lib/icons.ts';
+	import { AccountIcon, ImagesIcon, NotificationsIcon, type IconComponent } from '#lib/icons.ts';
 	import { meta } from '#lib/meta.ts';
 
 	let { children }: { children: Snippet } = $props();
 
 	const sections: { href: string; title: string; icon: IconComponent }[] = [
 		{ href: '/settings/account', title: 'Account', icon: AccountIcon },
-		{ href: '/settings/images', title: 'Images', icon: ImagesIcon }
+		{ href: '/settings/images', title: 'Images', icon: ImagesIcon },
+		{ href: '/settings/alerts', title: 'Alerts', icon: NotificationsIcon }
 	];
 	const current = $derived(sections.find((s) => s.href === page.url.pathname));
 </script>
@@ -56,5 +57,10 @@
 		font-size: 1.125rem;
 		font-weight: 500;
 		text-box: trim-start cap alphabetic;
+	}
+
+	/* Without a line of text under it, its content needs the room the line would have left. */
+	:global(.settings-page > section > h4:not(:has(+ p))) {
+		margin-bottom: 1rem;
 	}
 </style>

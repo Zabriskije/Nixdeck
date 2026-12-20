@@ -213,7 +213,7 @@
 					tabindex="-1"
 					onclick={() => onclick(line)}
 				>
-					<span class="time tabular">
+					<span class="time">
 						<span class:gone={copied === line.id} class:trim-text-end={last}>{time(line.t)}</span>
 						{#if copied === line.id}<span class="copied" class:trim-text-end={last}>COPIED</span
 							>{/if}

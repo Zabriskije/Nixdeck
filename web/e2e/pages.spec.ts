@@ -118,6 +118,70 @@ test('the updates’ schedule is chosen, and kept', async ({ open }, info) => {
 	await server.stop(own);
 });
 
+test('an alerts channel is added, kept, changed and deleted, and the events chosen', async ({
+	open
+}, info) => {
+	// The channels and events last for the whole server.
+	const server = await startServer(info.parallelIndex, ['-auth', 'none']);
+	const own = await open({ baseURL: server.origin });
+	await own.goto('/settings/alerts');
+	await expect(own.getByText('No channels yet')).toBeVisible();
+
+	await own.getByRole('button', { name: 'Add channel' }).click();
+	const dialog = own.getByRole('dialog');
+	await dialog.getByRole('button', { name: 'Service' }).click();
+	await own.getByRole('option', { name: 'ntfy' }).click();
+	await expect(dialog.getByLabel('Name')).toHaveValue('ntfy');
+	await dialog.getByLabel('Server').fill('https://ntfy.sh');
+	await dialog.getByLabel('Topic').fill('not a topic');
+	await dialog.getByRole('button', { name: 'Add' }).click();
+	await expect(dialog.getByText('Up to 64 letters')).toBeVisible();
+	await dialog.getByLabel('Topic').fill('sysdeck-e2e');
+	await dialog.getByLabel('Access token').fill('tk_secret');
+	await dialog.getByRole('button', { name: 'Add' }).click();
+	await expect(dialog).toBeHidden();
+	const channel = own.getByRole('row', { name: /ntfy\.sh\/sysdeck-e2e/ });
+	await expect(channel).toBeVisible();
+	await expect(own.getByText('No channels yet')).toBeHidden();
+
+	await own.reload();
+	await channel.getByRole('button', { name: 'Open menu for ntfy' }).click();
+	await own.getByRole('button', { name: 'Edit' }).click();
+	await expect(dialog.getByLabel('Access token')).toHaveAttribute('placeholder', 'Unchanged');
+	await dialog.getByLabel('Name').fill('Phone');
+	await dialog.getByRole('button', { name: 'Save' }).click();
+	await expect(own.getByRole('cell', { name: 'Phone', exact: true })).toBeVisible();
+
+	const update = own.getByRole('switch', { name: 'An update is found' });
+	await expect(update).not.toBeChecked();
+	await update.click();
+	await own.reload();
+	await expect(update).toBeChecked();
+
+	// The CPU's: a number past the range is kept at its end, and the steppers count once let go.
+	await own.getByRole('switch', { name: 'CPU above' }).click();
+	const percent = own.getByRole('spinbutton', { name: '%' }).first();
+	const minutes = own.getByRole('spinbutton', { name: 'minutes' }).first();
+	await percent.clear();
+	await percent.pressSequentially('a1500');
+	await expect(percent).toHaveValue('150');
+	await percent.press('Enter');
+	await expect(percent).toHaveValue('100');
+	await minutes.press('ArrowUp');
+	await expect(minutes).toHaveValue('6');
+	await own.getByRole('button', { name: 'Increase' }).nth(1).click();
+	await expect(minutes).toHaveValue('7');
+	await own.reload();
+	await expect(percent).toHaveValue('100');
+	await expect(minutes).toHaveValue('7');
+
+	await own.getByRole('button', { name: 'Open menu for Phone' }).click();
+	await own.getByRole('button', { name: 'Delete' }).click();
+	await own.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+	await expect(own.getByText('No channels yet')).toBeVisible();
+	await server.stop(own);
+});
+
 test('a caret turns over while what it opens is open', async ({ page }) => {
 	await page.goto('/settings/account');
 	const trigger = page.getByRole('button', { name: 'Require password' });

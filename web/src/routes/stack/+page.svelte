@@ -43,7 +43,7 @@
 	import { live } from '#lib/live.svelte.ts';
 	import { meta } from '#lib/meta.ts';
 	import { neededBy, ownStart, unmanaged, type CardNotice } from '#lib/reasons.ts';
-	import Confirm from '#lib/components/Confirm.svelte';
+	import Dialog from '#lib/components/Dialog.svelte';
 	import CodeText from '#lib/components/CodeText.svelte';
 	import { toasts } from '#lib/toasts.svelte.ts';
 	import { convertible } from './compose.ts';
@@ -446,7 +446,7 @@
 	{/if}
 </main>
 
-<Confirm
+<Dialog
 	bind:open={restoring}
 	title={file && created(file.name)
 		? `Discard \`${fileTitle(file.name)}\`?`
@@ -458,7 +458,7 @@
 	onconfirm={() => file && discard(file.name)}
 />
 
-<Confirm
+<Dialog
 	bind:open={naming}
 	title="New file"
 	text="A container in the folder, named as the file. It is created with the next rebuild."
@@ -477,9 +477,9 @@
 	<p class="hint" class:wrong={nameProblem}>
 		{#if nameProblem}<CodeText text={nameProblem} />{:else}&nbsp;{/if}
 	</p>
-</Confirm>
+</Dialog>
 
-<Confirm
+<Dialog
 	bind:open={deleting}
 	title={`Delete \`${file ? fileTitle(file.name) : ''}\`?`}
 	text={file?.containers.length

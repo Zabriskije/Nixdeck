@@ -31,11 +31,7 @@ const step = 20 * time.Second
 func at(unit string, n int64) Entry {
 	r := rand.New(rand.NewPCG(uint64(len(unit))*7919, uint64(n)))
 	t := time.Unix(0, n*int64(step)+r.Int64N(int64(step)))
-	return Entry{Time: t, Message: line(r, short(unit), t), Cursor: strconv.FormatInt(n, 10)}
-}
-
-func short(unit string) string {
-	return strings.TrimSuffix(strings.TrimPrefix(strings.TrimPrefix(unit, "docker-"), "podman-"), ".service")
+	return Entry{Time: t, Message: line(r, systemd.DisplayName(unit), t), Cursor: strconv.FormatInt(n, 10)}
 }
 
 // past is unit's lines from line n down to since, at most count, oldest first.
@@ -115,7 +111,7 @@ func (d *Demo) follow(ctx context.Context, unit string, since time.Time, last in
 	if err != nil {
 		return Page{}, nil, err
 	}
-	name := short(unit)
+	name := systemd.DisplayName(unit)
 	// A service not running stopped a minute ago.
 	end := time.Now()
 	if state != "active" {

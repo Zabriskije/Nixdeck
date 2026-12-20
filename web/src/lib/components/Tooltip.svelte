@@ -139,6 +139,7 @@
 	}
 
 	.bubble {
+		font-variant-numeric: normal;
 		inset: auto;
 		position-area: top;
 		position-try-fallbacks:

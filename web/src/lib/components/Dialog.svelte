@@ -1,9 +1,11 @@
-<!-- Asks before an action that cannot be undone, or for what an action needs: children are the
-     fields, and the action waits until ready. -->
+<!-- A modal dialog: asks before an action that cannot be undone, or for what an action needs:
+     children are the fields, and the action waits until ready. An action that answers (submit) keeps it open until
+     it says it went through. -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import Button from '#lib/components/Button.svelte';
 	import CodeText from '#lib/components/CodeText.svelte';
+	import Spinner from '#lib/components/Spinner.svelte';
 
 	let {
 		open = $bindable(),
@@ -11,16 +13,23 @@
 		text,
 		action,
 		onconfirm,
+		submit,
 		children,
+		extra,
 		ready = true
 	}: {
 		open: boolean;
 		title: string;
-		text: string;
+		text?: string;
 		/** The confirming button's label. */
 		action: string;
-		onconfirm: () => void;
+		/** Runs once the dialog closes. */
+		onconfirm?: () => void;
+		/** Runs in its place with the dialog open, its button busy: it closes on true. */
+		submit?: () => Promise<boolean>;
 		children?: Snippet;
+		/** Buttons of its own, at the start of the row. */
+		extra?: Snippet;
 		/** The fields say what the action needs. */
 		ready?: boolean;
 	} = $props();
@@ -44,11 +53,18 @@
 		return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
 	}
 
-	function confirm(e: SubmitEvent) {
+	let busy = $state(false);
+
+	async function confirm(e: SubmitEvent) {
 		e.preventDefault();
-		if (!ready) return;
-		open = false;
-		onconfirm();
+		if (!ready || busy) return;
+		if (!submit) {
+			open = false;
+			return onconfirm?.();
+		}
+		busy = true;
+		if (await submit()) open = false;
+		busy = false;
 	}
 </script>
 
@@ -71,11 +87,14 @@
 >
 	<form onsubmit={confirm}>
 		<h2 {id}><CodeText text={title} /></h2>
-		<p><CodeText {text} /></p>
+		{#if text}<p><CodeText {text} /></p>{/if}
 		{#if children}<div class="fields">{@render children()}</div>{/if}
 		<div class="buttons">
+			{#if extra}<span class="extra">{@render extra()}</span>{/if}
 			<Button variant="outline" onclick={() => (open = false)} label="Cancel" />
-			<Button variant="primary" type="submit" disabled={!ready} label={action} />
+			<Button variant="primary" type="submit" disabled={!ready || busy} label={action}>
+				{#if busy}<Spinner />{/if}
+			</Button>
 		</div>
 	</form>
 </dialog>
@@ -126,5 +145,11 @@
 		justify-content: end;
 		gap: 0.5rem;
 		margin-top: 1.5rem;
+	}
+
+	.extra {
+		display: flex;
+		gap: 0.5rem;
+		margin-inline-end: auto;
 	}
 </style>

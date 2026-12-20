@@ -1,0 +1,178 @@
+package alerts
+
+import (
+	"testing"
+	"time"
+
+	"github.com/zabriskije/sysdeck/internal/containers"
+	"github.com/zabriskije/sysdeck/internal/images"
+	"github.com/zabriskije/sysdeck/internal/metrics"
+)
+
+// testWatcher watches with the events given, on a clock the test moves.
+func testWatcher(t *testing.T, e Events) (*watcher, chan Message, *time.Time) {
+	t.Helper()
+	a, _ := New("", nil, &fakeSender{})
+	if err := a.SetEvents(e); err != nil {
+		t.Fatal(err)
+	}
+	out := make(chan Message, 16)
+	w := newWatcher(a, "host", out)
+	now := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+	w.now = func() time.Time { return now }
+	return w, out, &now
+}
+
+func texts(out chan Message) []string {
+	var got []string
+	for {
+		select {
+		case m := <-out:
+			got = append(got, m.Text)
+		default:
+			return got
+		}
+	}
+}
+
+func reading(at time.Time, states map[string]string, running ...string) metrics.Reading {
+	r := metrics.Reading{Time: at}
+	r.States = states
+	r.Units = map[string]metrics.Usage{}
+	for _, u := range running {
+		r.Units[u] = metrics.Usage{}
+	}
+	r.System.MemoryTotal = 100
+	r.System.DiskTotal = 100
+	return r
+}
+
+func TestFailedAlertsOnceAndRecovers(t *testing.T) {
+	w, out, now := testWatcher(t, DefaultEvents)
+	const app = "docker-app.service"
+	// What holds at first does not alert.
+	w.onReading(reading(*now, map[string]string{"docker-db.service": "failed"}, app))
+	w.onReading(reading(*now, map[string]string{app: "failed", "docker-db.service": "failed"}))
+	w.onReading(reading(*now, map[string]string{app: "failed", "docker-db.service": "failed"}))
+	*now = now.Add(time.Minute)
+	w.onReading(reading(*now, nil, app))
+	if got := texts(out); len(got) != 2 || got[0] != "app failed." || got[1] != "app runs again." {
+		t.Fatalf("got %q", got)
+	}
+	// Failing again within the cooldown keeps quiet, and so does its recovery.
+	*now = now.Add(time.Minute)
+	w.onReading(reading(*now, map[string]string{app: "failed"}))
+	w.onReading(reading(*now, nil, app))
+	if got := texts(out); len(got) != 0 {
+		t.Fatalf("within the cooldown: %q", got)
+	}
+	*now = now.Add(cooldown)
+	w.onReading(reading(*now, map[string]string{app: "failed"}))
+	if got := texts(out); len(got) != 1 {
+		t.Fatalf("after the cooldown: %q", got)
+	}
+}
+
+func TestEventOffDoesNotAlert(t *testing.T) {
+	e := DefaultEvents
+	e.Failed = false
+	w, out, now := testWatcher(t, e)
+	w.onReading(reading(*now, nil))
+	w.onReading(reading(*now, map[string]string{"docker-app.service": "failed"}))
+	w.onReading(reading(*now, nil, "docker-app.service"))
+	if got := texts(out); len(got) != 0 {
+		t.Fatalf("got %q", got)
+	}
+}
+
+func TestUnhealthy(t *testing.T) {
+	w, out, now := testWatcher(t, DefaultEvents)
+	r := reading(*now, nil, "docker-app.service")
+	w.onReading(r)
+	r.Health = map[string]containers.Health{"docker-app.service": {Status: "unhealthy", Output: "curl: refused\n"}}
+	w.onReading(r)
+	r.Health = map[string]containers.Health{"docker-app.service": {Status: "healthy"}}
+	w.onReading(r)
+	got := texts(out)
+	if len(got) != 2 || got[0] != "app's health check fails: curl: refused" || got[1] != "app's health check passes again." {
+		t.Fatalf("got %q", got)
+	}
+}
+
+func TestThresholdWaitsItsMinutes(t *testing.T) {
+	e := DefaultEvents
+	e.CPU = Threshold{On: true, Above: 80, Minutes: 5}
+	e.Disk = Threshold{On: true, Above: 90}
+	w, out, now := testWatcher(t, e)
+	at := *now
+	busy := func(cpu float64, disk uint64) {
+		r := reading(at, nil)
+		r.System.CPU = cpu
+		r.System.DiskUsed = disk
+		w.onReading(r)
+		at = at.Add(time.Minute)
+	}
+	for range 5 {
+		busy(95, 10)
+	}
+	if got := texts(out); len(got) != 0 {
+		t.Fatalf("before 5 minutes: %q", got)
+	}
+	busy(95, 95)
+	got := texts(out)
+	if len(got) != 2 || got[0] != "CPU is above 80% for 5 minutes: now 95%." || got[1] != "Disk space is above 90%: now 95%." {
+		t.Fatalf("got %q", got)
+	}
+	busy(20, 95)
+	if got := texts(out); len(got) != 1 || got[0] != "CPU is back under 80%: now 20%." {
+		t.Fatalf("got %q", got)
+	}
+	// A dip starts the minutes again.
+	busy(95, 95)
+	busy(20, 95)
+	busy(95, 95)
+	if got := texts(out); len(got) != 0 {
+		t.Fatalf("after a dip: %q", got)
+	}
+}
+
+func TestTemperature(t *testing.T) {
+	e := DefaultEvents
+	e.Temp = Threshold{On: true, Above: 80, Minutes: 1}
+	w, out, now := testWatcher(t, e)
+	at := *now
+	hot := func(temp *float64) {
+		r := reading(at, nil)
+		r.System.Temp = temp
+		w.onReading(r)
+		at = at.Add(time.Minute)
+	}
+	c := func(v float64) *float64 { return &v }
+	hot(c(85))
+	hot(c(86))
+	hot(nil)
+	hot(c(60))
+	got := texts(out)
+	if len(got) != 2 || got[0] != "Temperature is above 80 °C for 1 minute: now 86 °C." || got[1] != "Temperature is back under 80 °C: now 60 °C." {
+		t.Fatalf("got %q", got)
+	}
+}
+
+func TestUpdates(t *testing.T) {
+	e := DefaultEvents
+	e.UpdateFound = true
+	w, out, _ := testWatcher(t, e)
+	w.onUpdates(images.Updates{Units: map[string]images.State{"docker-old.service": {Status: "available"}}})
+	w.onUpdates(images.Updates{Units: map[string]images.State{
+		"docker-old.service": {Status: "available"},
+		"docker-a.service":   {Status: "available", Version: "1.2"},
+		"docker-b.service":   {Status: "available"},
+	}})
+	w.onUpdates(images.Updates{Units: map[string]images.State{
+		"docker-a.service": {Status: "failed", Error: "pull denied"},
+	}})
+	got := texts(out)
+	if len(got) != 2 || got[0] != "Updates found: a (1.2), b." || got[1] != "a's update failed: pull denied" {
+		t.Fatalf("got %q", got)
+	}
+}

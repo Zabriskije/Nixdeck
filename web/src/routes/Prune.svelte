@@ -3,7 +3,7 @@
 <script lang="ts">
 	import { prunable, prune, type Prunable } from '#lib/api.ts';
 	import Button from '#lib/components/Button.svelte';
-	import Confirm from '#lib/components/Confirm.svelte';
+	import Dialog from '#lib/components/Dialog.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
 	import Tooltip from '#lib/components/Tooltip.svelte';
 	import { PruneIcon } from '#lib/icons.ts';
@@ -55,7 +55,7 @@
 		{#if busy}<Spinner />{:else}<PruneIcon />{/if}
 	</Button>
 </Tooltip>
-<Confirm
+<Dialog
 	bind:open={asking}
 	title="Clean up images?"
 	text={pruneText(list)}

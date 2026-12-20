@@ -1,0 +1,264 @@
+package alerts
+
+import (
+	"context"
+	"fmt"
+	"maps"
+	"os"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/zabriskije/sysdeck/internal/images"
+	"github.com/zabriskije/sysdeck/internal/metrics"
+	"github.com/zabriskije/sysdeck/internal/systemd"
+)
+
+// Sources are what the alerts watch; a nil one is not there.
+type Sources struct {
+	Stats interface {
+		Info(ctx context.Context) (metrics.Info, error)
+		Watch(ctx context.Context) <-chan metrics.Reading
+	}
+	Updates interface {
+		Watch(ctx context.Context) <-chan images.Updates
+	}
+}
+
+// cooldown is how long an alert keeps from sending again: a container that fails over and over
+// alerts once in it, and so does its recovery.
+const cooldown = 10 * time.Minute
+
+// watcher turns what the sources say into alerts. What holds when it starts is where it starts
+// from: it alerts on what changes.
+type watcher struct {
+	a     *Alerts
+	title string
+	out   chan<- Message
+	now   func() time.Time
+	// active holds the problems that hold, sent says which of them alerted, last when each key
+	// last alerted.
+	active map[string]bool
+	sent   map[string]bool
+	last   map[string]time.Time
+	// above holds since when each threshold is passed.
+	above map[string]time.Time
+	// The last of each source, nil before the first.
+	reading *metrics.Reading
+	updates *images.Updates
+}
+
+// Watch alerts through a on what the sources say, until ctx ends.
+func Watch(ctx context.Context, a *Alerts, src Sources) {
+	out := make(chan Message, 64)
+	w := newWatcher(a, hostname(ctx, src), out)
+	// One at a time, in order, so a recovery never arrives before its problem.
+	go func() {
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case m := <-out:
+				a.Send(ctx, m)
+			}
+		}
+	}()
+	var readings <-chan metrics.Reading
+	if src.Stats != nil {
+		readings = src.Stats.Watch(ctx)
+	}
+	var updates <-chan images.Updates
+	if src.Updates != nil {
+		updates = src.Updates.Watch(ctx)
+	}
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case r := <-readings:
+			w.onReading(r)
+		case u := <-updates:
+			w.onUpdates(u)
+		}
+	}
+}
+
+func hostname(ctx context.Context, src Sources) string {
+	if src.Stats != nil {
+		if info, err := src.Stats.Info(ctx); err == nil && info.Hostname != "" {
+			return info.Hostname
+		}
+	}
+	name, _ := os.Hostname()
+	return name
+}
+
+func newWatcher(a *Alerts, title string, out chan<- Message) *watcher {
+	return &watcher{
+		a: a, title: title, out: out, now: time.Now,
+		active: map[string]bool{}, sent: map[string]bool{}, last: map[string]time.Time{}, above: map[string]time.Time{},
+	}
+}
+
+// send alerts unless the key alerted within the cooldown, and says whether it did.
+func (w *watcher) send(key, text string, problem bool) bool {
+	now := w.now()
+	if t, ok := w.last[key]; ok && now.Sub(t) < cooldown {
+		return false
+	}
+	w.last[key] = now
+	select {
+	case w.out <- Message{Title: w.title, Text: text, Problem: problem}:
+	default:
+		// The channels fall behind: what does not fit is lost rather than block the watch.
+	}
+	return true
+}
+
+// start marks a problem as holding, alerting when on and it did not hold already.
+func (w *watcher) start(key string, on bool, text string) {
+	if w.active[key] {
+		return
+	}
+	w.active[key] = true
+	w.sent[key] = on && w.send(key, text, true)
+}
+
+// end marks it as over, alerting with text (empty: none) when its start alerted.
+func (w *watcher) end(key, text string) {
+	if !w.active[key] {
+		return
+	}
+	delete(w.active, key)
+	if w.sent[key] && text != "" {
+		w.send(key+":end", text, false)
+	}
+	delete(w.sent, key)
+}
+
+func (w *watcher) onReading(r metrics.Reading) {
+	e := w.a.Events()
+	first := w.reading == nil
+	w.reading = &r
+	for unit, state := range r.States {
+		if state == "failed" {
+			w.mark("failed:"+unit, first, e.Failed, fmt.Sprintf("%s failed.", systemd.DisplayName(unit)))
+		}
+	}
+	for unit, h := range r.Health {
+		if h.Status == "unhealthy" {
+			text := fmt.Sprintf("%s's health check fails.", systemd.DisplayName(unit))
+			if out := strings.TrimSpace(h.Output); out != "" {
+				text = fmt.Sprintf("%s's health check fails: %s", systemd.DisplayName(unit), out)
+			}
+			w.mark("unhealthy:"+unit, first, e.Unhealthy, text)
+		}
+	}
+	for key := range maps.Clone(w.active) {
+		kind, unit, ok := strings.Cut(key, ":")
+		if !ok {
+			continue
+		}
+		name := systemd.DisplayName(unit)
+		switch {
+		case kind == "failed" && r.States[unit] != "failed":
+			text := ""
+			if _, running := r.Units[unit]; running {
+				text = fmt.Sprintf("%s runs again.", name)
+			}
+			w.end(key, text)
+		case kind == "unhealthy" && r.Health[unit].Status != "unhealthy":
+			text := ""
+			if r.Health[unit].Status == "healthy" {
+				text = fmt.Sprintf("%s's health check passes again.", name)
+			}
+			w.end(key, text)
+		}
+	}
+
+	s := r.System
+	known := func(what string) bool { return !slices.Contains(s.Unknown, what) }
+	if known("cpu") {
+		w.threshold("cpu", "CPU", e.CPU, s.CPU, r.Time)
+	}
+	if known("memory") && s.MemoryTotal > 0 {
+		w.threshold("memory", "Memory", e.Memory, float64(s.Memory)/float64(s.MemoryTotal)*100, r.Time)
+	}
+	if s.Temp != nil {
+		w.threshold("temp", "Temperature", e.Temp, *s.Temp, r.Time)
+	}
+	if known("space") && s.DiskTotal > 0 {
+		w.threshold("disk", "Disk space", e.Disk, float64(s.DiskUsed)/float64(s.DiskTotal)*100, r.Time)
+	}
+}
+
+// mark starts a problem; one there at the first reading holds without alerting.
+func (w *watcher) mark(key string, first, on bool, text string) {
+	if first {
+		w.active[key] = true
+		return
+	}
+	w.start(key, on, text)
+}
+
+// threshold alerts when value stays above t for its minutes, and when it goes back under.
+func (w *watcher) threshold(key, label string, t Threshold, value float64, at time.Time) {
+	unit := "%"
+	if key == "temp" {
+		unit = " °C"
+	}
+	limit := float64(t.Above)
+	if !t.On || value <= limit {
+		delete(w.above, key)
+		w.end(key, fmt.Sprintf("%s is back under %d%s: now %.0f%s.", label, t.Above, unit, value, unit))
+		return
+	}
+	since, ok := w.above[key]
+	if !ok {
+		since = at
+		w.above[key] = at
+	}
+	if at.Sub(since) < time.Duration(t.Minutes)*time.Minute {
+		return
+	}
+	text := fmt.Sprintf("%s is above %d%s: now %.0f%s.", label, t.Above, unit, value, unit)
+	if t.Minutes > 0 {
+		minutes := "minutes"
+		if t.Minutes == 1 {
+			minutes = "minute"
+		}
+		text = fmt.Sprintf("%s is above %d%s for %d %s: now %.0f%s.", label, t.Above, unit, t.Minutes, minutes, value, unit)
+	}
+	w.start(key, true, text)
+}
+
+func (w *watcher) onUpdates(u images.Updates) {
+	e := w.a.Events()
+	prev := w.updates
+	w.updates = &u
+	if prev == nil {
+		return
+	}
+	var found []string
+	for _, unit := range slices.Sorted(maps.Keys(u.Units)) {
+		s := u.Units[unit]
+		if s.Status == prev.Units[unit].Status {
+			continue
+		}
+		name := systemd.DisplayName(unit)
+		switch s.Status {
+		case "available":
+			if s.Version != "" {
+				name += " (" + s.Version + ")"
+			}
+			found = append(found, name)
+		case "failed":
+			if e.UpdateFailed {
+				w.send("update-failed:"+unit, fmt.Sprintf("%s's update failed: %s", name, s.Error), true)
+			}
+		}
+	}
+	if len(found) > 0 && e.UpdateFound {
+		w.send("update-found:"+strings.Join(found, ","), fmt.Sprintf("Updates found: %s.", strings.Join(found, ", ")), false)
+	}
+}

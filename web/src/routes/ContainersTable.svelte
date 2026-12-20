@@ -253,7 +253,7 @@
 			{@render missing(reason, bars ? widest.memory : undefined)}
 		{/if}
 	</td>
-	<td class="col-disk tabular">
+	<td class="col-disk">
 		{#if use?.disk}
 			<Tooltip text="Read {rate(use.disk.in)} · Write {rate(use.disk.out)}">
 				<span>{rate(use.disk.in + use.disk.out)}</span>
@@ -262,7 +262,7 @@
 			{@render missing(reason)}
 		{/if}
 	</td>
-	<td class="col-net tabular">
+	<td class="col-net">
 		{#if use?.net}
 			<Tooltip text="Received {rate(use.net.in)} · Sent {rate(use.net.out)}">
 				<span>{rate(use.net.in + use.net.out)}</span>
@@ -277,7 +277,7 @@
 	<CardHead title="Containers">
 		{#if total}
 			<Tooltip text={tally([...live.units.values()], files.disabled.length, live.stats?.health)}>
-				<span class="running tabular"><ContainerIcon />{running} / {total}</span>
+				<span class="running"><ContainerIcon />{running} / {total}</span>
 			</Tooltip>
 		{/if}
 		{#snippet tools()}

@@ -8,7 +8,7 @@
 	import { displayName } from '#lib/units.ts';
 	import { updateQuestion } from '#lib/updates.ts';
 	import Button from './Button.svelte';
-	import Confirm from './Confirm.svelte';
+	import Dialog from './Dialog.svelte';
 	import Spinner from './Spinner.svelte';
 	import Tooltip from './Tooltip.svelte';
 
@@ -63,7 +63,7 @@
 			{#if updating}<Spinner />{:else}<UpdateIcon />{/if}
 		</Button>
 	</Tooltip>
-	<Confirm
+	<Dialog
 		bind:open={asking}
 		title={`Update \`${name}\`?`}
 		text={updateQuestion(states, units.length > 1)}

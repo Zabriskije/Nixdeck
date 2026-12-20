@@ -65,8 +65,8 @@
 				style:grid-column="span {layout.cells[i]?.span ?? 1}"
 			>
 				<span class="label"><stat.icon /><span class="trim-text">{stat.label}</span></span>
-				<span class="value tabular">{stat.value}</span>
-				<span class="detail tabular">{stat.detail ?? ''}</span>
+				<span class="value">{stat.value}</span>
+				<span class="detail">{stat.detail ?? ''}</span>
 				{#if stat.chart}
 					<Chart {times} span={historySpan} {...stat.chart} bind:hover />
 				{/if}

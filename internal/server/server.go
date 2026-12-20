@@ -21,9 +21,9 @@ import (
 
 // New returns the handler for the whole app: the services from units, their numbers from stats
 // (nil: not measured), their logs from logs (nil: none), their files and the rebuild from nix
-// (zero: none), the front end from ui. The API asks for a sign-in through gate (nil: it asks for
-// none).
-func New(ui fs.FS, units systemd.Manager, stats Stats, logs journal.Reader, gate *auth.Gate, proxies Proxies, nix Nix, imgs Images) http.Handler {
+// (zero: none), the alerts' settings from al (nil: none), the front end from ui. The API asks for
+// a sign-in through gate (nil: it asks for none).
+func New(ui fs.FS, units systemd.Manager, stats Stats, logs journal.Reader, gate *auth.Gate, proxies Proxies, nix Nix, imgs Images, al Alerts) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", health)
 	mux.HandleFunc("GET /api/session", session(gate))
@@ -45,6 +45,12 @@ func New(ui fs.FS, units systemd.Manager, stats Stats, logs journal.Reader, gate
 	mux.HandleFunc("PUT /api/updates/schedule", setSchedule(imgs))
 	mux.HandleFunc("GET /api/images/prunable", listPrunable(imgs))
 	mux.HandleFunc("POST /api/images/prune", prune(imgs))
+	mux.HandleFunc("GET /api/alerts", withAlerts(al, getAlerts(stats)))
+	mux.HandleFunc("PUT /api/alerts/events", withAlerts(al, setAlertEvents))
+	mux.HandleFunc("POST /api/alerts/channels", withAlerts(al, addChannel))
+	mux.HandleFunc("PUT /api/alerts/channels/{id}", withAlerts(al, updateChannel))
+	mux.HandleFunc("DELETE /api/alerts/channels/{id}", withAlerts(al, removeChannel))
+	mux.HandleFunc("POST /api/alerts/test", withAlerts(al, testChannel))
 	mux.HandleFunc("GET /api/units/{name}/logs", logsOf(units, logs, nix.Folder))
 	mux.HandleFunc("GET /api/units/{name}/logs/older", olderLogs(units, logs, nix.Folder))
 	mux.HandleFunc("GET /api/files", listFiles(nix))

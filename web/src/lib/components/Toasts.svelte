@@ -83,6 +83,7 @@
 	}
 
 	.text {
+		font-variant-numeric: normal;
 		flex: 1;
 		min-width: 0;
 		overflow-wrap: anywhere;

@@ -14,6 +14,8 @@
 		ref?: HTMLInputElement;
 		/** As wide as what it holds (a time), not as its place. */
 		fit?: boolean;
+		/** As wide as this many digits, with its padding: a number's field. */
+		chars?: number;
 	};
 	let {
 		value = $bindable(),
@@ -22,12 +24,21 @@
 		end,
 		invalid = false,
 		fit = false,
+		chars,
 		class: className = '',
 		...rest
 	}: Props = $props();
 </script>
 
-<div class="input {className}" class:fit class:with-icon={Icon} class:with-end={end}>
+<div
+	class="input {className}"
+	class:fit={fit || chars}
+	class:chars
+	class:with-icon={Icon}
+	class:with-end={end}
+>
+	<!-- As wide as that many digits in the field's own font, its padding and borders around. -->
+	{#if chars}<span class="sizer" aria-hidden="true">{'0'.repeat(chars)}</span>{/if}
 	{#if Icon}<span class="start"><Icon /></span>{/if}
 	<input bind:value bind:this={ref} aria-invalid={invalid || undefined} {...rest} />
 	{#if end}<span class="end">{@render end()}</span>{/if}
@@ -35,6 +46,11 @@
 
 <style>
 	.input {
+		--pad-start: 1rem;
+		--pad-end: 1rem;
+		--text-size: 0.875rem;
+		/* How far what is drawn at the end sits from the field's edge. */
+		--end-inset: 0.25rem;
 		position: relative;
 		/* Narrower than a field's own width, when its place is. */
 		min-width: 0;
@@ -43,13 +59,13 @@
 	input {
 		width: 100%;
 		height: var(--control-height);
-		padding: 0.5rem 1rem;
+		padding: 0.5rem var(--pad-end) 0.5rem var(--pad-start);
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-md);
 		background: var(--color-bg);
 		color: var(--color-text);
 		font: inherit;
-		font-size: 0.875rem;
+		font-size: var(--text-size);
 		text-overflow: ellipsis;
 
 		&::placeholder {
@@ -75,11 +91,36 @@
 		}
 	}
 
-	.with-icon input {
-		padding-inline-start: 2.25rem;
+	/* The field and its sizer share one cell, which the sizer's digits size: the field takes
+	   none of its own (a size each browser measures its way), only the cell's. */
+	.chars {
+		display: grid;
+
+		input,
+		.sizer {
+			grid-area: 1 / 1;
+		}
+		input {
+			width: 0;
+			min-width: 100%;
+		}
 	}
-	.with-end input {
-		padding-inline-end: 2.5rem;
+	.sizer {
+		height: 0;
+		padding-inline: var(--pad-start) var(--pad-end);
+		border-inline: 1px solid transparent;
+		overflow: hidden;
+		font-size: var(--text-size);
+		white-space: pre;
+		visibility: hidden;
+	}
+
+	.with-icon {
+		--pad-start: 2.25rem;
+	}
+	/* --end-room: what the end's content needs after the text, one small button by default. */
+	.with-end {
+		--pad-end: var(--end-room, 2.5rem);
 	}
 
 	.start,
@@ -96,6 +137,6 @@
 		pointer-events: none;
 	}
 	.end {
-		right: 0.25rem;
+		right: var(--end-inset);
 	}
 </style>

@@ -11,7 +11,7 @@
 </script>
 
 {#if units.length > 1 && running < units.length}
-	<span class="count tabular trim-text">{running}/{units.length}</span>
+	<span class="count trim-text">{running}/{units.length}</span>
 {/if}
 
 <style>

@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"maps"
 	"slices"
-	"strings"
 	"sync"
 	"time"
 )
@@ -151,7 +150,7 @@ func (d *Demo) Act(ctx context.Context, name string, a Action) error {
 		return ctx.Err()
 	}
 	if a == Restart && refusesRestart[name] {
-		return fmt.Errorf("demo: %s does not restart", strings.TrimSuffix(strings.TrimPrefix(name, "docker-"), ".service"))
+		return fmt.Errorf("demo: %s does not restart", DisplayName(name))
 	}
 	d.mu.Lock()
 	defer d.mu.Unlock()

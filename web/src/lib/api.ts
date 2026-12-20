@@ -16,6 +16,31 @@ async function failure(res: Response): Promise<string> {
 	return body?.error ?? `error ${res.status}`;
 }
 
+/** What the server refused and, when it names one, the field to correct. */
+export type Refusal = { error: string; field?: string };
+
+/** Sends body as JSON, if any: null when done, or why not. */
+async function send(method: string, path: string, body?: unknown): Promise<Refusal | null> {
+	try {
+		const res = await request(path, {
+			method,
+			...(body === undefined
+				? {}
+				: { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+		});
+		if (res.ok) return null;
+		const refusal: Partial<Refusal> | null = await res.json().catch(() => null);
+		return { error: refusal?.error ?? `error ${res.status}`, field: refusal?.field };
+	} catch {
+		return { error: 'the server did not answer' };
+	}
+}
+
+/** send, with only what went wrong. */
+async function write(method: string, path: string, body?: unknown): Promise<string | null> {
+	return (await send(method, path, body))?.error ?? null;
+}
+
 export type Unit = {
 	name: string;
 	description: string;
@@ -172,7 +197,7 @@ export type Prunable = { id: string; engine: string; name?: string; size: number
 
 /** Starts a check for updates; resolves with what went wrong, if anything. */
 export async function checkUpdates(): Promise<string | null> {
-	return post('/api/updates/check');
+	return write('POST', '/api/updates/check');
 }
 
 /** Starts a container's update; resolves with what went wrong, if anything. */
@@ -198,22 +223,7 @@ export async function prunable(): Promise<Prunable[] | string> {
 
 /** Removes the images named, those still unneeded; resolves with what went wrong, if anything. */
 export async function prune(ids: string[]): Promise<string | null> {
-	return post('/api/images/prune', { ids });
-}
-
-/** POSTs body as JSON, if any: null when done, or what went wrong. */
-async function post(path: string, body?: unknown): Promise<string | null> {
-	try {
-		const res = await request(path, {
-			method: 'POST',
-			...(body === undefined
-				? {}
-				: { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-		});
-		return res.ok ? null : failure(res);
-	} catch {
-		return 'the server did not answer';
-	}
+	return write('POST', '/api/images/prune', { ids });
 }
 
 /**
@@ -221,7 +231,7 @@ async function post(path: string, body?: unknown): Promise<string | null> {
  * job (the new state arrives on the event stream), or with what went wrong.
  */
 export async function act(name: string, action: Action): Promise<string | null> {
-	return post(`/api/units/${encodeURIComponent(name)}/${action}`);
+	return write('POST', `/api/units/${encodeURIComponent(name)}/${action}`);
 }
 
 /** A browser signed in to this machine. */
@@ -276,41 +286,18 @@ export async function updatesSchedule(): Promise<Schedule | null> {
 }
 
 /** Chooses it. Resolves with null once done, or with what went wrong. */
-export async function setUpdatesSchedule(schedule: Schedule): Promise<string | null> {
-	try {
-		const res = await request('/api/updates/schedule', {
-			method: 'PUT',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify(schedule)
-		});
-		return res.ok ? null : failure(res);
-	} catch {
-		return 'the server did not answer';
-	}
+export function setUpdatesSchedule(schedule: Schedule): Promise<string | null> {
+	return write('PUT', '/api/updates/schedule', schedule);
 }
 
 /** Chooses the timeout. Resolves with null once done, or with what went wrong. */
-export async function setSessionTimeout(timeout: Timeout): Promise<string | null> {
-	try {
-		const res = await request('/api/sessions/timeout', {
-			method: 'PUT',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ timeout })
-		});
-		return res.ok ? null : failure(res);
-	} catch {
-		return 'the server did not answer';
-	}
+export function setSessionTimeout(timeout: Timeout): Promise<string | null> {
+	return write('PUT', '/api/sessions/timeout', { timeout });
 }
 
 /** Signs one browser out. Resolves with null once done, or with what went wrong. */
-export async function endSession(id: string): Promise<string | null> {
-	try {
-		const res = await request(`/api/sessions/${encodeURIComponent(id)}`, { method: 'DELETE' });
-		return res.ok ? null : failure(res);
-	} catch {
-		return 'the server did not answer';
-	}
+export function endSession(id: string): Promise<string | null> {
+	return write('DELETE', `/api/sessions/${encodeURIComponent(id)}`);
 }
 
 /** The containers' files the app may edit, by service; null when it has no folder for them. */
@@ -444,4 +431,101 @@ export async function startRebuild(changes: Changes): Promise<Run | string> {
 	} catch {
 		return 'the server did not answer';
 	}
+}
+
+/** One thing a kind of channel asks for. A secret is never sent back: empty keeps the one there. */
+export type AlertField = {
+	key: string;
+	label: string;
+	placeholder?: string;
+	hint?: string;
+	secret?: boolean;
+	optional?: boolean;
+};
+
+/** A kind of channel: what its form asks, what it needs first (`note`) and where to read more. */
+export type AlertService = {
+	id: string;
+	label: string;
+	note?: string;
+	docs?: string;
+	fields: AlertField[];
+};
+
+/** A channel alerts go to. A declared one is the configuration's: it has no service nor fields. */
+export type AlertChannel = {
+	id: string;
+	name: string;
+	service?: string;
+	label: string;
+	destination: string;
+	fields?: Record<string, string>;
+	/** The secret fields that are set. */
+	secrets?: string[];
+	declared?: boolean;
+	/** Why the last alert through it failed. */
+	error?: string;
+};
+
+/** A number of the machine's that alerts above a percent (the temperature: °C), for some
+ * minutes. */
+export type Threshold = { on: boolean; above: number; minutes: number };
+
+export type AlertEvents = {
+	failed: boolean;
+	unhealthy: boolean;
+	updateFound: boolean;
+	updateFailed: boolean;
+	cpu: Threshold;
+	memory: Threshold;
+	temp: Threshold;
+	disk: Threshold;
+};
+
+/** temp: the machine reads a temperature; tempLimit: its sensor's, when it says one. */
+export type Alerts = {
+	channels: AlertChannel[];
+	events: AlertEvents;
+	services: AlertService[];
+	temp: boolean;
+	tempLimit?: number;
+};
+
+/** The alerts' settings; null if the server did not say. */
+export async function alerts(): Promise<Alerts | null> {
+	try {
+		const res = await request('/api/alerts');
+		return res.ok ? await res.json() : null;
+	} catch {
+		return null;
+	}
+}
+
+/** What a channel's form sends: its ID when it changes one, or when a test reuses its secrets. */
+export type ChannelDraft = {
+	id?: string;
+	name?: string;
+	service: string;
+	fields: Record<string, string>;
+};
+
+/** Keeps a channel, new or changed. Resolves with null once kept, or with what went wrong. */
+export function saveChannel(c: ChannelDraft): Promise<Refusal | null> {
+	return c.id
+		? send('PUT', `/api/alerts/channels/${encodeURIComponent(c.id)}`, c)
+		: send('POST', '/api/alerts/channels', c);
+}
+
+export function deleteChannel(id: string): Promise<Refusal | null> {
+	return send('DELETE', `/api/alerts/channels/${encodeURIComponent(id)}`);
+}
+
+/** Sends a test message: to a kept channel by its ID, or to a form's fields before they are kept. */
+export function testChannel(c: { id: string } | ChannelDraft): Promise<Refusal | null> {
+	return send('POST', '/api/alerts/test', c);
+}
+
+/** Chooses what alerts. Resolves with null once done, or with what went wrong. */
+export function setAlertEvents(events: AlertEvents): Promise<string | null> {
+	return write('PUT', '/api/alerts/events', events);
 }

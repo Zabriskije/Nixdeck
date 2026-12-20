@@ -116,7 +116,7 @@
 							{s.browser}
 							{#if s.current}<span class="badge">This browser</span>{/if}
 						</td>
-						<td class="tabular">{s.ip}</td>
+						<td>{s.ip}</td>
 						<td>{day(s.created)}</td>
 						<td>{seen(s)}</td>
 						<td class="actions">

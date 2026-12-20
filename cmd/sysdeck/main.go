@@ -17,6 +17,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/zabriskije/sysdeck/internal/alerts"
 	"github.com/zabriskije/sysdeck/internal/auth"
 	"github.com/zabriskije/sysdeck/internal/compose"
 	"github.com/zabriskije/sysdeck/internal/containers"
@@ -47,6 +48,7 @@ func main() {
 	imageList := flag.String("images", "", "each container's image, comma separated (docker-caddy.service=caddy:2,...), kept by a prune and checked for updates; the NixOS module sets it")
 	built := flag.String("built", "", "the containers whose image Nix builds, comma separated, which a rebuild updates, not a pull; the NixOS module sets it")
 	logins := flag.String("logins", "", "the registries' logins, comma separated (ghcr.io=user=file,...), the file holding the password or token; the NixOS module sets it")
+	alertChannels := flag.String("alert-channels", "", "the channels alerts go to that the configuration declares, comma separated (phone=file,...), the file holding the Shoutrrr URL; the NixOS module sets it")
 	groups := flag.String("groups", "", "the groups' targets, comma separated, which the app may start, stop and restart; the NixOS module sets it")
 	authMode := flag.String("auth", "password", "`password` to sign in with one, or none: anyone who reaches the app has full control of the containers")
 	passwordFile := flag.String("password-file", "", "`file` with the password's hash, as hash-password prints it; empty: chosen in the browser")
@@ -103,10 +105,15 @@ func main() {
 		slog.Error(meta.Name+" stopped", "error", err)
 		os.Exit(1)
 	}
+	declared, err := parseAlertChannels(*alertChannels)
+	if err != nil {
+		slog.Error(meta.Name+" stopped", "error", err)
+		os.Exit(1)
+	}
 	cfg := config{
 		listen: *listen, demo: *demo, demoEngine: *demoEngine,
 		units: list(*units), groups: list(*groups), needs: parseNeeds(*needs),
-		images: parseImages(*imageList), built: list(*built), logins: registryLogins,
+		images: parseImages(*imageList), built: list(*built), logins: registryLogins, alerts: declared,
 		flake: *flake, containersDir: *containersDir, files: *files, stateDir: *stateDir,
 		compose: compose.Options{DataDir: *dataDir, Backend: *backend},
 	}
@@ -133,6 +140,7 @@ type config struct {
 	images                      map[string]string
 	built                       []string
 	logins                      []containers.Login
+	alerts                      []alerts.Declared
 	flake, containersDir, files string
 	stateDir                    string
 	compose                     compose.Options
@@ -168,6 +176,31 @@ func parseLogins(s string) ([]containers.Login, error) {
 		logins = append(logins, containers.Login{Server: parts[0], Username: parts[1], Password: strings.TrimSpace(string(password))})
 	}
 	return logins, nil
+}
+
+// parseAlertChannels reads -alert-channels: name=file, comma separated, each URL read from its
+// file and checked.
+func parseAlertChannels(s string) ([]alerts.Declared, error) {
+	var declared []alerts.Declared
+	for entry := range strings.SplitSeq(s, ",") {
+		if entry == "" {
+			continue
+		}
+		name, file, ok := strings.Cut(entry, "=")
+		if !ok || name == "" || file == "" {
+			return nil, fmt.Errorf("-alert-channels: %q is not name=file", entry)
+		}
+		b, err := os.ReadFile(file)
+		if err != nil {
+			return nil, fmt.Errorf("-alert-channels: the URL of %s: %w", name, err)
+		}
+		url := strings.TrimSpace(string(b))
+		if err := alerts.Check(url); err != nil {
+			return nil, fmt.Errorf("-alert-channels: the URL of %s: %w", name, err)
+		}
+		declared = append(declared, alerts.Declared{Name: name, URL: url})
+	}
+	return declared, nil
 }
 
 // parseNeeds reads -needs: unit=needed+needed, comma separated.
@@ -237,9 +270,19 @@ func run(cfg config, gate *auth.Gate, proxies server.Proxies) error {
 		return fmt.Errorf("%s: %w", schedule, err)
 	}
 
+	var alertsFile string
+	if cfg.stateDir != "" {
+		alertsFile = filepath.Join(cfg.stateDir, "alerts.json")
+	}
+	al, err := alerts.New(alertsFile, cfg.alerts, alerts.Shoutrrr{})
+	if err != nil {
+		return fmt.Errorf("%s: %w", alertsFile, err)
+	}
+	go alerts.Watch(ctx, al, alerts.Sources{Stats: stats, Updates: imgs})
+
 	srv := &http.Server{
 		Addr:              cfg.listen,
-		Handler:           server.New(ui.Files(), units, stats, logs, gate, proxies, nix, imgs),
+		Handler:           server.New(ui.Files(), units, stats, logs, gate, proxies, nix, imgs, al),
 		ReadHeaderTimeout: 10 * time.Second,
 		// Requests end with the app, so the live streams close and Shutdown need not wait them out.
 		BaseContext: func(net.Listener) context.Context { return ctx },

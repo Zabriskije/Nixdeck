@@ -42,7 +42,6 @@
 			<Input
 				{id}
 				type="time"
-				class="tabular"
 				fit
 				value={d?.at ?? ''}
 				disabled={!d?.on}

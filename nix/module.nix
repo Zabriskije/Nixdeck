@@ -35,6 +35,12 @@ let
       )
     )
   );
+  # The alerts' channels the configuration declares, each URL passed to the app as a credential.
+  alertChannels = lib.imap0 (i: name: {
+    inherit name;
+    inherit (cfg.alertChannels.${name}) urlFile;
+    credential = "alert-${toString i}";
+  }) (lib.attrNames cfg.alertChannels);
   declared = cfg.passwordHash != null || cfg.passwordHashFile != null;
   passwordFile =
     if cfg.passwordHash != null then
@@ -245,6 +251,30 @@ in
       '';
     };
 
+    alertChannels = lib.mkOption {
+      type = lib.types.attrsOf (
+        lib.types.submodule {
+          options.urlFile = lib.mkOption {
+            type = lib.types.str;
+            example = "/run/secrets/sysdeck-phone";
+            description = ''
+              A file with the channel's Shoutrrr URL, as `ntfy://ntfy.sh/topic`. It holds the
+              service's token, so it can be readable by root only, for example a sops-nix or
+              agenix secret.
+            '';
+          };
+        }
+      );
+      default = { };
+      example = {
+        phone.urlFile = "/run/secrets/sysdeck-phone";
+      };
+      description = ''
+        Channels the alerts go to, by name, besides those added in the app. The app shows them
+        and sends to them, but does not change them.
+      '';
+    };
+
     containersDir = lib.mkOption {
       type = lib.types.nullOr lib.types.path;
       default = null;
@@ -330,6 +360,10 @@ in
         message = "services.sysdeck: passwordHash is the hash `sysdeck hash-password` prints, not the password.";
       }
       {
+        assertion = lib.all (c: builtins.match "[^,=]+" c.name != null) alertChannels;
+        message = "services.sysdeck: the names of alertChannels hold no `,` and no `=`.";
+      }
+      {
         assertion = cfg.auth == "password" || !declared;
         message = ''services.sysdeck: auth = "none" takes no passwordHash or passwordHashFile.'';
       }
@@ -377,6 +411,8 @@ in
                 (lib.concatStringsSep "," built)
                 "-logins"
                 (lib.concatMapStringsSep "," (l: "${l.registry}=${l.username}=%d/${l.credential}") logins)
+                "-alert-channels"
+                (lib.concatMapStringsSep "," (c: "${c.name}=%d/${c.credential}") alertChannels)
                 "-auth"
                 cfg.auth
                 "-trusted-proxies"
@@ -409,7 +445,8 @@ in
             # original.
             LoadCredential =
               lib.optional declared "password:${passwordFile}"
-              ++ map (l: "${l.credential}:${l.passwordFile}") logins;
+              ++ map (l: "${l.credential}:${l.passwordFile}") logins
+              ++ map (c: "${c.credential}:${c.urlFile}") alertChannels;
             StateDirectory = "sysdeck";
             # The journal, for the containers' logs: the app asks only for those, but the group
             # reads the whole journal. The container engines' sockets, to tell which container is
