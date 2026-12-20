@@ -94,6 +94,17 @@ test('a pill beside a title leaves the title’s line as it is', async ({ page }
 	expect(await line('grafana.nix')).toEqual(await line('caddy.nix'));
 });
 
+test('a button beside a title card’s name leaves the card as tall', async ({ page }) => {
+	// caddy has an update in the demo, so its Update button beside the name; ntfy has none.
+	const height = async (name: string, updates: number) => {
+		await page.goto(`/containers/${name}`);
+		await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Update', exact: true })).toHaveCount(updates);
+		return (await page.locator('.info-card').boundingBox())!.height;
+	};
+	expect(await height('caddy', 1)).toBe(await height('ntfy', 0));
+});
+
 test('a group’s row, open, keeps the rows’ height, its containers’ dots after the arrow', async ({
 	page
 }) => {
