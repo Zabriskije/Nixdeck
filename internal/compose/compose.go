@@ -33,6 +33,12 @@ type Options struct {
 // Convert gives the Nix file for a Compose file's text, or why it cannot. Every error is about
 // the text, said to the user.
 func Convert(ctx context.Context, text string, o Options) (string, error) {
+	if c, ok, err := fromRun(text); ok {
+		if err != nil {
+			return "", err
+		}
+		text = c
+	}
 	details := types.ConfigDetails{
 		ConfigFiles: []types.ConfigFile{{Filename: "compose.yaml", Content: []byte(text)}},
 		// No variable comes from the server's environment: those the file uses take their

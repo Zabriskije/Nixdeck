@@ -61,7 +61,9 @@ test('a bracket without its pair keeps the rebuild off', async ({ page }) => {
 	await expect(rebuild(page)).toBeDisabled();
 });
 
-test('a Compose file becomes Nix, one step to undo, or says why it cannot', async ({ page }) => {
+test('a Compose file or a docker run becomes Nix, one step to undo, or says why it cannot', async ({
+	page
+}) => {
 	const name = owned().edited;
 	await page.goto(`/stack?file=${name}.nix`);
 	await expect(editor(page)).toContainText('virtualisation.oci-containers');
@@ -86,6 +88,12 @@ test('a Compose file becomes Nix, one step to undo, or says why it cannot', asyn
 	await convert.click();
 	await expect(page.getByText('Could not convert: not supported: build in web')).toBeVisible();
 	await expect(editor(page)).toContainText('build: .');
+
+	await editor(page).click();
+	await page.keyboard.press('ControlOrMeta+A');
+	await page.keyboard.insertText('docker run -d -v ./html:/html nginx');
+	await convert.click();
+	await expect(editor(page)).toContainText(`/srv/${name}/html:/html`);
 });
 
 test('Edit opens the container’s file', async ({ page }) => {

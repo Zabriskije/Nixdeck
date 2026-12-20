@@ -1,15 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { isCompose } from './compose.ts';
+import { convertible } from './compose.ts';
 
-describe('isCompose', () => {
+describe('convertible', () => {
 	it('finds `services:` at the top level', () => {
-		expect(isCompose('services:\n  web:\n    image: nginx\n')).toBe(true);
-		expect(isCompose('name: app\nservices :\n  web: {}\n')).toBe(true);
+		expect(convertible('services:\n  web:\n    image: nginx\n')).toBe(true);
+		expect(convertible('name: app\nservices :\n  web: {}\n')).toBe(true);
+	});
+
+	it('finds a `docker run` as a guide gives it', () => {
+		expect(convertible('docker run -d nginx')).toBe(true);
+		expect(convertible('# first\n$ sudo podman container create \\\n  nginx')).toBe(true);
 	});
 
 	it('leaves Nix and nested keys alone', () => {
-		expect(isCompose('{ ... }:\n{\n  services.sysdeck.enable = true;\n}\n')).toBe(false);
-		expect(isCompose('x:\n  services:\n')).toBe(false);
-		expect(isCompose(undefined)).toBe(false);
+		expect(convertible('{ ... }:\n{\n  services.sysdeck.enable = true;\n}\n')).toBe(false);
+		expect(convertible('x:\n  services:\n')).toBe(false);
+		expect(convertible('# see docker run docs\n{ }')).toBe(false);
+		expect(convertible('docker runner')).toBe(false);
+		expect(convertible(undefined)).toBe(false);
 	});
 });

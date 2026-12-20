@@ -46,7 +46,7 @@
 	import Confirm from '#lib/components/Confirm.svelte';
 	import CodeText from '#lib/components/CodeText.svelte';
 	import { toasts } from '#lib/toasts.svelte.ts';
-	import { isCompose } from './compose.ts';
+	import { convertible } from './compose.ts';
 	import { loadDrafts, skeleton, storeDrafts, validName, type Draft } from './drafts.ts';
 	import NixEditor from './NixEditor.svelte';
 	import Rebuild from './Rebuild.svelte';
@@ -427,7 +427,7 @@
 									readonly={deleted(file.name)}
 								/>
 							{/key}
-							{#if isCompose(text(file.name)) && !deleted(file.name)}
+							{#if convertible(text(file.name)) && !deleted(file.name)}
 								<Button
 									class="card-corner"
 									floating
