@@ -15,6 +15,8 @@
 		onchange?: (value: T) => void;
 		/** Draws a choice, in the list and as the one chosen, in place of its label. */
 		option?: Snippet<[T]>;
+		/** As wide as its longest label, not as its place. */
+		fit?: boolean;
 	};
 	let {
 		value = $bindable(),
@@ -23,7 +25,8 @@
 		labelledby,
 		disabled = false,
 		onchange,
-		option
+		option,
+		fit = false
 	}: Props = $props();
 
 	const uid = $props.id();
@@ -65,6 +68,7 @@
 	bind:this={trigger}
 	type="button"
 	class="trigger"
+	class:fit
 	{id}
 	{disabled}
 	aria-labelledby={labelledby}
@@ -73,9 +77,14 @@
 	popovertarget="select-{uid}"
 	style:anchor-name="--select-{uid}"
 >
-	{#if option && value !== null}<span class="option">{@render option(value)}</span>{:else}<span
-			class="ellipsis">{label}</span
-		>{/if}
+	{#if option && value !== null}<span class="option">{@render option(value)}</span>{:else if fit}
+		<!-- Every label in one place, only the chosen one seen: the widest sets the width. -->
+		<span class="labels"
+			>{#each options as [v, text] (v)}<span aria-hidden={v !== value} class:hidden={v !== value}
+					>{text}</span
+				>{/each}{#if value === null}<span>{label}</span>{/if}</span
+		>
+	{:else}<span class="ellipsis">{label}</span>{/if}
 	<Caret />
 </button>
 <div
@@ -131,12 +140,32 @@
 			cursor: default;
 			opacity: 0.5;
 		}
+		&.fit {
+			width: max-content;
+			max-width: 100%;
+		}
 		:global(.icon) {
 			flex: none;
 			font-size: 1rem;
 		}
 		:global(.caret) {
 			color: var(--color-muted);
+		}
+	}
+
+	.labels {
+		display: grid;
+		min-width: 0;
+		/* An item in the list keeps 0.25rem more around its text than the trigger (the list's
+		   padding and --item-inset, against the trigger's padding), so its longest fits on a line. */
+		padding-inline-end: 0.25rem;
+
+		> * {
+			grid-area: 1 / 1;
+			white-space: nowrap;
+		}
+		.hidden {
+			visibility: hidden;
 		}
 	}
 

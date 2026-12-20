@@ -19,6 +19,7 @@
 	import { LockIcon, SignOutIcon } from '#lib/icons.ts';
 	import { now } from '#lib/now.svelte.ts';
 	import { session } from '#lib/session.svelte.ts';
+	import Setting from '../Setting.svelte';
 
 	let list = $state<SessionView[] | null>(null);
 	let failed = $state<string | null>(null);
@@ -180,17 +181,14 @@
 		</form>
 	{/if}
 
-	<div class="timeout stack">
-		<span id="timeout-label" class="label">Require password</span>
-		<Select
-			labelledby="timeout-label"
-			bind:value={timeout}
-			options={timeouts}
-			disabled={!timeout}
-			onchange={saveTimeout}
-		/>
-	</div>
-	{#if timeoutError}<p class="error">Could not save it: {timeoutError}.</p>{/if}
+	<!-- Drawn once it is known, so it does not show empty first. -->
+	{#if timeout}<div class="timeout">
+			<Setting label="Require password" error={timeoutError}>
+				{#snippet children(id)}
+					<Select {id} fit bind:value={timeout} options={timeouts} onchange={saveTimeout} />
+				{/snippet}
+			</Setting>
+		</div>{/if}
 {/if}
 
 <style>
@@ -227,24 +225,12 @@
 	}
 
 	.timeout {
-		gap: 0.5rem;
-		max-width: 21.5em;
 		margin-top: 1.5rem;
-
-		.label {
-			font-size: 0.875rem;
-			font-weight: 500;
-		}
 	}
 
 	.error {
 		margin-bottom: 1rem;
 		color: var(--color-crit);
-	}
-
-	/* Last in the card, so the card's padding is the space below. */
-	.timeout + .error {
-		margin: 0.5rem 0 0;
 	}
 
 	th,

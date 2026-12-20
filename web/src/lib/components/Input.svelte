@@ -12,6 +12,8 @@
 		invalid?: boolean;
 		/** The input element itself. */
 		ref?: HTMLInputElement;
+		/** As wide as what it holds (a time), not as its place. */
+		fit?: boolean;
 	};
 	let {
 		value = $bindable(),
@@ -19,12 +21,13 @@
 		icon: Icon,
 		end,
 		invalid = false,
+		fit = false,
 		class: className = '',
 		...rest
 	}: Props = $props();
 </script>
 
-<div class="input {className}" class:with-icon={Icon} class:with-end={end}>
+<div class="input {className}" class:fit class:with-icon={Icon} class:with-end={end}>
 	{#if Icon}<span class="start"><Icon /></span>{/if}
 	<input bind:value bind:this={ref} aria-invalid={invalid || undefined} {...rest} />
 	{#if end}<span class="end">{@render end()}</span>{/if}
@@ -56,8 +59,19 @@
 			outline: 2px solid var(--color-ring);
 			outline-offset: 2px;
 		}
+		&:disabled {
+			opacity: 0.5;
+		}
 		&[aria-invalid] {
 			border-color: var(--color-crit);
+		}
+	}
+
+	.fit {
+		width: max-content;
+
+		input {
+			width: auto;
 		}
 	}
 
