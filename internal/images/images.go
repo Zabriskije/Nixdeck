@@ -8,6 +8,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"maps"
 	"net"
@@ -369,13 +370,43 @@ func (m *Manager) Prunable(ctx context.Context) ([]Prunable, error) {
 	return out, nil
 }
 
-// Prune removes the images ids names that are still prunable, and says how much room they held.
+// NotRemoved is the images a prune could not remove, each with why.
+type NotRemoved struct {
+	Images []Prunable
+	Err    error
+}
+
+// Error names them as the user reads it, between backticks, counting those without a name.
+func (e *NotRemoved) Error() string {
+	var parts []string
+	untagged := 0
+	for _, p := range e.Images {
+		if p.Name == "" {
+			untagged++
+			continue
+		}
+		parts = append(parts, "`"+p.Name+"`")
+	}
+	switch {
+	case untagged == 1:
+		parts = append(parts, "1 untagged image")
+	case untagged > 1:
+		parts = append(parts, fmt.Sprintf("%d untagged images", untagged))
+	}
+	return "could not remove " + strings.Join(parts, ", ")
+}
+
+func (e *NotRemoved) Unwrap() error { return e.Err }
+
+// Prune removes the images ids names that are still prunable, and says how much room they held;
+// those it could not remove are a *NotRemoved.
 func (m *Manager) Prune(ctx context.Context, ids []string) (int64, error) {
 	list, err := m.Prunable(ctx)
 	if err != nil {
 		return 0, err
 	}
 	var freed int64
+	var failed []Prunable
 	var errs []error
 	for _, p := range list {
 		if !slices.Contains(ids, p.ID) {
@@ -386,10 +417,14 @@ func (m *Manager) Prune(ctx context.Context, ids []string) (int64, error) {
 		case err == nil:
 			freed += p.Size
 		case !errors.Is(err, containers.ErrInUse):
+			failed = append(failed, p)
 			errs = append(errs, err)
 		}
 	}
-	return freed, errors.Join(errs...)
+	if failed != nil {
+		return freed, &NotRemoved{Images: failed, Err: errors.Join(errs...)}
+	}
+	return freed, nil
 }
 
 // engineOf is the engine of unit, by how its name starts.

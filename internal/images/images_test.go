@@ -26,6 +26,8 @@ type engine struct {
 	removed []string
 	// pulls is what a pull of a name makes of it.
 	pulls map[string]containers.LocalImage
+	// broken is the images whose removal fails.
+	broken map[string]bool
 }
 
 func (e *engine) Image(_ context.Context, ref string) (containers.LocalImage, error) {
@@ -67,6 +69,9 @@ func (e *engine) RemoveImage(_ context.Context, id string, _ bool) error {
 	if e.busy > 0 {
 		e.busy--
 		return containers.ErrInUse
+	}
+	if e.broken[id] {
+		return errors.New("broken")
 	}
 	e.removed = append(e.removed, id)
 	return nil
@@ -329,5 +334,20 @@ func TestPrunableKeepsWhatAContainerNeeds(t *testing.T) {
 	}
 	if freed != 30 || !slices.Equal(e.removedIDs(), []string{"old"}) {
 		t.Errorf("freed %d removing %v, want 30 removing old", freed, e.removedIDs())
+	}
+
+	// Those it could not remove are named, those without a name counted.
+	e.broken = map[string]bool{"big": true, "small": true}
+	_, err = m.Prune(ctx, []string{"big", "small"})
+	nr, ok := errors.AsType[*NotRemoved](err)
+	if !ok || len(nr.Images) != 2 {
+		t.Fatalf("prune with two broken: %v, want both not removed", err)
+	}
+	if want := "could not remove 2 untagged images"; nr.Error() != want {
+		t.Errorf("said %q, want %q", nr.Error(), want)
+	}
+	named := NotRemoved{Images: []Prunable{{Name: "nginx:1.25"}, {}}}
+	if want := "could not remove `nginx:1.25`, 1 untagged image"; named.Error() != want {
+		t.Errorf("said %q, want %q", named.Error(), want)
 	}
 }

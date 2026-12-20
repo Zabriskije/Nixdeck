@@ -60,6 +60,16 @@ func TestImagesUpdateAndPrune(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &freed); err != nil || freed.Freed != list[0].Size {
 		t.Errorf("pruned %s, want %d freed", rec.Body, list[0].Size)
 	}
+	// The demo never removes postgres:15: its name comes back.
+	for _, p := range list {
+		if p.Name == "postgres:15" {
+			body, _ := json.Marshal(map[string][]string{"ids": {p.ID}})
+			rec := post(t, h, "/api/images/prune", string(body))
+			if rec.Code != http.StatusBadGateway || !strings.Contains(rec.Body.String(), "could not remove `postgres:15`") {
+				t.Errorf("pruned postgres:15: %d %s, want 502 naming it", rec.Code, rec.Body)
+			}
+		}
+	}
 	if rec := post(t, h, "/api/images/prune", "not json"); rec.Code != http.StatusBadRequest {
 		t.Errorf("a body not JSON: %d, want 400", rec.Code)
 	}

@@ -89,7 +89,11 @@ func prune(imgs Images) http.HandlerFunc {
 		freed, err := imgs.Prune(r.Context(), body.IDs)
 		if err != nil {
 			slog.Error("prune the images", "error", err)
-			writeJSON(w, http.StatusBadGateway, map[string]any{"error": "some images could not be removed", "freed": freed})
+			msg := "Docker or Podman did not answer"
+			if nr, ok := errors.AsType[*images.NotRemoved](err); ok {
+				msg = nr.Error()
+			}
+			writeJSON(w, http.StatusBadGateway, map[string]any{"error": msg, "freed": freed})
 			return
 		}
 		writeJSON(w, http.StatusOK, map[string]int64{"freed": freed})
