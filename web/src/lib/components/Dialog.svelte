@@ -100,11 +100,12 @@
 </dialog>
 
 <style>
-	/* Centered above the window's bottom fifth, so a little above the middle, and never past its
-	   room there: what does not fit scrolls. */
+	/* A little above the middle: its point at 40% of its height on the window's at 40%. As tall as
+	   the window, it is 1rem from either edge, about; what does not fit then scrolls. */
 	dialog {
-		inset-block: 1rem calc(20dvh + 1rem);
-		max-height: calc(100dvh - 20dvh - 2rem);
+		inset-block: 40% auto;
+		translate: 0 -40%;
+		max-height: calc(100dvh - 2rem);
 		width: min(24rem, calc(100vw - 2rem));
 		padding: var(--card-padding);
 		border: 1px solid var(--color-border);

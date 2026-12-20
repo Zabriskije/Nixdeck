@@ -24,7 +24,6 @@
 		title,
 		facts,
 		notices = [],
-		href,
 		lead,
 		after,
 		end,
@@ -33,8 +32,6 @@
 		pending
 	}: {
 		title: string;
-		/** Where the title leads, if anywhere. */
-		href?: string;
 		facts: Fact[];
 		/** Each whole on its lines under the facts, in this order (names between backticks show as
 		 *  code); an undefined one is left out. */
@@ -107,8 +104,7 @@
 		<svelte:element this={`h${level}`} class="heading" bind:this={heading}>
 			{#if lead}{@render lead()}{/if}<span class="title"
 				><Tooltip whole={title} text={pending && pendingText(pending)}
-					><span class="trim-text-x ellipsis {pending ? `pending-${pending}` : ''}"
-						>{#if href}<a {href}>{title}</a>{:else}{title}{/if}</span
+					><span class="trim-text-x ellipsis {pending ? `pending-${pending}` : ''}">{title}</span
 					></Tooltip
 				></span
 			>{#if pending}<span class="sr-only">{pendingText(pending)}</span
@@ -212,11 +208,6 @@
 		.title {
 			display: flex;
 			min-width: 0;
-		}
-
-		a {
-			color: inherit;
-			text-decoration: none;
 		}
 	}
 

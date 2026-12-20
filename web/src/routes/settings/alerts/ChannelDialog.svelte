@@ -180,9 +180,6 @@
 		a {
 			display: block;
 			width: fit-content;
-			color: var(--color-text);
-			text-decoration: underline;
-			text-underline-offset: 0.2em;
 		}
 	}
 

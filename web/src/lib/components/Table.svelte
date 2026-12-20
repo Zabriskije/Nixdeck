@@ -33,7 +33,9 @@
 		display: grid;
 		place-items: center;
 		height: 9.25rem;
+		padding-inline: var(--card-padding);
 		font-size: 0.875rem;
+		text-align: center;
 	}
 
 	table {
