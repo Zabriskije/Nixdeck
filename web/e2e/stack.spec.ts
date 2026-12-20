@@ -61,6 +61,33 @@ test('a bracket without its pair keeps the rebuild off', async ({ page }) => {
 	await expect(rebuild(page)).toBeDisabled();
 });
 
+test('a Compose file becomes Nix, one step to undo, or says why it cannot', async ({ page }) => {
+	const name = owned().edited;
+	await page.goto(`/stack?file=${name}.nix`);
+	await expect(editor(page)).toContainText('virtualisation.oci-containers');
+	const convert = page.getByRole('button', { name: 'Convert to Nix' });
+	await expect(convert).toHaveCount(0);
+
+	await editor(page).click();
+	await page.keyboard.press('ControlOrMeta+A');
+	await page.keyboard.insertText(
+		'services:\n  web:\n    image: nginx\n    volumes: [./html:/usr/share/nginx/html]\n'
+	);
+	await convert.click();
+	await expect(editor(page)).toContainText(`containers.${name} = {`);
+	await expect(editor(page)).toContainText(`/srv/${name}/html:/usr/share/nginx/html`);
+	await expect(convert).toHaveCount(0);
+	await editor(page).click();
+	await page.keyboard.press('ControlOrMeta+Z');
+	await expect(editor(page)).toContainText('image: nginx');
+
+	await page.keyboard.press('ControlOrMeta+A');
+	await page.keyboard.insertText('services:\n  web:\n    build: .\n');
+	await convert.click();
+	await expect(page.getByText('Could not convert: not supported: build in web')).toBeVisible();
+	await expect(editor(page)).toContainText('build: .');
+});
+
 test('Edit opens the container’s file', async ({ page }) => {
 	await page.goto('/');
 	const caddy = row(page, 'caddy');

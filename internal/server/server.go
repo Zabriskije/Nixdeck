@@ -51,6 +51,7 @@ func New(ui fs.FS, units systemd.Manager, stats Stats, logs journal.Reader, gate
 	mux.HandleFunc("GET /api/folder", listFolder(nix))
 	mux.HandleFunc("GET /api/folder/{file}", readFolderFile(nix))
 	mux.HandleFunc("POST /api/check", checkFile(nix))
+	mux.HandleFunc("POST /api/convert", convertCompose(nix))
 	mux.HandleFunc("POST /api/rebuild", startRebuild(nix))
 	mux.HandleFunc("GET /api/rebuild", followRebuild(nix))
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {

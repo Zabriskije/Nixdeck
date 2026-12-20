@@ -177,6 +177,15 @@ hr {
 	white-space: nowrap;
 }
 
+/* A button over a card's top end corner, its icon on the card's padding. The card is the
+   positioned one. */
+.card-corner {
+	position: absolute;
+	top: calc(var(--card-padding) - 0.375rem);
+	inset-inline-end: calc(var(--card-padding) - 0.375rem);
+	z-index: 1;
+}
+
 /* Read by screen readers, not drawn. */
 
 .sr-only {

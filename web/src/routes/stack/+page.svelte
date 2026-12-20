@@ -4,6 +4,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import {
+		convertCompose,
 		readFolderFile,
 		startRebuild,
 		type Changes,
@@ -30,6 +31,7 @@
 	import {
 		AlertIcon,
 		ContainerFileIcon,
+		ConvertIcon,
 		ContainerIcon,
 		ContainerMultiIcon,
 		DeleteIcon,
@@ -43,6 +45,8 @@
 	import { neededBy, ownStart, unmanaged, type CardNotice } from '#lib/reasons.ts';
 	import Confirm from '#lib/components/Confirm.svelte';
 	import CodeText from '#lib/components/CodeText.svelte';
+	import { toasts } from '#lib/toasts.svelte.ts';
+	import { isCompose } from './compose.ts';
 	import { loadDrafts, skeleton, storeDrafts, validName, type Draft } from './drafts.ts';
 	import NixEditor from './NixEditor.svelte';
 	import Rebuild from './Rebuild.svelte';
@@ -155,6 +159,26 @@
 		if (created(name)) change(name, { text: value });
 		else if (value === saved[name]) change(name, { text: undefined, base: undefined });
 		else change(name, { text: value, base: saved[name] });
+	}
+
+	let converting = $state(false);
+	/** Replaces a file's Compose text with its Nix: undone as any edit. */
+	async function convert(name: string) {
+		if (converting) return;
+		converting = true;
+		const got = await convertCompose(text(name) ?? '', name);
+		converting = false;
+		if (typeof got === 'string') {
+			toasts.say({
+				key: 'convert',
+				kind: 'error',
+				icon: ConvertIcon,
+				text: `Could not convert: ${got}`
+			});
+			return;
+		}
+		toasts.close('convert');
+		setText(name, got.content);
 	}
 
 	const chosen = (f: FolderFile) => drafts[f.name]?.state ?? f.state;
@@ -403,6 +427,16 @@
 									readonly={deleted(file.name)}
 								/>
 							{/key}
+							{#if isCompose(text(file.name)) && !deleted(file.name)}
+								<Button
+									class="card-corner"
+									floating
+									disabled={converting}
+									onclick={() => convert(file.name)}
+									label="Convert to Nix"
+									>{#if converting}<Spinner />{:else}<ConvertIcon />{/if}</Button
+								>
+							{/if}
 						{/if}
 						<Rebuild bind:run bind:closed={outputClosed} />
 					</Card>

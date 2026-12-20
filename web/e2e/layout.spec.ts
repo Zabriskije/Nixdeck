@@ -1,6 +1,6 @@
 // Where things sit and how big they are, measured: never a comparison of screenshots.
 import type { Locator, Page } from '@playwright/test';
-import { expect, holdBack, row, test } from './fixtures.ts';
+import { expect, holdBack, owned, row, test } from './fixtures.ts';
 
 const pages: [string, (page: Page) => Locator][] = [
 	['/', (page) => page.getByRole('link', { name: 'caddy', exact: true })],
@@ -386,4 +386,19 @@ test('the settings list their sections beside the page, and as a choice above it
 	await page.getByRole('option', { name: 'Images' }).click();
 	await expect(page).toHaveURL(/\/settings\/images$/);
 	await expect(card.getByRole('heading', { name: 'Images', level: 2 })).toBeVisible();
+});
+
+test('Convert to Nix sits in the editor card’s top end corner', async ({ page }) => {
+	await page.goto(`/stack?file=${owned().edited}.nix`);
+	const editor = page.locator('.cm-content');
+	await expect(editor).toContainText('virtualisation.oci-containers');
+	await editor.click();
+	await page.keyboard.press('ControlOrMeta+A');
+	await page.keyboard.insertText('services:\n  web:\n    image: nginx\n');
+	const button = (await page.getByRole('button', { name: 'Convert to Nix' }).boundingBox())!;
+	const card = (await page.locator('.edit-file').boundingBox())!;
+	const end = card.x + card.width - (button.x + button.width);
+	const top = button.y - card.y;
+	expect(end).toBeGreaterThan(0);
+	expect(top).toBeCloseTo(end, 0);
 });

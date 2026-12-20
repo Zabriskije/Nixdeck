@@ -275,6 +275,17 @@ in
       description = "With `sysdeck.lib.containers`: the folder of the flake to rebuild the system from.";
     };
 
+    dataDir = lib.mkOption {
+      type = lib.types.str;
+      default = "/srv";
+      example = "/home/alice/containers";
+      description = ''
+        With `sysdeck.lib.containers`: where a Docker Compose file converted in the app puts its
+        containers' data. Its relative paths start from `<dataDir>/<project>`, the project being
+        the file's `name`, or else the Nix file's.
+      '';
+    };
+
     host = lib.mkOption {
       type = lib.types.str;
       default = config.networking.hostName;
@@ -301,6 +312,10 @@ in
       {
         assertion = !manages || (cfg.user != null && cfg.flake != null);
         message = "services.sysdeck: sysdeck.lib.containers needs services.sysdeck.user and services.sysdeck.flake: the user who owns the folder, and the flake's folder.";
+      }
+      {
+        assertion = lib.hasPrefix "/" cfg.dataDir;
+        message = ''services.sysdeck: dataDir is an absolute path, like "/srv".'';
       }
       {
         assertion = !manages || lib.hasPrefix "/" cfg.flake;
@@ -366,6 +381,8 @@ in
                 cfg.auth
                 "-trusted-proxies"
                 (lib.concatStringsSep "," cfg.trustedProxies)
+                "-backend"
+                oci.backend
                 "-state-dir"
                 "%S/sysdeck"
               ]
@@ -382,6 +399,8 @@ in
                 (pkgs.writeText "sysdeck-files.json" (builtins.toJSON files))
                 "-groups"
                 (lib.concatStringsSep "," groups)
+                "-data-dir"
+                cfg.dataDir
               ]
             );
             DynamicUser = !manages;

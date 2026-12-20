@@ -1,6 +1,12 @@
 <!-- A Nix file in CodeMirror, in the app's colors and font. -->
 <script lang="ts">
-	import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
+	import {
+		defaultKeymap,
+		history,
+		historyKeymap,
+		indentWithTab,
+		isolateHistory
+	} from '@codemirror/commands';
 	import {
 		HighlightStyle,
 		indentUnit,
@@ -199,11 +205,15 @@
 		view?.dispatch({ effects: locked.reconfigure(lock(on)) });
 	});
 
-	// A value set from outside, such as the file restored, replaces the text.
+	// A value set from outside, such as the file restored or converted, replaces the text: one step
+	// of its own to undo.
 	$effect(() => {
 		const text = value;
 		if (view && text !== view.state.doc.toString())
-			view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text } });
+			view.dispatch({
+				changes: { from: 0, to: view.state.doc.length, insert: text },
+				annotations: isolateHistory.of('full')
+			});
 	});
 
 	function editor(node: HTMLElement) {

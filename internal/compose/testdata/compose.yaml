@@ -1,0 +1,9 @@
+name: stack
+services:
+  web:
+    image: ticker:latest
+    depends_on: [db]
+    restart: unless-stopped
+    volumes: [./data:/data]
+  db:
+    image: ticker:latest

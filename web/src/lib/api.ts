@@ -400,6 +400,24 @@ export async function checkNix(content: string): Promise<Problem | null | undefi
 	}
 }
 
+/** A Docker Compose file's text as a Nix file, named as the file it goes in unless the text names
+ *  its project: the Nix text, or why it cannot be. */
+export async function convertCompose(
+	content: string,
+	name: string
+): Promise<{ content: string } | string> {
+	try {
+		const res = await request('/api/convert', {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ content, name })
+		});
+		return res.ok ? res.json() : failure(res);
+	} catch {
+		return 'the server did not answer';
+	}
+}
+
 /** A rebuild of the system: how it went and when it started (ms since 1970, 0: never). */
 export type Run = { state: 'idle' | 'running' | 'succeeded' | 'failed'; started: number };
 

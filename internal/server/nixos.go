@@ -6,8 +6,10 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
+	"github.com/zabriskije/sysdeck/internal/compose"
 	"github.com/zabriskije/sysdeck/internal/journal"
 	"github.com/zabriskije/sysdeck/internal/nixos"
 	"github.com/zabriskije/sysdeck/internal/systemd"
@@ -20,6 +22,9 @@ type Nix struct {
 	Folder  nixos.Folder
 	Check   nixos.Checker
 	Rebuild nixos.Rebuilder
+	// Compose is what a Compose file converted takes beside its text and name: where its data go,
+	// and the containers' engine.
+	Compose compose.Options
 }
 
 func (n Nix) on() bool {
@@ -80,6 +85,32 @@ func checkFile(n Nix) http.HandlerFunc {
 			return
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"problem": problem})
+	}
+}
+
+// convertCompose answers a Compose file's text as a Nix file, {"content": "..."}, or why it
+// cannot be, 422 {"error": "..."}. The Nix file's name names the project when the text does not.
+func convertCompose(n Nix) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if nixOff(w, n) {
+			return
+		}
+		var body struct {
+			Content *string `json:"content"`
+			Name    string  `json:"name"`
+		}
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxFile)).Decode(&body); err != nil || body.Content == nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "content: the Compose file's text, up to 1 MiB; name: the Nix file's"})
+			return
+		}
+		o := n.Compose
+		o.Name = strings.TrimSuffix(body.Name, ".nix")
+		out, err := compose.Convert(r.Context(), *body.Content, o)
+		if err != nil {
+			writeJSON(w, http.StatusUnprocessableEntity, map[string]string{"error": err.Error()})
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]string{"content": out})
 	}
 }
 

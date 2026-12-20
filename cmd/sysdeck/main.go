@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/zabriskije/sysdeck/internal/auth"
+	"github.com/zabriskije/sysdeck/internal/compose"
 	"github.com/zabriskije/sysdeck/internal/containers"
 	"github.com/zabriskije/sysdeck/internal/images"
 	"github.com/zabriskije/sysdeck/internal/journal"
@@ -53,6 +54,8 @@ func main() {
 	containersDir := flag.String("containers-dir", "", "`folder` of the containers' Nix files the app may edit and apply, from where the flake's copy in the store starts; empty: none (the NixOS module sets it)")
 	files := flag.String("files", "", "`file` naming each editable container's Nix file, a JSON object from service to file; the NixOS module writes it")
 	flake := flag.String("flake", "", "`folder` of the flake the system is built from, which -containers-dir and -files are in")
+	dataDir := flag.String("data-dir", "/srv", "`folder` a Compose file converted in the editor puts its data in: its relative paths start from <folder>/<project>; the NixOS module sets it")
+	backend := flag.String("backend", "docker", "the containers' engine, docker or podman, as virtualisation.oci-containers.backend; the NixOS module sets it")
 	stateDir := flag.String("state-dir", "", "`folder` the app keeps its data in, so sign-ins and a password chosen in the browser outlive a restart")
 	flag.Usage = func() {
 		out := flag.CommandLine.Output()
@@ -86,6 +89,14 @@ func main() {
 		slog.Error(meta.Name + " stopped: -demo-engine is stopped, denied or failed, and goes with -demo")
 		os.Exit(1)
 	}
+	if *backend != "docker" && *backend != "podman" {
+		slog.Error(meta.Name + " stopped: -backend is docker or podman")
+		os.Exit(1)
+	}
+	if !filepath.IsAbs(*dataDir) {
+		slog.Error(meta.Name + " stopped: -data-dir is an absolute path")
+		os.Exit(1)
+	}
 	list := func(s string) []string { return strings.FieldsFunc(s, func(r rune) bool { return r == ',' }) }
 	registryLogins, err := parseLogins(*logins)
 	if err != nil {
@@ -97,6 +108,7 @@ func main() {
 		units: list(*units), groups: list(*groups), needs: parseNeeds(*needs),
 		images: parseImages(*imageList), built: list(*built), logins: registryLogins,
 		flake: *flake, containersDir: *containersDir, files: *files, stateDir: *stateDir,
+		compose: compose.Options{DataDir: *dataDir, Backend: *backend},
 	}
 	if err := run(cfg, gate, proxies); err != nil {
 		slog.Error(meta.Name+" stopped", "error", err)
@@ -123,6 +135,7 @@ type config struct {
 	logins                      []containers.Login
 	flake, containersDir, files string
 	stateDir                    string
+	compose                     compose.Options
 }
 
 // parseImages reads -images: unit=image, comma separated.
@@ -180,7 +193,7 @@ func run(cfg config, gate *auth.Gate, proxies server.Proxies) error {
 	var runner images.Runner
 	if cfg.demo {
 		n := nixos.NewDemo()
-		nix = server.Nix{Files: n, Folder: n, Check: n, Rebuild: n}
+		nix = server.Nix{Files: n, Folder: n, Check: n, Rebuild: n, Compose: cfg.compose}
 		units = systemd.NewDemo(ctx, time.Second)
 		logs = journal.NewDemo(units)
 		d := metrics.NewDemo(ctx, units, 2*time.Second)
@@ -202,7 +215,7 @@ func run(cfg config, gate *auth.Gate, proxies server.Proxies) error {
 			if err != nil {
 				return err
 			}
-			nix = server.Nix{Files: dir, Folder: dir, Check: nixos.Parser{}, Rebuild: nixos.NewRebuild(bus)}
+			nix = server.Nix{Files: dir, Folder: dir, Check: nixos.Parser{}, Rebuild: nixos.NewRebuild(bus), Compose: cfg.compose}
 		}
 		engines := containers.System()
 		src := metrics.NewLinux(ctx, os.DirFS("/"), units, engines, 2*time.Second)

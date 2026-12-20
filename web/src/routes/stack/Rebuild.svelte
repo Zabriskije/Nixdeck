@@ -83,7 +83,7 @@ it in view; once it ends, it can be closed. -->
 		</LogLines>
 		{#if run.state !== 'running'}
 			<Button
-				class="close"
+				class="card-corner"
 				size="square"
 				floating
 				aria-label="Close"
@@ -101,13 +101,6 @@ it in view; once it ends, it can be closed. -->
 		inset: 0;
 		z-index: 2;
 		background: var(--color-card);
-
-		:global(.close) {
-			position: absolute;
-			top: calc(var(--card-padding) - 0.375rem);
-			inset-inline-end: calc(var(--card-padding) - 0.375rem);
-			z-index: 1;
-		}
 	}
 
 	.state {
