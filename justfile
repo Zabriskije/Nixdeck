@@ -1,5 +1,6 @@
 # Personal settings, such as SYSDECK_TEST_VM_HOST, live in .env (not tracked).
 set dotenv-load
+set positional-arguments
 
 # The Go packages: web/ holds node_modules, which `./...` would walk into.
 go := "./cmd/... ./internal/..."
@@ -66,7 +67,7 @@ test:
 
 # Browser tests (Playwright, in web/e2e/) on the binary built now, with the demo's data and their own server on 9897
 test-e2e *args: build
-    cd web && pnpm exec playwright test {{args}}
+    cd web && pnpm exec playwright test "$@"
 
 # The built app on the browser tests' data (web/e2e/data/, made if missing), on 127.0.0.1:9897: a sandbox to try a change
 dev-test: build
