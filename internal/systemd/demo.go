@@ -41,7 +41,8 @@ var demoGroups = map[string][]string{
 }
 
 // NewDemo makes the services: all running but one that failed. An action is answered after settle
-// and done settle later; immich refuses to restart, to show a refusal.
+// and done settle later; immich refuses to restart, to show a refusal. ntfy's description is written
+// by hand, the others are the one NixOS gives.
 func NewDemo(ctx context.Context, settle time.Duration) *Demo {
 	d := &Demo{ctx: ctx, settle: settle, units: map[string]Unit{}, watchers: map[chan Change]struct{}{}}
 	for _, u := range []struct{ name, description, active, sub string }{
@@ -52,7 +53,7 @@ func NewDemo(ctx context.Context, settle time.Duration) *Demo {
 		{"docker-grafana.service", "Container grafana", "active", "running"},
 		{"docker-immich.service", "Container immich", "active", "running"},
 		{"docker-jellyfin.service", "Container jellyfin", "failed", "failed"},
-		{"docker-ntfy.service", "Container ntfy", "active", "running"},
+		{"docker-ntfy.service", "Push notifications", "active", "running"},
 		{"docker-paperless-db.service", "Container paperless-db", "active", "running"},
 		{"docker-paperless-redis.service", "Container paperless-redis", "active", "running"},
 		{"docker-paperless-web.service", "Container paperless-web", "active", "running"},

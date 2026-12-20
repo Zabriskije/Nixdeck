@@ -41,6 +41,7 @@
 		groupActive,
 		groupName,
 		groupPath,
+		ownDescription,
 		tally,
 		unitState
 	} from '#lib/units.ts';
@@ -144,7 +145,7 @@
 		const matches = (u: Unit) =>
 			!needle ||
 			u.name.toLowerCase().includes(needle) ||
-			u.description.toLowerCase().includes(needle);
+			(ownDescription(u)?.toLowerCase().includes(needle) ?? false);
 		const all = [...live.units.values()];
 		const grouped = new Set(files.groups.flatMap((f) => f.units));
 		const groups = files.groups
@@ -370,8 +371,8 @@
 									{#if row.member}<span class="branch" aria-hidden="true">⤷</span>{/if}
 									<UnitDot {unit} />
 									<Tooltip
-										text={unit.description || undefined}
-										whole={[displayName(unit), unit.description].filter(Boolean).join(': ')}
+										text={ownDescription(unit)}
+										whole={[displayName(unit), ownDescription(unit)].filter(Boolean).join(': ')}
 									>
 										<a class="text ellipsis" {href}>{displayName(unit)}</a>
 									</Tooltip>

@@ -81,6 +81,12 @@ export function displayName(u: Pick<Unit, 'name'>): string {
 	return u.name.replace(/^(docker|podman)-/, '').replace(/\.service$/, '');
 }
 
+/** The service's description when someone wrote one: not the one NixOS gives, `Container <name>`. */
+export function ownDescription(u: Pick<Unit, 'name' | 'description'>): string | undefined {
+	if (!u.description || u.description === `Container ${displayName(u)}`) return undefined;
+	return u.description;
+}
+
 /**
  * A group's name, from its target, without `.target`. Also for a target named as compose2nix names
  * one: `docker-compose-<project>-root` is the project.

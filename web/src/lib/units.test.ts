@@ -6,6 +6,7 @@ import {
 	groupActive,
 	groupName,
 	groupPath,
+	ownDescription,
 	reached,
 	stateName,
 	tally,
@@ -40,6 +41,15 @@ describe('unitState', () => {
 describe('displayName', () => {
 	it('keeps only the container', () => {
 		expect(displayName(unit('active'))).toBe('plex-server');
+	});
+});
+
+describe('ownDescription', () => {
+	it("says one written by hand, not NixOS's or none", () => {
+		const name = 'docker-plex-server.service';
+		expect(ownDescription({ name, description: 'Media server' })).toBe('Media server');
+		expect(ownDescription({ name, description: 'Container plex-server' })).toBeUndefined();
+		expect(ownDescription({ name, description: '' })).toBeUndefined();
 	});
 });
 
