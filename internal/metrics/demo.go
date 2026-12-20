@@ -160,6 +160,19 @@ func (d *Demo) step(ctx context.Context) {
 	s.System.TempLimit = &limit
 
 	s.Containers.Total = len(units)
+	// Each running service's share of what the machine has left, so the totals stay within it
+	// however many run.
+	running := 0
+	for _, u := range units {
+		if u.ActiveState == "active" {
+			running++
+		}
+	}
+	cpuMost, memoryMost := 25.0, 4000.0
+	if running > 0 {
+		cpuMost = min(cpuMost, 90/float64(running))
+		memoryMost = min(memoryMost, 28*1024/float64(running))
+	}
 	for _, u := range units {
 		if u.ActiveState != "active" {
 			s.States[u.Name] = u.ActiveState
@@ -170,8 +183,8 @@ func (d *Demo) step(ctx context.Context) {
 			l = &level{cpu: rand.Float64() * 6, memory: 50 + rand.Float64()*900, disk: rand.Float64() * 2, net: rand.Float64() * 3}
 			d.levels[u.Name] = l
 		}
-		l.cpu = wander(l.cpu, 0.4, 0.05, 25)
-		l.memory = wander(l.memory, 8, 20, 4000)
+		l.cpu = wander(l.cpu, 0.4, 0.05, cpuMost)
+		l.memory = wander(l.memory, 8, 20, memoryMost)
 		l.disk = wander(l.disk, 0.3, 0, 40)
 		l.net = wander(l.net, 0.5, 0, 60)
 

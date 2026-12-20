@@ -41,3 +41,15 @@ func TestDemoAddsUpTheServices(t *testing.T) {
 		t.Errorf("memory %d above the total %d", s.System.Memory, s.System.MemoryTotal)
 	}
 }
+
+func TestDemoStaysWithinTheMachine(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	d := NewDemo(ctx, systemd.NewDemo(ctx, time.Hour), time.Hour)
+	// Long enough for every service to wander to its top.
+	for _, p := range d.Past(ctx, 5000*time.Second, time.Second) {
+		if p.System.CPU > 100 || p.System.Memory > d.sample.System.MemoryTotal {
+			t.Fatalf("CPU %.1f%%, memory %d of %d", p.System.CPU, p.System.Memory, d.sample.System.MemoryTotal)
+		}
+	}
+}
