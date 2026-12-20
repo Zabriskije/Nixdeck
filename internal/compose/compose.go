@@ -544,8 +544,10 @@ func (c *converter) service(s types.ServiceConfig) (*attrs, *attrs, error) {
 		flag("oom-score-adj", s.OomScoreAdj)
 	}
 	for f, on := range map[string]bool{
+		// No stdin_open: a service's stdin is no terminal, and Docker will not attach it to
+		// one with a TTY.
 		"init": s.Init != nil && *s.Init, "read-only": s.ReadOnly, "tty": s.Tty,
-		"interactive": s.StdinOpen, "oom-kill-disable": s.OomKillDisable,
+		"oom-kill-disable": s.OomKillDisable,
 	} {
 		if on {
 			flag(f, nil)

@@ -36,6 +36,10 @@ in
         machine.wait_until_succeeds("docker exec stack-db ping -c 1 web")
         machine.succeed("test -d /srv/stack/data")
 
+    with subtest("a container with a TTY runs as a service, which has no terminal"):
+        machine.wait_for_unit("docker-stack-db.service")
+        assert machine.succeed("docker inspect -f '{{.Config.Tty}}' stack-db").strip() == "true"
+
     with subtest("restart follows the file, else oci-containers' own"):
         assert machine.succeed("systemctl show -P Restart docker-stack-web").strip() == "always"
         assert machine.succeed("systemctl show -P Restart docker-stack-db").strip() == "on-failure"

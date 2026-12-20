@@ -4,7 +4,10 @@
     stack-db = {
       image = "ticker:latest";
       networks = [ "stack_default" ];
-      extraOptions = [ "--network-alias=db" ];
+      extraOptions = [
+        "--network-alias=db"
+        "--tty"
+      ];
     };
     stack-web = {
       image = "ticker:latest";
