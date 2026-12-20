@@ -60,7 +60,7 @@ in
 
     with subtest("sends a test through it"):
         code = machine.succeed(
-            f"curl -s -o /dev/null -w '%{{http_code}}' -H 'Content-Type: application/json' "
+            "curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' "
             + f"""-d '{{"id":"{channels[0]["id"]}"}}' {api}/alerts/test"""
         )
         assert code == "200", code
