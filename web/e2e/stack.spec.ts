@@ -80,7 +80,7 @@ test('a rebuild writes the changes, then shows its output and how it ended', asy
 	await rebuild(own).click();
 	await expect(own.getByText('Rebuilding…', { exact: true }).first()).toBeVisible();
 	await rebuilt(own);
-	await own.getByRole('button', { name: 'Close' }).click();
+	await own.getByRole('main').getByRole('button', { name: 'Close' }).click();
 	await expect(own.getByText('Rebuilt', { exact: true })).toHaveCount(0);
 	await expect(changed(own, 'caddy')).toHaveCount(0);
 

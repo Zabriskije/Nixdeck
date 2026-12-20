@@ -1,22 +1,15 @@
 // What the images' updates say, as the user reads them: names between backticks, shown as code.
-import type { Prunable, UpdateState } from './api.ts';
+import type { Prunable, Updates, UpdateState } from './api.ts';
 import { bytes } from './format.ts';
+import { CheckUpdatesIcon, UpdateIcon } from './icons.ts';
+import type { Toast } from './toasts.svelte.ts';
+import { displayName } from './units.ts';
 
 /** A container's update, with its name. */
 export type NamedUpdate = UpdateState & { name: string };
 
 const code = (s: string) => `\`${s}\``;
-const images = (list: NamedUpdate[]) => [...new Set(list.map((s) => s.image))].map(code).join(', ');
 const and = (parts: string[]) => new Intl.ListFormat('en', { type: 'conjunction' }).format(parts);
-
-/** The update button's tooltip: under way, failed (refused is the server's refusal), or found. */
-export function updateTip(states: NamedUpdate[], refused = ''): string {
-	const updating = states.filter((s) => s.status === 'updating');
-	if (updating.length) return `Updating ${images(updating)}…`;
-	const failed = refused || states.find((s) => s.status === 'failed')?.error;
-	if (failed) return `Update failed: ${failed}`;
-	return `${states.length > 1 ? 'Updates' : 'Update'} available: ${images(states)}`;
-}
 
 /**
  * What an update brings: the new version, as its image says it, else the image. A group's names
@@ -34,19 +27,34 @@ export function updateQuestion(states: NamedUpdate[], group: boolean): string {
 	return `New ${taken.length > 1 ? 'versions' : 'version'} found: ${each.join(', ')}.`;
 }
 
-/** The check button's tooltip: refused is the server's refusal, unchecked what it could not ask. */
-export function checkTip(o: {
-	checking: boolean;
-	refused: string;
-	unchecked?: { image: string; error: string }[];
-}): string {
-	if (o.checking) return 'Checking for updates…';
-	if (o.refused) return `Could not check for updates: ${o.refused}`;
-	if (o.unchecked?.length) {
-		const which = o.unchecked.map((u) => `${code(u.image)} (${u.error})`).join(', ');
-		return `Could not check for updates: ${which}`;
-	}
-	return 'Check for updates';
+/**
+ * The problems the updates' state holds: each update that failed, and the images not checked. While
+ * tried again (updating, checking), one is not there, so a toast closed comes back if it fails again.
+ */
+export function updateToasts(updates: Updates): Toast[] {
+	const failed: Toast[] = Object.entries(updates.units).flatMap(([unit, s]) =>
+		s.status === 'failed'
+			? [
+					{
+						key: `update-failed:${unit}`,
+						kind: 'error',
+						icon: UpdateIcon,
+						text: `${code(displayName({ name: unit }))}: Update failed: ${s.error}`
+					}
+				]
+			: []
+	);
+	if (updates.checking || !updates.unchecked?.length) return failed;
+	const which = updates.unchecked.map((u) => `${code(u.image)} (${u.error})`).join(', ');
+	return [
+		...failed,
+		{
+			key: 'unchecked',
+			kind: 'warn',
+			icon: CheckUpdatesIcon,
+			text: `Could not check for updates: ${which}`
+		}
+	];
 }
 
 /** How many named images a clean up spells out before it counts the rest. */

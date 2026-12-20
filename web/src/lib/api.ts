@@ -177,7 +177,13 @@ export async function checkUpdates(): Promise<string | null> {
 
 /** Starts a container's update; resolves with what went wrong, if anything. */
 export async function updateImage(name: string): Promise<string | null> {
-	return post(`/api/units/${encodeURIComponent(name)}/update`);
+	try {
+		const res = await request(`/api/units/${encodeURIComponent(name)}/update`, { method: 'POST' });
+		// 409: none left to take, as it was taken meanwhile: what was asked is done.
+		return res.ok || res.status === 409 ? null : failure(res);
+	} catch {
+		return 'the server did not answer';
+	}
 }
 
 /** The images no container needs, or what went wrong. */

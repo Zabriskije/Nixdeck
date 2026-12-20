@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkTip, pruneText, updateQuestion, updateTip, type NamedUpdate } from './updates.ts';
+import { pruneText, updateQuestion, updateToasts, type NamedUpdate } from './updates.ts';
 
 const caddy: NamedUpdate = {
 	status: 'available',
@@ -8,22 +8,6 @@ const caddy: NamedUpdate = {
 	version: '2.10.2'
 };
 const db: NamedUpdate = { status: 'available', image: 'postgres:16', name: 'db' };
-
-describe('updateTip', () => {
-	it('names the images found', () => {
-		expect(updateTip([caddy])).toBe('Update available: `caddy:2`');
-		expect(updateTip([caddy, db, { ...caddy, name: 'proxy' }])).toBe(
-			'Updates available: `caddy:2`, `postgres:16`'
-		);
-	});
-
-	it('says an update under way first, then a failure', () => {
-		const failed = { ...db, status: 'failed', error: 'pull denied' } as const;
-		expect(updateTip([{ ...caddy, status: 'updating' }, failed])).toBe('Updating `caddy:2`…');
-		expect(updateTip([caddy, failed])).toBe('Update failed: pull denied');
-		expect(updateTip([caddy], 'no update to take')).toBe('Update failed: no update to take');
-	});
-});
 
 describe('updateQuestion', () => {
 	it('says the new version, or the image when it says none', () => {
@@ -39,24 +23,35 @@ describe('updateQuestion', () => {
 	});
 });
 
-describe('checkTip', () => {
-	const base = { checking: false, refused: '' };
-	it('says what it could not check, and why', () => {
-		expect(checkTip(base)).toBe('Check for updates');
-		const unchecked = [
-			{ image: 'ghcr.io/me/app:1', error: 'login refused' },
-			{ image: 'quay.io/x:2', error: 'not found' }
-		];
-		expect(checkTip({ ...base, unchecked })).toBe(
+describe('updateToasts', () => {
+	const text = (t: { text: string }) => t.text;
+
+	it('says each update that failed, and the images it could not check', () => {
+		const toasts = updateToasts({
+			checking: false,
+			units: {
+				'docker-caddy.service': { status: 'failed', image: 'caddy:2', error: 'pull denied' },
+				'docker-db.service': { status: 'available', image: 'postgres:16' }
+			},
+			unchecked: [
+				{ image: 'ghcr.io/me/app:1', error: 'login refused' },
+				{ image: 'quay.io/x:2', error: 'not found' }
+			]
+		});
+		expect(toasts.map(text)).toEqual([
+			'`caddy`: Update failed: pull denied',
 			'Could not check for updates: `ghcr.io/me/app:1` (login refused), `quay.io/x:2` (not found)'
-		);
+		]);
+		expect(toasts.map((t) => t.kind)).toEqual(['error', 'warn']);
 	});
 
-	it('says a check under way first, then a refusal', () => {
-		expect(checkTip({ checking: true, refused: 'x' })).toBe('Checking for updates…');
-		expect(checkTip({ ...base, refused: 'the server did not answer' })).toBe(
-			'Could not check for updates: the server did not answer'
-		);
+	it('says no images unchecked while a check is under way', () => {
+		const unchecked = [{ image: 'quay.io/x:2', error: 'not found' }];
+		expect(updateToasts({ checking: true, units: {}, unchecked })).toEqual([]);
+	});
+
+	it('says nothing when nothing is wrong', () => {
+		expect(updateToasts({ checking: false, units: {}, unchecked: [] })).toEqual([]);
 	});
 });
 

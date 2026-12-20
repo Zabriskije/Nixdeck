@@ -2,7 +2,7 @@
      they do not fit, a menu holds them instead. A button names the other containers of the file it
      reaches too. -->
 <script lang="ts">
-	import { pending, refused, run } from '#lib/actions.svelte.ts';
+	import { pending, run } from '#lib/actions.svelte.ts';
 	import type { Action, Unit } from '#lib/api.ts';
 	import { files, stackPath } from '#lib/files.svelte.ts';
 	import {
@@ -43,14 +43,11 @@
 
 <!-- Without what, a button still to come. -->
 {#snippet action(name: string, Icon: IconComponent, what?: Action)}
-	{@const failure = refused.get(unit.name)}
-	{@const failed = what && failure?.action === what}
-	<Tooltip text={failed ? `${name} failed: ${failure?.error}` : named(name, what)}>
+	<Tooltip text={named(name, what)}>
 		<Button
 			variant="ghost"
 			size="small-square"
 			aria-label={name}
-			{failed}
 			disabled={!what || pending.has(unit.name)}
 			onclick={() => what && run(unit.name, what)}
 		>
@@ -65,7 +62,6 @@
 		icon={Icon}
 		disabled={!what || pending.has(unit.name)}
 		busy={what && pending.get(unit.name) === what}
-		failed={what && refused.get(unit.name)?.action === what}
 		onclick={() => what && run(unit.name, what)}>{name}</MenuItem
 	>
 {/snippet}

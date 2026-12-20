@@ -14,11 +14,15 @@ test('a container stops and starts again', async ({ page }) => {
 	await expect(unit).not.toHaveClass(/idle/);
 });
 
-test('a container that refuses to restart says so on its button', async ({ page }) => {
+test('a container that refuses to restart says so in a toast, until it is closed', async ({
+	page
+}) => {
 	await page.goto('/');
-	const restart = button(row(page, 'immich'), 'Restart');
-	await restart.click();
-	await expect(restart).toHaveClass(/failed/);
+	await button(row(page, 'immich'), 'Restart').click();
+	const toast = page.getByRole('alert').filter({ hasText: 'Restart failed' });
+	await expect(toast).toContainText('immich');
+	await toast.getByRole('button', { name: 'Close' }).click();
+	await expect(toast).toHaveCount(0);
 });
 
 test('a stopped container shows stopped on its own page too', async ({ page }) => {

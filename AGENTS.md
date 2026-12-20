@@ -58,6 +58,7 @@ A recipe (markup shape, style block, behavioral fix, Go helper) needed in more t
 - **A card's edge is `--card-padding`** (on `:root` in `src/app.css`): the space between a card and what it holds, never written as a number.
 - **Imports carry their extension** (`./thing.ts`).
 - **Names in a message go between backticks** (a container, a file, a Nix function): `CodeText` shows them as code, and so do tooltips and a title card's notice. A message that asks the user to fix something says how, briefly.
+- **A toast (`toasts` in `src/lib/toasts.svelte.ts`) says only** what the user asked for and was refused at once (an action's error, until closed), or a problem in the background that shows nowhere else and blocks something (while it lasts, back when it fails again). Never one for what fails later: the state's dot says it, and the logs why. A button's or an icon's tooltip names it, never holds an error.
 - **Buttons**: one with a label is always framed (filled when it is the main action); an icon alone is bare in the nav or a row, and bordered beside a field. A button's or a menu's icon is 16px, the nav's 1.2rem.
 - **Icons come from `src/lib/icons.ts`**, named by role, never from `~icons/*` at the call site.
 - **`light-dark()` stays native**: `browsers` in `vite.config.ts` (the build's `cssTarget` and Lightning CSS's targets) keeps Vite from rewriting it, which would break the theme picked in the header. Lightning CSS runs in development too, so the dev server adds the build's prefixes: never write a prefix it adds.

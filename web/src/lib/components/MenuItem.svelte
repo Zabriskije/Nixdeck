@@ -9,8 +9,7 @@
 		onclick,
 		href,
 		disabled = false,
-		busy = false,
-		failed = false
+		busy = false
 	}: {
 		icon: IconComponent;
 		children: Snippet;
@@ -20,8 +19,6 @@
 		disabled?: boolean;
 		/** Doing it: a spinner takes the icon's place. */
 		busy?: boolean;
-		/** It was just refused. */
-		failed?: boolean;
 	} = $props();
 </script>
 
@@ -31,7 +28,7 @@
 		{@render children()}
 	</a>
 {:else}
-	<button type="button" class="item popover-item" class:failed {disabled} {onclick}>
+	<button type="button" class="item popover-item" {disabled} {onclick}>
 		{#if busy}<Spinner />{:else}<Icon />{/if}
 		{@render children()}
 	</button>
@@ -46,9 +43,5 @@
 		:global(.icon) {
 			font-size: 1rem;
 		}
-	}
-
-	.failed {
-		color: var(--color-crit);
 	}
 </style>

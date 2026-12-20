@@ -4,8 +4,9 @@
 	import { updateImage } from '#lib/api.ts';
 	import { UpdateIcon } from '#lib/icons.ts';
 	import { live } from '#lib/live.svelte.ts';
+	import { toasts } from '#lib/toasts.svelte.ts';
 	import { displayName } from '#lib/units.ts';
-	import { updateQuestion, updateTip } from '#lib/updates.ts';
+	import { updateQuestion } from '#lib/updates.ts';
 	import Button from './Button.svelte';
 	import Confirm from './Confirm.svelte';
 	import Spinner from './Spinner.svelte';
@@ -28,30 +29,33 @@
 		})
 	);
 	const updating = $derived(states.some((s) => s.status === 'updating'));
-	let refused = $state('');
 	let asking = $state(false);
 
 	async function take() {
-		const errors = await Promise.all(
-			states.filter((s) => s.status !== 'updating').map((s) => updateImage(s.unit))
+		await Promise.all(
+			states
+				.filter((s) => s.status !== 'updating')
+				.map(async (s) => {
+					const error = await updateImage(s.unit);
+					if (!error) return;
+					toasts.say({
+						key: `update:${s.unit}`,
+						kind: 'error',
+						icon: UpdateIcon,
+						text: `\`${s.name}\`: Update failed: ${error}`
+					});
+				})
 		);
-		const error = errors.find(Boolean);
-		if (!error) return;
-		refused = error;
-		setTimeout(() => {
-			if (refused === error) refused = '';
-		}, 6000);
 	}
 </script>
 
 {#if states.length}
-	{@const failed = refused || states.find((s) => s.status === 'failed')?.error}
-	<Tooltip text={updateTip(states, refused)}>
+	<Tooltip text="Update available">
 		<Button
 			variant="ghost"
 			size="small-square"
 			class="update-mark"
-			failed={Boolean(failed)}
+			failed={states.some((s) => s.status === 'failed')}
 			aria-label="Update"
 			disabled={updating}
 			onclick={() => (asking = true)}
@@ -69,7 +73,7 @@
 {/if}
 
 <style>
-	:global(.update-mark:not(.failed)) {
+	:global(.update-mark:not(.failed) > .icon) {
 		color: var(--color-update);
 	}
 </style>
