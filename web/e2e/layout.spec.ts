@@ -110,7 +110,8 @@ test('a group’s row, open, keeps the rows’ height, its containers’ dots af
 	expect(await dot('paperless-db')).toBeGreaterThan(arrow.x + arrow.width);
 });
 
-test('a tooltip that wraps is as wide as its widest line', async ({ page }) => {
+test('a tooltip that wraps is as wide as its widest line', async ({ page, hasTouch }) => {
+	test.skip(hasTouch, 'hovered with a mouse');
 	await page.goto('/');
 	await row(page, 'jellyfin').getByRole('img', { name: 'Not managed' }).hover();
 	const bubble = page.getByRole('tooltip').filter({ hasText: 'declared outside' });
@@ -120,12 +121,11 @@ test('a tooltip that wraps is as wide as its widest line', async ({ page }) => {
 		range.selectNodeContents(el);
 		const rects = [...range.getClientRects()];
 		const s = getComputedStyle(el);
-		// Scaled while it opens.
-		const scale = el.getBoundingClientRect().width / (el as HTMLElement).offsetWidth;
 		return {
 			box: (el as HTMLElement).offsetWidth,
 			line:
-				(Math.max(...rects.map((r) => r.right)) - Math.min(...rects.map((r) => r.left))) / scale +
+				Math.max(...rects.map((r) => r.right)) -
+				Math.min(...rects.map((r) => r.left)) +
 				parseFloat(s.paddingLeft) +
 				parseFloat(s.paddingRight) +
 				parseFloat(s.borderLeftWidth) +
@@ -136,8 +136,10 @@ test('a tooltip that wraps is as wide as its widest line', async ({ page }) => {
 });
 
 test('a tooltip beside a title card’s name keeps its distance from what it is over', async ({
-	page
+	page,
+	hasTouch
 }) => {
+	test.skip(hasTouch, 'hovered with a mouse');
 	await page.goto('/containers/caddy');
 	const dot = page.getByRole('heading', { level: 1 }).locator('.dot').first();
 	await dot.hover();

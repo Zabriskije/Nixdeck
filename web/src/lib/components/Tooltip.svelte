@@ -1,12 +1,13 @@
 <script lang="ts">
+	import { afterNavigate } from '$app/navigation';
 	import { ms } from '#lib/motion.ts';
 	import type { Snippet } from 'svelte';
 	import CodeText from './CodeText.svelte';
 
 	/**
-	 * Shows text over the trigger while a mouse is over it, a finger holds it or the keyboard focuses
-	 * it (not a click or a tap, which would leave it open). The bubble lives in the top layer,
-	 * so no scrolling box clips it, and moves below or sideways when there is no room above.
+	 * Shows text over the trigger while a mouse is over it or the keyboard focuses it (not a click or
+	 * a finger, which would leave it open). The bubble lives in the top layer, so no scrolling box
+	 * clips it, and moves below or sideways when there is no room above.
 	 */
 	let {
 		text,
@@ -26,10 +27,7 @@
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	let shown = $state<string>();
 
-	// Set when a finger held the trigger long enough to show the text: letting go then is no tap.
-	let held = false;
-
-	function show(delay = ms('--delay-tooltip'), then?: () => void) {
+	function show() {
 		clearTimeout(timer);
 		const cut = trigger?.querySelector('.ellipsis');
 		shown = whole && cut && cut.scrollWidth > cut.clientWidth ? whole : text;
@@ -38,8 +36,9 @@
 			if (bubble) bubble.style.width = '';
 			bubble?.showPopover();
 			fit();
-			then?.();
-		}, delay);
+			// Whatever else misses its end, scrolling or another page closes it.
+			addEventListener('scroll', hide, { capture: true, passive: true });
+		}, ms('--delay-tooltip'));
 	}
 
 	/** Narrows the bubble to its widest line: text that wraps leaves it as wide as it may be. */
@@ -57,29 +56,16 @@
 
 	function hide() {
 		clearTimeout(timer);
+		removeEventListener('scroll', hide, { capture: true });
 		if (bubble?.matches(':popover-open')) bubble.hidePopover();
 	}
 
-	const mouse = (e: PointerEvent) => e.pointerType === 'mouse';
+	afterNavigate(hide);
+	$effect(() => hide);
 
+	/** A real mouse: a phone makes one up after its link preview, and it never leaves. */
 	function onpointerenter(e: PointerEvent) {
-		if (mouse(e)) show();
-	}
-
-	function onpointerdown(e: PointerEvent) {
-		held = false;
-		if (!mouse(e)) show(500, () => (held = true));
-	}
-
-	function onpointerup(e: PointerEvent) {
-		if (!mouse(e)) hide();
-	}
-
-	function onclickcapture(e: MouseEvent) {
-		if (!held) return;
-		held = false;
-		e.preventDefault();
-		e.stopPropagation();
+		if (e.pointerType === 'mouse' && matchMedia('(any-hover: hover)').matches) show();
 	}
 
 	function onfocusin(e: FocusEvent) {
@@ -96,10 +82,7 @@
 		aria-describedby="tooltip-{id}"
 		{onpointerenter}
 		onpointerleave={hide}
-		{onpointerdown}
-		{onpointerup}
 		onpointercancel={hide}
-		{onclickcapture}
 		{onfocusin}
 		onfocusout={hide}
 		role="presentation"
@@ -122,8 +105,6 @@
 	.trigger {
 		display: inline-flex;
 		min-width: 0;
-		/* Held, a link would open its preview instead. */
-		-webkit-touch-callout: none;
 	}
 
 	.bubble {

@@ -1,4 +1,4 @@
-// What a finger does: a tap is no hover, and holding shows a tooltip.
+// What a finger does: a tap is no hover.
 import { expect, test } from './fixtures.ts';
 
 test.skip(({ hasTouch }) => !hasTouch, 'needs a touch screen');
@@ -12,11 +12,11 @@ test('a tap leaves no tooltip open', async ({ page }) => {
 	await expect(page.locator(openTooltips)).toHaveCount(0);
 });
 
-test('holding shows the tooltip, letting go hides it', async ({ page }) => {
+test('the mouse a phone makes up after a link preview opens no tooltip', async ({ page }) => {
 	await page.goto('/');
-	const theme = page.getByRole('button', { name: 'Switch theme' });
-	await theme.dispatchEvent('pointerdown', { pointerType: 'touch', isPrimary: true });
-	await expect(page.locator(openTooltips)).toHaveText('Switch theme');
-	await theme.dispatchEvent('pointerup', { pointerType: 'touch', isPrimary: true });
+	await page
+		.getByRole('button', { name: 'Switch theme' })
+		.dispatchEvent('pointerenter', { pointerType: 'mouse', isPrimary: true });
+	await page.waitForTimeout(700);
 	await expect(page.locator(openTooltips)).toHaveCount(0);
 });
