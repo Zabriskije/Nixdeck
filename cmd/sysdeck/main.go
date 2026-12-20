@@ -274,7 +274,13 @@ func run(cfg config, gate *auth.Gate, proxies server.Proxies) error {
 	if cfg.stateDir != "" {
 		alertsFile = filepath.Join(cfg.stateDir, "alerts.json")
 	}
-	al, err := alerts.New(alertsFile, cfg.alerts, alerts.Shoutrrr{})
+	newAlerts := func(file string, declared []alerts.Declared) (*alerts.Alerts, error) {
+		return alerts.New(file, declared, alerts.Shoutrrr{})
+	}
+	if cfg.demo {
+		newAlerts = alerts.NewDemo
+	}
+	al, err := newAlerts(alertsFile, cfg.alerts)
 	if err != nil {
 		return fmt.Errorf("%s: %w", alertsFile, err)
 	}

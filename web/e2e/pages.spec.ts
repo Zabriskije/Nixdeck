@@ -125,7 +125,9 @@ test('an alerts channel is added, kept, changed and deleted, and the events chos
 	const server = await startServer(info.parallelIndex, ['-auth', 'none']);
 	const own = await open({ baseURL: server.origin });
 	await own.goto('/settings/alerts');
-	await expect(own.getByText('No channels yet')).toBeVisible();
+	// The demo's, on its first start.
+	for (const name of ['SMTP', 'Telegram', 'Pushover'])
+		await expect(own.getByRole('cell', { name, exact: true }).first()).toBeVisible();
 
 	await own.getByRole('button', { name: 'Add channel' }).click();
 	const dialog = own.getByRole('dialog');
@@ -142,7 +144,6 @@ test('an alerts channel is added, kept, changed and deleted, and the events chos
 	await expect(dialog).toBeHidden();
 	const channel = own.getByRole('row', { name: /ntfy\.sh\/sysdeck-e2e/ });
 	await expect(channel).toBeVisible();
-	await expect(own.getByText('No channels yet')).toBeHidden();
 
 	await own.reload();
 	await channel.getByRole('button', { name: 'Open menu for ntfy' }).click();
@@ -178,7 +179,7 @@ test('an alerts channel is added, kept, changed and deleted, and the events chos
 	await own.getByRole('button', { name: 'Open menu for Phone' }).click();
 	await own.getByRole('button', { name: 'Delete' }).click();
 	await own.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
-	await expect(own.getByText('No channels yet')).toBeVisible();
+	await expect(own.getByRole('cell', { name: 'Phone', exact: true })).toBeHidden();
 	await server.stop(own);
 });
 

@@ -256,7 +256,7 @@
 	<Dialog
 		bind:open={asking}
 		title={`Delete \`${deleting?.name ?? ''}\`?`}
-		text="Its alerts stop. The other channels keep theirs."
+		text="You won't receive any more alerts from this channel."
 		action="Delete"
 		onconfirm={remove}
 	/>
