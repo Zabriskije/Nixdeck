@@ -35,6 +35,15 @@
 		(dialog?.querySelector('input') ?? dialog)?.focus();
 	});
 
+	// A click on the dimmed page around closes it, as Cancel: one that starts and ends there, so a
+	// selection dragged out of a field does not.
+	let pressedOutside = false;
+	function outside(e: MouseEvent) {
+		if (e.target !== dialog) return false;
+		const r = dialog.getBoundingClientRect();
+		return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+	}
+
 	function confirm(e: SubmitEvent) {
 		e.preventDefault();
 		if (!ready) return;
@@ -53,6 +62,10 @@
 		return () => node.remove();
 	}}
 	onclose={() => (open = false)}
+	onpointerdown={(e) => (pressedOutside = outside(e))}
+	onclick={(e) => {
+		if (pressedOutside && outside(e)) open = false;
+	}}
 	aria-labelledby={id}
 	tabindex="-1"
 >

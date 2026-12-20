@@ -121,3 +121,16 @@ test('the question before an update, and before a clean up', async ({ page }) =>
 	);
 	await prune.getByRole('button', { name: 'Cancel' }).click();
 });
+
+test('a click inside the question leaves it open, one on the page around closes it', async ({
+	page
+}) => {
+	await page.goto('/');
+	await page.getByRole('button', { name: 'Clean up images' }).click();
+	const prune = page.getByRole('dialog', { name: 'Clean up images?' });
+	await prune.getByRole('heading').click();
+	await expect(prune).toBeVisible();
+	await page.mouse.click(5, 5);
+	await expect(prune).toBeHidden();
+	await expect(page).toHaveURL(/\/$/);
+});
