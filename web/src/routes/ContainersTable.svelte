@@ -4,6 +4,7 @@
 	import Button from '#lib/components/Button.svelte';
 	import Card from '#lib/components/Card.svelte';
 	import CardHead from '#lib/components/CardHead.svelte';
+	import Caret from '#lib/components/Caret.svelte';
 	import Filter from '#lib/components/Filter.svelte';
 	import Meter from '#lib/components/Meter.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
@@ -17,7 +18,6 @@
 	import { bytes, none, percent, rate } from '#lib/format.ts';
 	import {
 		ContainerIcon,
-		ExpandIcon,
 		CpuIcon,
 		DiskIoIcon,
 		EditIcon,
@@ -346,7 +346,7 @@
 												? `Hide ${name}’s containers`
 												: `Show ${name}’s containers`}
 											aria-expanded={isOpen}
-											onclick={() => toggle(row.unit.name)}><ExpandIcon /></Button
+											onclick={() => toggle(row.unit.name)}><Caret /></Button
 										>
 									</Tooltip>
 									<StatePill state={row.file.state} />
@@ -561,14 +561,6 @@
 	.name :global(.toggle) {
 		margin-block: -0.5rem;
 		color: var(--color-muted);
-
-		:global(.icon) {
-			transition: rotate 150ms;
-		}
-	}
-
-	.name :global(.toggle[aria-expanded='true'] .icon) {
-		rotate: 180deg;
 	}
 
 	/* A group's containers, under it: on the page's background, so they read as inside it. */

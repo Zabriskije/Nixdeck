@@ -1,7 +1,8 @@
 <!-- A button that opens a list of choices below it and shows the one chosen. -->
 <script lang="ts" generics="T extends string">
 	import type { Snippet } from 'svelte';
-	import { SelectedIcon, SelectIcon } from '#lib/icons.ts';
+	import { SelectedIcon } from '#lib/icons.ts';
+	import Caret from './Caret.svelte';
 
 	type Props = {
 		value: T | null;
@@ -75,7 +76,7 @@
 	{#if option && value !== null}<span class="option">{@render option(value)}</span>{:else}<span
 			class="ellipsis">{label}</span
 		>{/if}
-	<SelectIcon />
+	<Caret />
 </button>
 <div
 	bind:this={list}

@@ -88,6 +88,14 @@ test('the settings', async ({ page }) => {
 	await expect(page.getByText('This browser')).toBeVisible();
 });
 
+test('a caret turns over while what it opens is open', async ({ page }) => {
+	await page.goto('/settings/account');
+	const trigger = page.getByRole('button', { name: 'Require password' });
+	await expect(trigger.locator('.caret')).toHaveCSS('rotate', 'none');
+	await trigger.click();
+	await expect(trigger.locator('.caret')).toHaveCSS('rotate', '180deg');
+});
+
 test('from one page to another without reloading', async ({ page }) => {
 	await page.goto('/');
 	await page.getByRole('link', { name: 'caddy', exact: true }).click();
