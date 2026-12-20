@@ -11,9 +11,10 @@ const api = 'http://127.0.0.1:9898';
 const name = /const Name = "([^"]+)"/.exec(readFileSync('../internal/meta/meta.go', 'utf8'))?.[1];
 if (!name) throw new Error('internal/meta/meta.go: no Name constant');
 
-// Browsers that read light-dark() natively: an older target rewrites it into variables that only
-// follow the system's theme, never the one picked in the header.
-const browsers = ['chrome123', 'edge123', 'firefox120', 'safari17.5'];
+// The first browsers with all the app draws with: anchor positioning (tooltips, selects, menus),
+// the newest. They also keep light-dark() native: an older target rewrites it into variables that
+// only follow the system's theme, never the one picked in the header.
+const browsers = ['chrome125', 'edge125', 'firefox147', 'safari26'];
 // The same as Lightning CSS reads them, a version as major << 16 | minor << 8.
 const targets = Object.fromEntries(
 	browsers.map((b) => {
