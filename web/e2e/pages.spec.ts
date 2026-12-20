@@ -1,5 +1,6 @@
 // Every page opens and shows what it is for, without an error.
 import { expect, row, test } from './fixtures.ts';
+import { startServer } from './server.ts';
 
 test('home', async ({ page }) => {
 	await page.goto('/');
@@ -86,6 +87,35 @@ test('the settings', async ({ page }) => {
 	await expect(page).toHaveURL(/\/settings\/account$/);
 	await expect(page.getByRole('heading', { name: 'Active Sessions' })).toBeVisible();
 	await expect(page.getByText('This browser')).toBeVisible();
+});
+
+test('the updates’ schedule is chosen, and kept', async ({ open }, info) => {
+	// What it chooses lasts for the whole server.
+	const server = await startServer(info.parallelIndex, ['-auth', 'none']);
+	const own = await open({ baseURL: server.origin });
+	await own.goto('/settings/images');
+	const replaced = own.getByRole('switch', { name: 'Delete the old image after updating' });
+	const update = own.getByRole('switch', { name: 'Update automatically' });
+	const prune = own.getByRole('switch', { name: 'Clean up automatically' });
+	const [updateAt, pruneAt] = [0, 1].map((i) => own.getByLabel('At', { exact: true }).nth(i));
+	await expect(replaced).toBeChecked();
+	await expect(update).not.toBeChecked();
+	await expect(updateAt).toBeDisabled();
+	await expect(pruneAt).toBeDisabled();
+
+	await replaced.click();
+	await update.click();
+	await updateAt.fill('03:30');
+	await updateAt.blur();
+	await prune.click();
+	await expect(pruneAt).toHaveValue('05:00');
+
+	await own.reload();
+	await expect(replaced).not.toBeChecked();
+	await expect(update).toBeChecked();
+	await expect(updateAt).toHaveValue('03:30');
+	await expect(prune).toBeChecked();
+	await server.stop(own);
 });
 
 test('a caret turns over while what it opens is open', async ({ page }) => {

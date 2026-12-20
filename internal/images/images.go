@@ -16,6 +16,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -86,6 +87,12 @@ type Manager struct {
 	// retry is how often, and how long, a replaced image's removal is tried while its old
 	// container still runs.
 	retry, retryFor time.Duration
+
+	// keep leaves the image an update replaced.
+	keep atomic.Bool
+	// work lets updates run together, and a prune alone: one would remove the image another just
+	// pulled, not in use until its restart.
+	work sync.RWMutex
 
 	mu       sync.Mutex
 	updates  Updates
@@ -257,7 +264,9 @@ func (m *Manager) Update(unit string) error {
 	m.updates.Units = with(m.updates.Units, unit, s)
 	m.publish()
 	go func() {
+		m.work.RLock()
 		err := m.update(unit)
+		m.work.RUnlock()
 		m.mu.Lock()
 		defer m.mu.Unlock()
 		if err != nil {
@@ -297,7 +306,7 @@ func (m *Manager) update(unit string) error {
 			}
 		}
 	}
-	if old.ID != "" {
+	if old.ID != "" && !m.keep.Load() {
 		go m.remove(e, name, old.ID)
 	}
 	return nil
@@ -401,6 +410,8 @@ func (e *NotRemoved) Unwrap() error { return e.Err }
 // Prune removes the images ids names that are still prunable, and says how much room they held;
 // those it could not remove are a *NotRemoved.
 func (m *Manager) Prune(ctx context.Context, ids []string) (int64, error) {
+	m.work.Lock()
+	defer m.work.Unlock()
 	list, err := m.Prunable(ctx)
 	if err != nil {
 		return 0, err
@@ -426,6 +437,9 @@ func (m *Manager) Prune(ctx context.Context, ids []string) (int64, error) {
 	}
 	return freed, nil
 }
+
+// KeepReplaced says whether an update leaves the image it replaced, or removes it once free.
+func (m *Manager) KeepReplaced(keep bool) { m.keep.Store(keep) }
 
 // engineOf is the engine of unit, by how its name starts.
 func (m *Manager) engineOf(unit string) Engine {

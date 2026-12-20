@@ -259,6 +259,36 @@ export async function sessionTimeout(): Promise<Timeout | null> {
 	}
 }
 
+/** Something the app does by itself, every day at at (04:30) on the machine's clock. */
+export type Daily = { on: boolean; at: string };
+
+/** Whether an update, by hand or not, deletes the image it replaced, and when the images update
+ * and are cleaned up by themselves. */
+export type Schedule = { removeReplaced: boolean; update: Daily; prune: Daily };
+
+export async function updatesSchedule(): Promise<Schedule | null> {
+	try {
+		const res = await request('/api/updates/schedule');
+		return res.ok ? await res.json() : null;
+	} catch {
+		return null;
+	}
+}
+
+/** Chooses it. Resolves with null once done, or with what went wrong. */
+export async function setUpdatesSchedule(schedule: Schedule): Promise<string | null> {
+	try {
+		const res = await request('/api/updates/schedule', {
+			method: 'PUT',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify(schedule)
+		});
+		return res.ok ? null : failure(res);
+	} catch {
+		return 'the server did not answer';
+	}
+}
+
 /** Chooses the timeout. Resolves with null once done, or with what went wrong. */
 export async function setSessionTimeout(timeout: Timeout): Promise<string | null> {
 	try {

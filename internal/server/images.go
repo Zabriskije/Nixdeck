@@ -21,6 +21,9 @@ type Images interface {
 	Prunable(ctx context.Context) ([]images.Prunable, error)
 	// Prune removes the images named that no container needs, and says how much room they held.
 	Prune(ctx context.Context, ids []string) (int64, error)
+	// Schedule says when the images update by themselves; SetSchedule chooses it.
+	Schedule() images.Schedule
+	SetSchedule(s images.Schedule) error
 }
 
 var errNoImages = map[string]string{"error": "no images here"}
@@ -97,5 +100,37 @@ func prune(imgs Images) http.HandlerFunc {
 			return
 		}
 		writeJSON(w, http.StatusOK, map[string]int64{"freed": freed})
+	}
+}
+
+func getSchedule(imgs Images) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if imgs == nil {
+			writeJSON(w, http.StatusNotFound, errNoImages)
+			return
+		}
+		writeJSON(w, http.StatusOK, imgs.Schedule())
+	}
+}
+
+func setSchedule(imgs Images) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if imgs == nil {
+			writeJSON(w, http.StatusNotFound, errNoImages)
+			return
+		}
+		var s images.Schedule
+		if !readJSONUpTo(w, r, &s, 1<<10) {
+			return
+		}
+		switch err := imgs.SetSchedule(s); {
+		case err == nil:
+			writeJSON(w, http.StatusOK, s)
+		case errors.Is(err, images.ErrSchedule):
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		default:
+			slog.Error("keep the updates' schedule", "error", err)
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "it could not be kept"})
+		}
 	}
 }

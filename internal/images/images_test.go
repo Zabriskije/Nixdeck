@@ -351,3 +351,49 @@ func TestPrunableKeepsWhatAContainerNeeds(t *testing.T) {
 		t.Errorf("said %q, want %q", named.Error(), want)
 	}
 }
+
+func TestUpdateKeepsTheOldImageWhenToldTo(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	e := &engine{
+		byName: map[string]containers.LocalImage{"caddy:2": {ID: "old", Digests: []string{"caddy@sha256:old"}}},
+		pulls:  map[string]containers.LocalImage{"caddy:2": {ID: "new", Digests: []string{"caddy@sha256:new"}}},
+	}
+	r := &remote{digest: map[string]string{"docker.io/library/caddy": "sha256:new"}}
+	sd := &units{list: []systemd.Unit{{Name: "docker-web.service", ActiveState: "active"}}}
+	m := New(ctx, map[string]Engine{"docker": e}, r, sd, map[string]string{"docker-web.service": "caddy:2"}, nil, nil, time.Hour)
+	m.retry = time.Millisecond
+	m.KeepReplaced(true)
+	w := m.Watch(ctx)
+	until(t, w, checked)
+	if err := m.Update("docker-web.service"); err != nil {
+		t.Fatal(err)
+	}
+	until(t, w, func(u Updates) bool { return len(u.Units) == 0 })
+	time.Sleep(20 * time.Millisecond)
+	if got := e.removedIDs(); len(got) != 0 {
+		t.Errorf("removed %v, want the replaced image kept", got)
+	}
+}
+
+func TestPruneWaitsForTheUpdates(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	e := &engine{all: []containers.Image{{ID: "old", Size: 1}}}
+	m := New(ctx, map[string]Engine{"docker": e}, &remote{}, &units{}, nil, nil, nil, time.Hour)
+
+	// An update runs: what it pulled is in no container until its restart.
+	m.work.RLock()
+	done := make(chan struct{})
+	go func() {
+		_, _ = m.Prune(ctx, []string{"old"})
+		close(done)
+	}()
+	select {
+	case <-done:
+		t.Error("pruned while an update ran")
+	case <-time.After(50 * time.Millisecond):
+	}
+	m.work.RUnlock()
+	<-done
+}

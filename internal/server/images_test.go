@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -35,9 +36,38 @@ func TestImagesAnswerNotFoundWithoutThem(t *testing.T) {
 	}
 }
 
+// demoImages is the demo's images, on a schedule kept in file (empty: none kept).
+func demoImages(t *testing.T, file string) *images.Auto {
+	t.Helper()
+	imgs, err := images.NewAuto(t.Context(), images.NewDemo(t.Context(), &fakeUnits{}, time.Millisecond), file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return imgs
+}
+
+func TestUpdatesSchedule(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "updates.json")
+	h := New(builtUI, &fakeUnits{}, nil, nil, nil, nil, Nix{}, demoImages(t, file))
+
+	if rec := get(t, h, "/api/updates/schedule"); rec.Body.String() != `{"removeReplaced":true,"update":{"on":false,"at":"04:00"},"prune":{"on":false,"at":"05:00"}}`+"\n" {
+		t.Errorf("at first: %s", rec.Body)
+	}
+	if rec := request(h, http.MethodPut, "/api/updates/schedule", `{"removeReplaced":true,"update":{"on":true,"at":"24:00"},"prune":{"on":false,"at":"05:00"}}`); rec.Code != http.StatusBadRequest {
+		t.Errorf("24:00: %d, want 400", rec.Code)
+	}
+	if rec := request(h, http.MethodPut, "/api/updates/schedule", `{"removeReplaced":false,"update":{"on":true,"at":"03:30"},"prune":{"on":true,"at":"06:00"}}`); rec.Code != http.StatusOK {
+		t.Errorf("a schedule: %d %s", rec.Code, rec.Body)
+	}
+	// Kept: the app started again reads it.
+	h = New(builtUI, &fakeUnits{}, nil, nil, nil, nil, Nix{}, demoImages(t, file))
+	if rec := get(t, h, "/api/updates/schedule"); rec.Body.String() != `{"removeReplaced":false,"update":{"on":true,"at":"03:30"},"prune":{"on":true,"at":"06:00"}}`+"\n" {
+		t.Errorf("kept: %s", rec.Body)
+	}
+}
+
 func TestImagesUpdateAndPrune(t *testing.T) {
-	imgs := images.NewDemo(t.Context(), &fakeUnits{}, time.Millisecond)
-	h := New(builtUI, &fakeUnits{}, nil, nil, nil, nil, Nix{}, imgs)
+	h := New(builtUI, &fakeUnits{}, nil, nil, nil, nil, Nix{}, demoImages(t, ""))
 
 	if rec := post(t, h, "/api/units/docker-nothing.service/update", ""); rec.Code != http.StatusConflict {
 		t.Errorf("an update with none to take: %d, want 409", rec.Code)
@@ -76,7 +106,7 @@ func TestImagesUpdateAndPrune(t *testing.T) {
 }
 
 func TestEventsSendTheUpdates(t *testing.T) {
-	imgs := images.NewDemo(t.Context(), &fakeUnits{}, time.Millisecond)
+	imgs := demoImages(t, "")
 	srv := httptest.NewServer(New(builtUI, &fakeUnits{units: []systemd.Unit{sshd}, watch: make(chan systemd.Change)}, nil, nil, nil, nil, Nix{}, imgs))
 	defer srv.Close()
 

@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"slices"
 	"strings"
 	"syscall"
@@ -95,7 +96,7 @@ func main() {
 		listen: *listen, demo: *demo, demoEngine: *demoEngine,
 		units: list(*units), groups: list(*groups), needs: parseNeeds(*needs),
 		images: parseImages(*imageList), built: list(*built), logins: registryLogins,
-		flake: *flake, containersDir: *containersDir, files: *files,
+		flake: *flake, containersDir: *containersDir, files: *files, stateDir: *stateDir,
 	}
 	if err := run(cfg, gate, proxies); err != nil {
 		slog.Error(meta.Name+" stopped", "error", err)
@@ -121,6 +122,7 @@ type config struct {
 	built                       []string
 	logins                      []containers.Login
 	flake, containersDir, files string
+	stateDir                    string
 }
 
 // parseImages reads -images: unit=image, comma separated.
@@ -175,7 +177,7 @@ func run(cfg config, gate *auth.Gate, proxies server.Proxies) error {
 	var stats *metrics.Recorder
 	var logs journal.Reader = journal.Journalctl{}
 	var nix server.Nix
-	var imgs server.Images
+	var runner images.Runner
 	if cfg.demo {
 		n := nixos.NewDemo()
 		nix = server.Nix{Files: n, Folder: n, Check: n, Rebuild: n}
@@ -184,7 +186,7 @@ func run(cfg config, gate *auth.Gate, proxies server.Proxies) error {
 		d := metrics.NewDemo(ctx, units, 2*time.Second)
 		d.Silence(cfg.demoEngine)
 		stats = metrics.NewRecorder(ctx, d, recordEvery, recordSpan, d.Past(ctx, recordSpan, recordEvery))
-		imgs = images.NewDemo(ctx, units, 1500*time.Millisecond)
+		runner = images.NewDemo(ctx, units, 1500*time.Millisecond)
 	} else {
 		if len(cfg.units) == 0 {
 			slog.Warn("no containers given: set -containers, or enable the NixOS module")
@@ -211,7 +213,15 @@ func run(cfg config, gate *auth.Gate, proxies server.Proxies) error {
 				byKind[e.Kind] = e
 			}
 		}
-		imgs = images.New(ctx, byKind, images.NewDistribution(), bus, cfg.images, cfg.built, cfg.logins, checkEvery)
+		runner = images.New(ctx, byKind, images.NewDistribution(), bus, cfg.images, cfg.built, cfg.logins, checkEvery)
+	}
+	var schedule string
+	if cfg.stateDir != "" {
+		schedule = filepath.Join(cfg.stateDir, "updates.json")
+	}
+	imgs, err := images.NewAuto(ctx, runner, schedule)
+	if err != nil {
+		return fmt.Errorf("%s: %w", schedule, err)
 	}
 
 	srv := &http.Server{

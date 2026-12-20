@@ -7,7 +7,8 @@ const pages: [string, (page: Page) => Locator][] = [
 	['/containers/caddy', (page) => page.locator('.log-view .line').first()],
 	['/containers/paperless', (page) => page.locator('.log-view .line').first()],
 	['/stack', (page) => page.locator('.cm-content')],
-	['/settings/account', (page) => page.getByText('This browser')]
+	['/settings/account', (page) => page.getByText('This browser')],
+	['/settings/images', (page) => page.getByRole('switch', { name: 'Update automatically' })]
 ];
 
 for (const [path, loaded] of pages) {

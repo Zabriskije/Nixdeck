@@ -4,13 +4,14 @@
 	import Button from '#lib/components/Button.svelte';
 	import Card from '#lib/components/Card.svelte';
 	import CardHead from '#lib/components/CardHead.svelte';
-	import { AccountIcon, type IconComponent } from '#lib/icons.ts';
+	import { AccountIcon, ImagesIcon, type IconComponent } from '#lib/icons.ts';
 	import { meta } from '#lib/meta.ts';
 
 	let { children }: { children: Snippet } = $props();
 
 	const sections: { href: string; title: string; icon: IconComponent }[] = [
-		{ href: '/settings/account', title: 'Account', icon: AccountIcon }
+		{ href: '/settings/account', title: 'Account', icon: AccountIcon },
+		{ href: '/settings/images', title: 'Images', icon: ImagesIcon }
 	];
 </script>
 

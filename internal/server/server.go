@@ -41,6 +41,8 @@ func New(ui fs.FS, units systemd.Manager, stats Stats, logs journal.Reader, gate
 	mux.HandleFunc("POST /api/units/{name}/{action}", act(units))
 	mux.HandleFunc("POST /api/units/{name}/update", updateImage(imgs))
 	mux.HandleFunc("POST /api/updates/check", checkUpdates(imgs))
+	mux.HandleFunc("GET /api/updates/schedule", getSchedule(imgs))
+	mux.HandleFunc("PUT /api/updates/schedule", setSchedule(imgs))
 	mux.HandleFunc("GET /api/images/prunable", listPrunable(imgs))
 	mux.HandleFunc("POST /api/images/prune", prune(imgs))
 	mux.HandleFunc("GET /api/units/{name}/logs", logsOf(units, logs, nix.Folder))

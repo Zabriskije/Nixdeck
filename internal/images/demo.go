@@ -20,6 +20,8 @@ type Demo struct {
 	took time.Duration
 
 	mu sync.Mutex
+	// keep leaves the image an update replaced, untagged, to prune.
+	keep bool
 	// newer is the containers with an update.
 	newer    map[string]State
 	updates  Updates
@@ -108,6 +110,9 @@ func (d *Demo) Update(unit string) error {
 		}
 		d.mu.Lock()
 		defer d.mu.Unlock()
+		if d.keep {
+			d.prunable = append(d.prunable, Prunable{ID: "sha256:replaced-" + unit, Engine: "docker", Size: 120 << 20})
+		}
 		delete(d.newer, unit)
 		d.updates.Units = without(d.updates.Units, unit)
 		d.publish()
@@ -121,6 +126,12 @@ func (d *Demo) Prunable(context.Context) ([]Prunable, error) {
 	list := slices.Clone(d.prunable)
 	sortPrunable(list)
 	return list, nil
+}
+
+func (d *Demo) KeepReplaced(keep bool) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.keep = keep
 }
 
 // Prune never removes postgres:15, to show an image that could not be removed.
