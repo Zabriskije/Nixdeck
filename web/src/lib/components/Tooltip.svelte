@@ -38,9 +38,14 @@
 			bubble?.showPopover();
 			fit();
 			// Whatever else misses its end, scrolling, a tap elsewhere or another page closes it.
-			addEventListener('scroll', hide, { capture: true, passive: true });
+			addEventListener('scroll', scrolled, { capture: true, passive: true });
 			addEventListener('pointerdown', away, { capture: true });
 		}, wait);
+	}
+
+	/** Only what moves the trigger: a box that scrolls elsewhere, as a log that follows, leaves it. */
+	function scrolled(e: Event) {
+		if (!(e.target instanceof Element) || e.target.contains(trigger ?? null)) hide();
 	}
 
 	function away(e: PointerEvent) {
@@ -62,7 +67,7 @@
 
 	function hide() {
 		clearTimeout(timer);
-		removeEventListener('scroll', hide, { capture: true });
+		removeEventListener('scroll', scrolled, { capture: true });
 		removeEventListener('pointerdown', away, { capture: true });
 		if (bubble?.matches(':popover-open')) bubble.hidePopover();
 	}
