@@ -10,7 +10,7 @@ export { default as NewFileIcon } from '~icons/lucide/file-plus-corner';
 export { default as RebuildIcon } from '~icons/lucide/hammer';
 export { default as PruneIcon } from '~icons/lucide/broom-sparkles';
 export { default as AlertIcon } from '~icons/lucide/triangle-exclamation-point';
-export { default as ClearIcon } from '~icons/lucide/x';
+export { default as ClearIcon } from '~icons/lucide/delete';
 export { default as UndoIcon } from '~icons/lucide/rotate-ccw-clock';
 export { default as CloseIcon } from '~icons/lucide/x';
 export { default as ContainerFileIcon } from '~icons/lucide/file-box';
