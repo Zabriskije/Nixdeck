@@ -220,25 +220,27 @@
 
 	<section>
 		<h4>Events</h4>
-		<div class="events">
-			{#each thresholds as [key, label, unit, most] (key)}
-				{#if key !== 'temp' || settings.temp || settings.events.temp.on}
-					{@render threshold(key, label, unit, most)}
-				{/if}
-			{/each}
-			{#each toggles as [key, label] (key)}
-				<div class="toggle">
-					<Setting {label} control="before" error={errorOf(key)}>
-						{#snippet children(id)}
-							<Switch
-								{id}
-								checked={!!settings?.events[key]}
-								onchange={(e) => save(key, { [key]: e.currentTarget.checked })}
-							/>
-						{/snippet}
-					</Setting>
-				</div>
-			{/each}
+		<div class="events-box">
+			<div class="events">
+				{#each thresholds as [key, label, unit, most] (key)}
+					{#if key !== 'temp' || settings.temp || settings.events.temp.on}
+						{@render threshold(key, label, unit, most)}
+					{/if}
+				{/each}
+				{#each toggles as [key, label] (key)}
+					<div class="toggle">
+						<Setting {label} control="before" error={errorOf(key)}>
+							{#snippet children(id)}
+								<Switch
+									{id}
+									checked={!!settings?.events[key]}
+									onchange={(e) => save(key, { [key]: e.currentTarget.checked })}
+								/>
+							{/snippet}
+						</Setting>
+					</div>
+				{/each}
+			</div>
 		</div>
 	</section>
 
@@ -287,6 +289,33 @@
 
 	.threshold {
 		display: contents;
+	}
+
+	.events-box {
+		container-type: inline-size;
+	}
+
+	/* Narrower than the grid with its longest name: each threshold's switch alone, its fields under
+	   it, and each on its own line when they do not fit on one; every line as tall as a field, apart
+	   as the grid's rows, so the switches stay where they were. */
+	@container (width < 32rem) {
+		.events {
+			grid-template-columns: 1fr;
+		}
+
+		.threshold {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 0.5rem 1.5rem;
+
+			/* Alone on its line (a setting's widest is less), centered in a field's height. */
+			& > :global(:first-child) {
+				flex-basis: 100%;
+				justify-content: center;
+				max-width: none;
+				min-height: var(--control-height);
+			}
+		}
 	}
 
 	th,

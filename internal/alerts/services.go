@@ -239,8 +239,8 @@ var Services = []Service{
 		Note: "Needs a `signal-cli-rest-api` server, linked to the number that sends.",
 		Fields: []Field{
 			{Key: "server", Label: "Server", Placeholder: "http://localhost:8080"},
-			{Key: "from", Label: "From", Placeholder: "+39…", Hint: "The number linked to the server."},
-			{Key: "to", Label: "To", Placeholder: "+39…, group.…", Hint: "Numbers or groups, comma separated."},
+			{Key: "from", Label: "From", Placeholder: "+123456789", Hint: "The number linked to the server."},
+			{Key: "to", Label: "To", Placeholder: "+123456789, group.…", Hint: "Numbers or groups, comma separated."},
 		},
 		url: func(f map[string]string) (string, error) {
 			u, err := server("server", f["server"])
@@ -249,7 +249,7 @@ var Services = []Service{
 			}
 			from := strings.TrimSpace(f["from"])
 			if !strings.HasPrefix(from, "+") {
-				return "", fieldError("from", "Write the number with its country code, as `+39…`.")
+				return "", fieldError("from", "Write the number with its country code, as `+123456789`.")
 			}
 			to := list(f["to"])
 			if len(to) == 0 {
@@ -291,7 +291,7 @@ var Services = []Service{
 			{Key: "server", Label: "Server", Placeholder: "smtp.example.com:587", Hint: "With its port: 587 for STARTTLS, 465 for TLS."},
 			{Key: "username", Label: "Username", Optional: true},
 			{Key: "password", Label: "Password", Secret: true, Optional: true},
-			{Key: "from", Label: "From", Placeholder: "sysdeck@example.com"},
+			{Key: "from", Label: "From", Placeholder: "alerts@example.com"},
 			{Key: "to", Label: "To", Placeholder: "me@example.com", Hint: "Comma separated."},
 		},
 		url: func(f map[string]string) (string, error) {
@@ -368,7 +368,7 @@ var Services = []Service{
 			{Key: "email", Label: "Bot email", Placeholder: "alerts-bot@example.zulipchat.com"},
 			{Key: "key", Label: "Bot API key", Secret: true, Hint: "In Zulip: Personal settings, Bots."},
 			{Key: "stream", Label: "Channel", Placeholder: "alerts"},
-			{Key: "topic", Label: "Topic", Optional: true, Placeholder: "sysdeck"},
+			{Key: "topic", Label: "Topic", Optional: true, Placeholder: "notifications"},
 		},
 		url: func(f map[string]string) (string, error) {
 			u, err := server("server", f["server"])

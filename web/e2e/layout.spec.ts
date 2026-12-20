@@ -8,7 +8,8 @@ const pages: [string, (page: Page) => Locator][] = [
 	['/containers/paperless', (page) => page.locator('.log-view .line').first()],
 	['/stack', (page) => page.locator('.cm-content')],
 	['/settings/account', (page) => page.getByText('This browser')],
-	['/settings/images', (page) => page.getByRole('switch', { name: 'Update automatically' })]
+	['/settings/images', (page) => page.getByRole('switch', { name: 'Update automatically' })],
+	['/settings/alerts', (page) => page.getByRole('switch', { name: 'A container fails' })]
 ];
 
 for (const [path, loaded] of pages) {
@@ -59,9 +60,25 @@ test('a filter that matches nothing keeps the columns and the card’s height', 
 	const height = (await card.boundingBox())!.height;
 	const count = await columns.count();
 	await page.getByRole('textbox').fill('nothing-is-called-this');
-	await expect(page.getByText('No containers found.')).toBeVisible();
+	const empty = page.getByText('No containers found.');
+	await expect(empty).toBeVisible();
 	await expect(columns).toHaveCount(count);
 	expect((await card.boundingBox())!.height).toBeCloseTo(height, 0);
+	// Its sentence as far from the table's sides as a card's content from the card's, centered.
+	const room = await empty.evaluate((e) => {
+		const probe = document.createElement('div');
+		probe.style.padding = 'var(--card-padding)';
+		document.body.append(probe);
+		const card = parseFloat(getComputedStyle(probe).paddingLeft);
+		probe.remove();
+		const cs = getComputedStyle(e);
+		return {
+			start: parseFloat(cs.paddingLeft) - card,
+			end: parseFloat(cs.paddingRight) - card,
+			align: cs.textAlign
+		};
+	});
+	expect(room).toEqual({ start: 0, end: 0, align: 'center' });
 });
 
 test('a chart’s tip stays inside the window at its edges', async ({ page, hasTouch }) => {
@@ -406,6 +423,8 @@ test('Convert to Nix sits in the editor card’s top end corner', async ({ page 
 test('the alerts’ events are evenly spaced, and a number’s steppers as far from its edges', async ({
 	page
 }) => {
+	// Wide: narrow, a threshold's fields take a line of their own under its switch.
+	await page.setViewportSize({ width: 1300, height: 900 });
 	await page.goto('/settings/alerts');
 	const switches = page.locator('.events').getByRole('switch');
 	await expect(switches.first()).toBeVisible();
@@ -451,4 +470,66 @@ test('the alerts’ events are evenly spaced, and a number’s steppers as far f
 			return e.scrollWidth <= e.clientWidth;
 		})
 	).toBe(true);
+});
+
+test('an alerts threshold’s fields go under its switch when narrow, each on its own line when they do not fit, the switches where they were', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 1300, height: 900 });
+	await page.goto('/settings/alerts');
+	const cpu = page.getByRole('switch', { name: 'CPU above' });
+	const percent = page.getByRole('spinbutton', { name: '%', exact: true }).first();
+	const minutes = page.getByRole('spinbutton', { name: 'minutes' }).first();
+	await expect(cpu).toBeVisible();
+	const fromTop = async () =>
+		(await cpu.boundingBox())!.y - (await page.locator('.events').boundingBox())!.y;
+	const wide = await fromTop();
+	expect((await percent.boundingBox())!.y).toBeLessThan((await cpu.boundingBox())!.y);
+
+	for (const [width, oneLine] of [
+		[390, true],
+		[320, false]
+	] as const) {
+		await page.setViewportSize({ width, height: 900 });
+		const [s, p, m] = [
+			(await cpu.boundingBox())!,
+			(await percent.boundingBox())!,
+			(await minutes.boundingBox())!
+		];
+		expect(p.y, `at ${width}px`).toBeGreaterThan(s.y + s.height);
+		if (oneLine) expect(m.y, `at ${width}px`).toBeCloseTo(p.y, 0);
+		else expect(m.y, `at ${width}px`).toBeGreaterThan(p.y + p.height);
+		expect(await fromTop(), `at ${width}px`).toBeCloseTo(wide, 0);
+	}
+});
+
+test('a dialog sits above the middle, and fills a short window before it scrolls', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 1024, height: 800 });
+	await page.goto('/settings/alerts');
+	await page.getByRole('button', { name: 'Add channel' }).click();
+	const dialog = page.getByRole('dialog');
+	await expect(dialog).toBeVisible();
+	let d = (await dialog.boundingBox())!;
+	expect(d.y + d.height / 2).toBeLessThan(400);
+
+	await dialog.getByRole('button', { name: 'Service' }).click();
+	await page.getByRole('option', { name: 'Signal' }).click();
+	await page.setViewportSize({ width: 1024, height: 400 });
+	d = (await dialog.boundingBox())!;
+	expect(d.y).toBeGreaterThanOrEqual(8);
+	expect(400 - (d.y + d.height)).toBeGreaterThanOrEqual(8);
+	expect(400 - (d.y + d.height)).toBeLessThanOrEqual(24);
+	expect(await dialog.evaluate((e) => e.scrollHeight > e.clientHeight)).toBe(true);
+
+	// A link in text: the text's color, underlined.
+	const link = await dialog.getByRole('link', { name: 'Setup guide' }).evaluate((e) => {
+		const cs = getComputedStyle(e);
+		return {
+			line: cs.textDecorationLine,
+			color: cs.color === getComputedStyle(document.body).color
+		};
+	});
+	expect(link).toEqual({ line: 'underline', color: true });
 });
