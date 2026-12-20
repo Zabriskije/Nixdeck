@@ -11,6 +11,17 @@ const api = 'http://127.0.0.1:9898';
 const name = /const Name = "([^"]+)"/.exec(readFileSync('../internal/meta/meta.go', 'utf8'))?.[1];
 if (!name) throw new Error('internal/meta/meta.go: no Name constant');
 
+// Browsers that read light-dark() natively: an older target rewrites it into variables that only
+// follow the system's theme, never the one picked in the header.
+const browsers = ['chrome123', 'edge123', 'firefox120', 'safari17.5'];
+// The same as Lightning CSS reads them, a version as major << 16 | minor << 8.
+const targets = Object.fromEntries(
+	browsers.map((b) => {
+		const [, browser, major, minor = '0'] = /^([a-z]+)(\d+)(?:\.(\d+))?$/.exec(b) ?? [];
+		return [browser, (Number(major) << 16) | (Number(minor) << 8)];
+	})
+);
+
 export default defineConfig({
 	plugins: [
 		sveltekit({
@@ -31,9 +42,9 @@ export default defineConfig({
 		Icons({ compiler: 'svelte', defaultClass: 'icon' })
 	],
 	define: { __APP_NAME__: JSON.stringify(name) },
-	// Browsers that read light-dark() natively: an older target rewrites it into variables that only
-	// follow the system's theme, never the one picked in the header.
-	build: { cssTarget: ['chrome123', 'edge123', 'firefox120', 'safari17.5'] },
+	build: { cssTarget: browsers },
+	// Lightning CSS in development too, so the dev server adds the same prefixes as the build.
+	css: { transformer: 'lightningcss', lightningcss: { targets } },
 	server: {
 		// The Host kept as the browser sent it: over plain http to another device's address the
 		// browser sends no Sec-Fetch-Site, and the API's cross-origin check compares Origin to Host.

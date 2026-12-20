@@ -60,7 +60,7 @@ A recipe (markup shape, style block, behavioral fix, Go helper) needed in more t
 - **Names in a message go between backticks** (a container, a file, a Nix function): `CodeText` shows them as code, and so do tooltips and a title card's notice. A message that asks the user to fix something says how, briefly.
 - **Buttons**: one with a label is always framed (filled when it is the main action); an icon alone is bare in the nav or a row, and bordered beside a field. A button's or a menu's icon is 16px, the nav's 1.2rem.
 - **Icons come from `src/lib/icons.ts`**, named by role, never from `~icons/*` at the call site.
-- **`light-dark()` stays native**: `build.cssTarget` in `vite.config.ts` keeps Vite from rewriting it, which would break the theme picked in the header.
+- **`light-dark()` stays native**: `browsers` in `vite.config.ts` (the build's `cssTarget` and Lightning CSS's targets) keeps Vite from rewriting it, which would break the theme picked in the header. Lightning CSS runs in development too, so the dev server adds the build's prefixes: never write a prefix it adds.
 - **The app's name comes from Go** (`internal/meta`), read by `vite.config.ts` at build time.
 
 ## Tests
