@@ -134,7 +134,9 @@
 		:global(.icon) {
 			flex: none;
 			font-size: 1rem;
-			opacity: 0.5;
+		}
+		:global(.caret) {
+			color: var(--color-muted);
 		}
 	}
 

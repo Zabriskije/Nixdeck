@@ -23,6 +23,7 @@
 	.placeholder {
 		margin: auto;
 		font-size: 2.5rem;
+		color: var(--color-muted);
 		animation: appear 0.2s ease-out 0.3s both;
 	}
 
@@ -31,7 +32,7 @@
 			opacity: 0;
 		}
 		to {
-			opacity: 0.6;
+			opacity: 1;
 		}
 	}
 </style>
