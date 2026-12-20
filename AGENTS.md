@@ -15,10 +15,11 @@ Operating manual for Sysdeck, a web app to see and run the containers NixOS decl
 | The built app on the browser tests' data (127.0.0.1:9897, made first if missing) | `just dev-test` |
 | Install the browsers the browser tests drive (once per Playwright upgrade) | `cd web && pnpm exec playwright install chromium webkit` |
 | NixOS VM tests, on Linux with Nix (here, or on an SSH host: argument or `SYSDECK_TEST_VM_HOST` in `.env`; `SYSDECK_TEST_VM_JOBS` at once, 2 by default) | `just test-vm [host]` |
+| After `go.mod` changes: write the Go modules' hash (`vendorHash`) in `nix/package.nix`, as Nix finds it (same host as the VM tests) | `just vendor-hash [host]` |
 | Format, vet, lint, type checks | `just check` |
 | Format everything | `just fmt` |
 
-Go (version in `go.mod`), Node 24+, pnpm, `just`, `golangci-lint`. Run `just check` and `just test` before every commit. Oxlint and Oxfmt are pinned exact while pre-1.0: upgrade deliberately and review the reformat diff. Playwright is pinned exact too, as its browsers go with its version: upgrade it deliberately, then install them.
+Go (version in `go.mod`), Node 24+, pnpm, `just`, `golangci-lint`. Run `just check` and `just test` before every commit, and `just vendor-hash` when `go.mod` changed: without it the package does not build. Oxlint and Oxfmt are pinned exact while pre-1.0: upgrade deliberately and review the reformat diff. Playwright is pinned exact too, as its browsers go with its version: upgrade it deliberately, then install them.
 
 ## Layout
 

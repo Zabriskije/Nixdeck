@@ -84,17 +84,23 @@ test-vm host=env("SYSDECK_TEST_VM_HOST", ""):
         [ "$(uname -s)" = Linux ] && command -v nix >/dev/null || { echo "The VM tests need Linux with Nix: run 'just test-vm <ssh host>' or set SYSDECK_TEST_VM_HOST in .env"; exit 1; }
         exec nix flake check -L --max-jobs "$jobs"
     fi
-    # One SSH connection for the whole run: a password is asked once.
-    sock=$(mktemp -d /tmp/sysdeck-ssh.XXXXXX)
-    remote() { ssh -o ControlMaster=auto -o ControlPath="$sock/c" -o ControlPersist=yes "$host" "$@"; }
-    cleanup() { [ -n "${dir:-}" ] && remote rm -rf "$dir"; ssh -o ControlPath="$sock/c" -O exit "$host" 2>/dev/null; rm -rf "$sock"; }
-    trap cleanup EXIT
-    # The working tree as git sees it (untracked files too, ignored ones not), in a folder deleted at the end.
-    dir=$(remote mktemp -d)
-    git ls-files -z -co --exclude-standard | while IFS= read -r -d '' f; do [ -e "$f" ] && printf '%s\0' "$f"; done \
-        | COPYFILE_DISABLE=1 tar --no-xattrs --no-mac-metadata --null -T - -cf - \
-        | remote tar -xf - -C "$dir"
-    remote "nix flake check -L --max-jobs $jobs path:$dir"
+    nix/on-host.sh "$host" "nix flake check -L --max-jobs $jobs path:."
+
+# Write in nix/package.nix the hash of the Go modules go.mod names (after it changes), as Nix
+# finds it: on Linux with Nix, here or on an SSH host (argument or SYSDECK_TEST_VM_HOST)
+vendor-hash host=env("SYSDECK_TEST_VM_HOST", ""):
+    #!/usr/bin/env bash
+    set -euo pipefail
+    host='{{host}}'
+    if [ -z "$host" ] && ! { [ "$(uname -s)" = Linux ] && command -v nix >/dev/null; }; then
+        echo "The hash needs Linux with Nix: run 'just vendor-hash <ssh host>' or set SYSDECK_TEST_VM_HOST in .env"; exit 1
+    fi
+    # Without a hash, Nix fetches the modules and says theirs.
+    out=$(nix/on-host.sh "$host" "perl -pi -e 's/vendorHash = \".*\";/vendorHash = \"\";/' nix/package.nix && nix build --no-link path:.#default.goModules 2>&1" || true)
+    hash=$(printf '%s\n' "$out" | sed -n 's/^ *got: *//p' | tail -1)
+    [ -n "$hash" ] || { printf '%s\n' "$out"; echo "Nix did not say the hash."; exit 1; }
+    perl -pi -e "s|vendorHash = \".*\";|vendorHash = \"$hash\";|" nix/package.nix
+    echo "vendorHash = $hash"
 
 # Format, vet, lint and type checks, Go and front end
 check:
