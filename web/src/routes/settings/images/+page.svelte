@@ -61,42 +61,40 @@
 {:else if !schedule}
 	<p class="error">Could not load the settings: the server did not answer.</p>
 {:else}
-	<h4>Updates</h4>
-	<p>Updates every container once a day, at the time of the machine.</p>
-	<div class="settings">
-		<Setting
-			label="Delete the old image after updating"
-			control="before"
-			error={errorOf('replaced')}
-		>
-			{#snippet children(id)}
-				<Switch
-					{id}
-					checked={schedule?.removeReplaced ?? false}
-					disabled={!schedule}
-					onchange={(e) => save('replaced', { removeReplaced: e.currentTarget.checked })}
-				/>
-			{/snippet}
-		</Setting>
-		{@render daily('update', 'Update automatically')}
-	</div>
+	<section>
+		<h4>Updates</h4>
+		<p>Updates every container once a day, at the time of the machine.</p>
+		<div class="settings">
+			<Setting
+				label="Delete the old image after updating"
+				control="before"
+				error={errorOf('replaced')}
+			>
+				{#snippet children(id)}
+					<Switch
+						{id}
+						checked={schedule?.removeReplaced ?? false}
+						disabled={!schedule}
+						onchange={(e) => save('replaced', { removeReplaced: e.currentTarget.checked })}
+					/>
+				{/snippet}
+			</Setting>
+			{@render daily('update', 'Update automatically')}
+		</div>
+	</section>
 
 	<hr />
 
-	<h4>Clean up</h4>
-	<p>Deletes the images no container uses, once a day. Waits for running updates to finish.</p>
-	<div class="settings">
-		{@render daily('prune', 'Clean up automatically')}
-	</div>
+	<section>
+		<h4>Clean up</h4>
+		<p>Deletes the images no container uses, once a day. Waits for running updates to finish.</p>
+		<div class="settings">
+			{@render daily('prune', 'Clean up automatically')}
+		</div>
+	</section>
 {/if}
 
 <style>
-	h4 {
-		margin: 0 0 0.25rem;
-		font-size: 1.125rem;
-		font-weight: 500;
-	}
-
 	p {
 		color: var(--color-muted);
 		font-size: 0.875rem;
@@ -105,10 +103,6 @@
 
 	.error {
 		color: var(--color-crit);
-	}
-
-	hr {
-		margin: 2rem 0;
 	}
 
 	.settings {

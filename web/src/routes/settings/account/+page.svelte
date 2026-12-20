@@ -92,120 +92,114 @@
 {#if session.auth === 'none'}
 	<p>Authentication is disabled in the NixOS configuration.</p>
 {:else}
-	<CardHead title="Active Sessions" level={4}>
-		<Button onclick={() => session.signOut()} label="Sign out"><SignOutIcon /></Button>
-	</CardHead>
+	<section>
+		<CardHead title="Active Sessions" level={4}>
+			<Button onclick={() => session.signOut()} label="Sign out"><SignOutIcon /></Button>
+		</CardHead>
 
-	{#if failed}<p class="error">Could not sign it out: {failed}.</p>{/if}
+		{#if failed}<p class="error">Could not sign it out: {failed}.</p>{/if}
 
-	<Table class="sessions">
-		<thead>
-			<tr>
-				<th>Browser</th>
-				<th>IP address</th>
-				<th>Signed in</th>
-				<th>Last seen</th>
-				<th><span class="sr-only">Actions</span></th>
-			</tr>
-		</thead>
-		<tbody>
-			{#each list ?? [] as s (s.id)}
+		<Table class="sessions">
+			<thead>
 				<tr>
-					<td class="browser">
-						{s.browser}
-						{#if s.current}<span class="badge">This browser</span>{/if}
-					</td>
-					<td class="tabular">{s.ip}</td>
-					<td>{day(s.created)}</td>
-					<td>{seen(s)}</td>
-					<td class="actions">
-						<Tooltip text="Sign out">
-							<Button
-								variant="ghost"
-								size="small-square"
-								aria-label="Sign out {s.browser}"
-								onclick={() => end(s)}
-							>
-								<SignOutIcon />
-							</Button>
-						</Tooltip>
-					</td>
+					<th>Browser</th>
+					<th>IP address</th>
+					<th>Signed in</th>
+					<th>Last seen</th>
+					<th><span class="sr-only">Actions</span></th>
 				</tr>
-			{:else}
-				<tr>
-					<td colspan="5" class="empty">
-						{#if list}No browsers signed in.{:else}<Spinner />{/if}
-					</td>
-				</tr>
-			{/each}
-		</tbody>
-	</Table>
+			</thead>
+			<tbody>
+				{#each list ?? [] as s (s.id)}
+					<tr>
+						<td class="browser">
+							{s.browser}
+							{#if s.current}<span class="badge">This browser</span>{/if}
+						</td>
+						<td class="tabular">{s.ip}</td>
+						<td>{day(s.created)}</td>
+						<td>{seen(s)}</td>
+						<td class="actions">
+							<Tooltip text="Sign out">
+								<Button
+									variant="ghost"
+									size="small-square"
+									aria-label="Sign out {s.browser}"
+									onclick={() => end(s)}
+								>
+									<SignOutIcon />
+								</Button>
+							</Tooltip>
+						</td>
+					</tr>
+				{:else}
+					<tr>
+						<td colspan="5" class="empty">
+							{#if list}No browsers signed in.{:else}<Spinner />{/if}
+						</td>
+					</tr>
+				{/each}
+			</tbody>
+		</Table>
+	</section>
 
 	<hr />
 
-	<h4>Password</h4>
-	{#if session.auth === 'declared'}
-		<p>The password is managed in the NixOS configuration.</p>
-		<p class="small">
-			To change it, run <code>sysdeck hash-password</code> and update the configuration.
-		</p>
-	{:else}
-		<p>Changing it signs out all other browsers.</p>
-		<form class="change stack" novalidate onsubmit={change}>
-			<div class="field">
-				<label class="sr-only" for="current-password">Current password</label>
-				<Input
-					id="current-password"
-					type="password"
-					icon={LockIcon}
-					placeholder="Current password"
-					autocomplete="current-password"
-					required
-					invalid={!!changeError}
-					bind:value={current}
-					oninput={() => ((changeError = null), (changed = false))}
-				/>
-				{#if changeError}<p class="field-error">{changeError}</p>{/if}
-			</div>
-			<NewPassword bind:value={password} bind:again />
-			<div class="submit">
-				<Button
-					type="submit"
-					disabled={changing || current === '' || !newPasswordReady(password, again)}
-					label="Change password"
-				>
-					{#if changing}<Spinner />{/if}
-				</Button>
-				{#if changed}<span class="small">Password changed.</span>{/if}
-			</div>
-		</form>
-	{/if}
+	<section>
+		<h4>Password</h4>
+		{#if session.auth === 'declared'}
+			<p>The password is managed in the NixOS configuration.</p>
+			<p class="small">
+				To change it, run <code>sysdeck hash-password</code> and update the configuration.
+			</p>
+		{:else}
+			<p>Changing it signs out all other browsers.</p>
+			<form class="change stack" novalidate onsubmit={change}>
+				<div class="field">
+					<label class="sr-only" for="current-password">Current password</label>
+					<Input
+						id="current-password"
+						type="password"
+						icon={LockIcon}
+						placeholder="Current password"
+						autocomplete="current-password"
+						required
+						invalid={!!changeError}
+						bind:value={current}
+						oninput={() => ((changeError = null), (changed = false))}
+					/>
+					{#if changeError}<p class="field-error">{changeError}</p>{/if}
+				</div>
+				<NewPassword bind:value={password} bind:again />
+				<div class="submit">
+					<Button
+						type="submit"
+						disabled={changing || current === '' || !newPasswordReady(password, again)}
+						label="Change password"
+					>
+						{#if changing}<Spinner />{/if}
+					</Button>
+					{#if changed}<span class="small">Password changed.</span>{/if}
+				</div>
+			</form>
+		{/if}
 
-	<!-- Drawn once it is known, so it does not show empty first. -->
-	{#if timeout}<div class="timeout">
-			<Setting label="Require password" error={timeoutError}>
-				{#snippet children(id)}
-					<Select {id} fit bind:value={timeout} options={timeouts} onchange={saveTimeout} />
-				{/snippet}
-			</Setting>
-		</div>{/if}
+		<!-- Drawn once it is known, so it does not show empty first. -->
+		{#if timeout}<div class="timeout">
+				<Setting label="Require password" error={timeoutError}>
+					{#snippet children(id)}
+						<Select {id} fit bind:value={timeout} options={timeouts} onchange={saveTimeout} />
+					{/snippet}
+				</Setting>
+			</div>{/if}
+	</section>
 {/if}
 
 <style>
-	h4 {
-		margin: 0 0 0.25rem;
-		font-size: 1.125rem;
-		font-weight: 500;
-	}
-
 	p {
 		color: var(--color-muted);
 		font-size: 0.875rem;
 		line-height: 1.625;
-	}
-
-	hr {
-		margin: 2rem 0;
 	}
 
 	.small {

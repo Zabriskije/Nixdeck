@@ -21,6 +21,7 @@
 	import Input from '#lib/components/Input.svelte';
 	import Notice from '#lib/components/Notice.svelte';
 	import Select from '#lib/components/Select.svelte';
+	import SideNav from '#lib/components/SideNav.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
 	import StatePill from '#lib/components/StatePill.svelte';
 	import Tools from '#lib/components/Tools.svelte';
@@ -78,12 +79,6 @@
 	});
 	const selected = $derived(page.url.searchParams.get('file') ?? list[0]?.name);
 	const file = $derived(list.find((f) => f.name === selected));
-	let fileList = $state<HTMLElement>();
-	// The file chosen in view in the list, a new one at its end too.
-	$effect(() => {
-		if (selected)
-			fileList?.querySelector(`[aria-current="page"]`)?.scrollIntoView({ block: 'nearest' });
-	});
 
 	/** Each file's text on disk, once read. */
 	let saved = $state<Record<string, string>>({});
@@ -283,8 +278,6 @@
 			});
 		return facts;
 	});
-
-	const choices = $derived(list.map((f): [string, string] => [f.name, fileTitle(f.name)]));
 </script>
 
 <!-- A file as the list and the choice on a narrow screen show it. -->
@@ -327,42 +320,30 @@
 	{:else if !files.folder}
 		<p class="none">{meta.name} has no containers' folder.</p>
 	{:else}
-		<div class="body">
-			<Card class="file-list">
+		<SideNav
+			label="Files"
+			choice="File"
+			items={list.map((f) => ({
+				value: f.name,
+				title: fileTitle(f.name),
+				href: stackPath(f.name)
+			}))}
+			current={selected ?? null}
+			line={fileChoice}
+		>
+			{#snippet head()}
 				<Button variant="outline" class="new-file" onclick={() => (naming = true)}>
 					<NewFileIcon />
 					<span>New file</span>
 				</Button>
-				<nav aria-label="Files" bind:this={fileList}>
-					{#each list as f (f.name)}
-						<Button
-							href={stackPath(f.name)}
-							variant="ghost"
-							class={f.name === selected ? 'current' : ''}
-							aria-current={f.name === selected ? 'page' : undefined}
-						>
-							{@render fileLine(f)}
-						</Button>
-					{/each}
-				</nav>
-			</Card>
-			<Tools class="pick">
-				<span id="file-label" class="sr-only">File</span>
-				<div class="choose">
-					<Select
-						labelledby="file-label"
-						value={selected ?? null}
-						options={choices}
-						option={fileChoice}
-						onchange={(name) => goto(stackPath(name), { reset: false })}
-					/>
-				</div>
+			{/snippet}
+			{#snippet tools()}
 				<Tooltip text="New file">
 					<Button size="square" onclick={() => (naming = true)} aria-label="New file"
 						><NewFileIcon /></Button
 					>
 				</Tooltip>
-			</Tools>
+			{/snippet}
 
 			{#if file}
 				<div class="file">
@@ -427,7 +408,7 @@
 					</Card>
 				</div>
 			{/if}
-		</div>
+		</SideNav>
 	{/if}
 </main>
 
@@ -486,43 +467,8 @@
 		color: var(--color-muted);
 	}
 
-	/* The list beside the file; on a narrow screen, a choice above it. */
-	.body {
-		display: grid;
-		/* The list as wide as its longest name, up to a point. */
-		grid-template-columns: fit-content(20rem) minmax(0, 1fr);
-		gap: 1rem;
-	}
-
-	:global(.file-list) {
-		align-self: start;
-		padding: 0.5rem;
-	}
-
-	nav {
-		display: grid;
-		/* No wider than the list's column: a long name ends in an ellipsis. */
-		grid-template-columns: minmax(0, 1fr);
-		gap: 0.125rem;
-
-		:global(.button) {
-			min-width: 0;
-			justify-content: start;
-			gap: 0.5rem;
-			transition-duration: var(--duration-fast);
-		}
-		:global(.current) {
-			background: var(--color-muted-bg);
-		}
-	}
-
 	.name {
 		min-width: 0;
-	}
-
-	/* Only narrow, in place of the list. */
-	.body :global(.pick) {
-		display: none;
 	}
 
 	/* Above the files, apart from them, as wide as its label. */
@@ -554,23 +500,5 @@
 		display: flex;
 		position: relative;
 		flex-direction: column;
-	}
-
-	@media (width < 48rem) {
-		.body {
-			display: flex;
-			flex-direction: column;
-		}
-		:global(.file-list) {
-			display: none;
-		}
-		.body :global(.pick) {
-			display: flex;
-		}
-
-		.choose {
-			flex: 1;
-			min-width: 0;
-		}
 	}
 </style>

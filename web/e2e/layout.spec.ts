@@ -231,7 +231,7 @@ test('a long file name ends in an ellipsis in the list and breaks in a dialog', 
 		.getByRole('textbox', { name: 'Name' })
 		.fill(long);
 	await page.getByRole('button', { name: 'Create' }).click();
-	const list = page.locator('.file-list');
+	const list = page.locator('.side-list');
 	const name = list.locator('.name', { hasText: long });
 	await expect(name).toBeVisible();
 	expect(await list.evaluate((l) => l.scrollWidth - l.clientWidth)).toBe(0);
@@ -259,13 +259,13 @@ test('the editor is as tall as its file, and the list as its names, in a short w
 		// The page's gap between its cards.
 		const gap = await page.evaluate(
 			() =>
-				document.querySelector('main > .body')!.getBoundingClientRect().top -
+				document.querySelector('main > .side-nav')!.getBoundingClientRect().top -
 				document.querySelector('main')!.firstElementChild!.getBoundingClientRect().bottom
 		);
 		expect(gap, `at ${width}px`).toBeCloseTo(16, 0);
 		// Every line drawn: nothing scrolls inside the editor.
 		expect(await scroller.evaluate((s) => s.scrollHeight - s.clientHeight)).toBeLessThanOrEqual(1);
-		const list = page.locator('.file-list');
+		const list = page.locator('.side-list');
 		if (await list.isVisible()) {
 			expect(await list.evaluate((l) => l.scrollHeight - l.clientHeight)).toBeLessThanOrEqual(1);
 			// As tall as its names, not stretched to the editor's.
@@ -347,4 +347,32 @@ test('a card head’s tools sit as close as a field’s buttons', async ({ page,
 	const logs = page.locator('.card-head', { hasText: 'Live Logs' });
 	if (!isMobile)
 		expect(await gap(logs.locator('.since'), logs.locator('.filter'))).toBeCloseTo(8, 0);
+});
+
+test('the settings list their sections beside the page, and as a choice above it when narrow', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 1300, height: 800 });
+	await page.goto('/settings/account');
+	const list = page.locator('.side-list');
+	const card = page.locator('.settings-page');
+	await expect(card.getByRole('heading', { name: 'Account', level: 2 })).toBeVisible();
+	const [l, c] = [await list.boundingBox(), await card.boundingBox()];
+	// Beside it, tops in line.
+	expect(l!.x + l!.width).toBeLessThan(c!.x);
+	expect(Math.abs(l!.y - c!.y)).toBeLessThanOrEqual(1);
+
+	await page.setViewportSize({ width: 390, height: 800 });
+	await expect(list).toBeHidden();
+	const pick = page.locator('.side-pick');
+	await expect(pick).toBeVisible();
+	const [p, c2] = [await pick.boundingBox(), await card.boundingBox()];
+	expect(p!.y + p!.height).toBeLessThanOrEqual(c2!.y);
+	// The choice takes the page's width.
+	expect(Math.abs(p!.width - c2!.width)).toBeLessThanOrEqual(1);
+
+	await pick.getByRole('button').click();
+	await page.getByRole('option', { name: 'Images' }).click();
+	await expect(page).toHaveURL(/\/settings\/images$/);
+	await expect(card.getByRole('heading', { name: 'Images', level: 2 })).toBeVisible();
 });

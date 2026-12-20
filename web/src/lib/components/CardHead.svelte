@@ -10,7 +10,8 @@
 		children,
 		tools,
 		class: className = '',
-		level = 2
+		level = 2,
+		flush = false
 	}: {
 		title: string;
 		/** What sits apart from the tools, before them: a count, a lone button. */
@@ -20,10 +21,12 @@
 		class?: string;
 		/** 4 for a part of a card, under its own title. */
 		level?: 2 | 4;
+		/** No space below: what holds it spaces it. */
+		flush?: boolean;
 	} = $props();
 </script>
 
-<div class="card-head {className}" class:controls={children || tools}>
+<div class="card-head {className}" class:controls={children || tools} class:flush>
 	<svelte:element this={`h${level}`} class="title" class:part={level === 4}
 		><Tooltip whole={title}><span class="trim-text ellipsis">{title}</span></Tooltip
 		></svelte:element
@@ -39,6 +42,10 @@
 		align-items: center;
 		gap: 0.75rem 2rem;
 		margin-bottom: 1rem;
+	}
+
+	.flush {
+		margin-bottom: 0;
 	}
 
 	.title {
