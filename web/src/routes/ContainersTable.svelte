@@ -65,10 +65,15 @@
 		if (!filter) unfiltered = height;
 	});
 
-	/** A click on a row, not on its buttons or menu and not ending a selection, opens it. */
+	/** A click on a row, not on its buttons or menu, not ending a selection and not used (a tooltip's tap), opens it. */
 	function open(e: MouseEvent, href: string) {
 		const target = e.target as HTMLElement;
-		if (target.closest('button, a, [popover], .actions-cell') || getSelection()?.toString()) return;
+		if (
+			e.defaultPrevented ||
+			target.closest('button, a, [popover], .actions-cell') ||
+			getSelection()?.toString()
+		)
+			return;
 		goto(href);
 	}
 
@@ -518,7 +523,7 @@
 
 	th :global(.sorted) {
 		background: color-mix(in srgb, var(--color-accent) 70%, transparent);
-		color: color-mix(in srgb, var(--color-text) 90%, transparent);
+		color: var(--color-text);
 	}
 
 	tbody tr {

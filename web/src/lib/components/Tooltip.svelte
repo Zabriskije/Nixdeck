@@ -5,9 +5,10 @@
 	import CodeText from './CodeText.svelte';
 
 	/**
-	 * Shows text over the trigger while a mouse is over it or the keyboard focuses it (not a click or
-	 * a finger, which would leave it open). The bubble lives in the top layer, so no scrolling box
-	 * clips it, and moves below or sideways when there is no room above.
+	 * Shows text over the trigger while a mouse is over it or the keyboard focuses it. A finger's tap
+	 * opens it and closes it, unless it lands on a button or a link, which keep their action. The
+	 * bubble lives in the top layer, so no scrolling box clips it, and moves below or sideways when
+	 * there is no room above.
 	 */
 	let {
 		text,
@@ -27,7 +28,7 @@
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	let shown = $state<string>();
 
-	function show() {
+	function show(wait = ms('--delay-tooltip')) {
 		clearTimeout(timer);
 		const cut = trigger?.querySelector('.ellipsis');
 		shown = whole && cut && cut.scrollWidth > cut.clientWidth ? whole : text;
@@ -36,9 +37,14 @@
 			if (bubble) bubble.style.width = '';
 			bubble?.showPopover();
 			fit();
-			// Whatever else misses its end, scrolling or another page closes it.
+			// Whatever else misses its end, scrolling, a tap elsewhere or another page closes it.
 			addEventListener('scroll', hide, { capture: true, passive: true });
-		}, ms('--delay-tooltip'));
+			addEventListener('pointerdown', away, { capture: true });
+		}, wait);
+	}
+
+	function away(e: PointerEvent) {
+		if (!trigger?.contains(e.target as Node)) hide();
 	}
 
 	/** Narrows the bubble to its widest line: text that wraps leaves it as wide as it may be. */
@@ -57,6 +63,7 @@
 	function hide() {
 		clearTimeout(timer);
 		removeEventListener('scroll', hide, { capture: true });
+		removeEventListener('pointerdown', away, { capture: true });
 		if (bubble?.matches(':popover-open')) bubble.hidePopover();
 	}
 
@@ -66,6 +73,23 @@
 	/** A real mouse: a phone makes one up after its link preview, and it never leaves. */
 	function onpointerenter(e: PointerEvent) {
 		if (e.pointerType === 'mouse' && matchMedia('(any-hover: hover)').matches) show();
+	}
+
+	// A finger leaves the trigger on every tap: its own tap closes the bubble, not the leaving.
+	let finger = false;
+
+	function onpointerdown(e: PointerEvent) {
+		finger = e.pointerType === 'touch';
+	}
+
+	/** A finger's tap toggles it, and marks the click as used: a clickable row around leaves it. */
+	function onclick(e: MouseEvent) {
+		if (!finger || (e.target as Element).closest('button, a, input, select, textarea, label'))
+			return;
+		finger = false;
+		e.preventDefault();
+		if (bubble?.matches(':popover-open')) hide();
+		else show(0);
 	}
 
 	function onfocusin(e: FocusEvent) {
@@ -81,7 +105,9 @@
 		style:anchor-name="--tooltip-{id}"
 		aria-describedby="tooltip-{id}"
 		{onpointerenter}
-		onpointerleave={hide}
+		{onpointerdown}
+		{onclick}
+		onpointerleave={(e) => e.pointerType !== 'touch' && hide()}
 		onpointercancel={hide}
 		{onfocusin}
 		onfocusout={hide}
