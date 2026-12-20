@@ -121,19 +121,3 @@ test('the question before an update, and before a clean up', async ({ page }) =>
 	);
 	await prune.getByRole('button', { name: 'Cancel' }).click();
 });
-
-test('a check that could not ask about an image is drawn as a warning', async ({ page }) => {
-	await page.goto('/');
-	const color = (name: string) =>
-		page.getByRole('button', { name }).evaluate((el) => getComputedStyle(el).color);
-	const warn = await page.evaluate(() => {
-		const probe = document.createElement('span');
-		probe.style.color = 'var(--color-warn)';
-		document.body.append(probe);
-		const c = getComputedStyle(probe).color;
-		probe.remove();
-		return c;
-	});
-	expect(await color('Check for updates')).toBe(warn);
-	expect(await color('Clean up images')).not.toBe(warn);
-});

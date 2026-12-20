@@ -2,6 +2,7 @@ package images
 
 import (
 	"context"
+	"errors"
 	"maps"
 	"slices"
 	"sync"
@@ -44,11 +45,12 @@ func NewDemo(ctx context.Context, units Units, took time.Duration) *Demo {
 		},
 		watchers: map[chan Updates]struct{}{},
 	}
-	d.updates = Updates{Checked: time.Now().Add(-time.Hour), Units: maps.Clone(d.newer), Unchecked: demoUnchecked}
+	d.updates = Updates{Checked: time.Now().Add(-time.Hour), Units: maps.Clone(d.newer)}
 	return d
 }
 
-// demoUnchecked is an image whose registry refuses the login.
+// demoUnchecked is an image whose registry refuses the login: a check asked for finds it, not the
+// first one, so no warning greets the page.
 var demoUnchecked = []Unchecked{{Image: "ghcr.io/immich-app/immich-server:release", Error: "login refused"}}
 
 func (d *Demo) Watch(ctx context.Context) <-chan Updates {
@@ -88,6 +90,15 @@ func (d *Demo) Update(unit string) error {
 	d.updates.Units = with(d.updates.Units, unit, s)
 	d.publish()
 	time.AfterFunc(d.took, func() {
+		// caddy's always fails, to show an update that failed.
+		if unit == "docker-caddy.service" {
+			d.mu.Lock()
+			defer d.mu.Unlock()
+			s.Status, s.Error = "failed", "demo: the registry refused the pull"
+			d.updates.Units = with(d.updates.Units, unit, s)
+			d.publish()
+			return
+		}
 		list, _ := d.units.Units(d.ctx)
 		for _, u := range list {
 			if u.Name == unit && u.ActiveState == "active" {
@@ -112,17 +123,26 @@ func (d *Demo) Prunable(context.Context) ([]Prunable, error) {
 	return list, nil
 }
 
+// Prune never removes postgres:15, to show an image that could not be removed.
 func (d *Demo) Prune(_ context.Context, ids []string) (int64, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	var freed int64
+	var failed []Prunable
 	d.prunable = slices.DeleteFunc(d.prunable, func(p Prunable) bool {
-		if slices.Contains(ids, p.ID) {
-			freed += p.Size
-			return true
+		if !slices.Contains(ids, p.ID) {
+			return false
 		}
-		return false
+		if p.Name == "postgres:15" {
+			failed = append(failed, p)
+			return false
+		}
+		freed += p.Size
+		return true
 	})
+	if failed != nil {
+		return freed, &NotRemoved{Images: failed, Err: errors.New("demo: postgres:15 stays")}
+	}
 	return freed, nil
 }
 

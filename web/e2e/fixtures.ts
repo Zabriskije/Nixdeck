@@ -54,7 +54,7 @@ export const test = base.extend<{ open: Open }>({
 /** The containers the running test's project acts on and edits. */
 export const owned = () => owners[test.info().project.name] ?? owners.chromium;
 
-/** The containers a project acts on and edits. immich is left to all: it refuses to restart. */
+/** The containers a project acts on and edits. immich, jellyfin and ntfy are left to all: they refuse to restart. */
 type Owned = { acted: string; edited: string };
 const owners: Record<string, Owned> = {
 	chromium: { acted: 'grafana', edited: 'glance' },

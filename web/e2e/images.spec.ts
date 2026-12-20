@@ -15,28 +15,32 @@ test('an update is taken, and goes, from a row and from a container’s page', a
 	await own.getByRole('dialog').getByRole('button', { name: 'Update', exact: true }).click();
 	await expect(mark).toHaveCount(0);
 
+	// caddy's always fails in the demo: its button stays, drawn as failed, and a toast says why.
 	await own.goto('/containers/caddy');
 	const heading = own.getByRole('heading', { level: 1 });
-	await heading.getByRole('button', { name: 'Update', exact: true }).click();
+	const caddy = heading.getByRole('button', { name: 'Update', exact: true });
+	await caddy.click();
 	await own.getByRole('dialog').getByRole('button', { name: 'Update', exact: true }).click();
-	await expect(heading.getByRole('button', { name: 'Update', exact: true })).toHaveCount(0);
+	await expect(caddy).toHaveClass(/failed/);
+	await expect(own.getByRole('alert')).toContainText('caddy: Update failed');
 
 	// A group's row takes its containers' updates.
 	await own.goto('/');
 	await row(own, 'paperless').first().getByRole('button', { name: 'Update', exact: true }).click();
 	await expect(own.getByRole('dialog')).toContainText('New version found: paperless-web 2.20.3.');
 	await own.getByRole('dialog').getByRole('button', { name: 'Update', exact: true }).click();
-	await expect(own.getByRole('button', { name: 'Update', exact: true })).toHaveCount(0);
+	const updates = own.getByRole('button', { name: 'Update', exact: true });
+	await expect(updates).toHaveCount(1);
 
-	// A check finds nothing new now.
+	// A check finds nothing new now but caddy's, which failed.
 	const check = own.getByRole('button', { name: 'Check for updates' });
 	await check.click();
 	await expect(check).toBeEnabled();
-	await expect(own.getByRole('button', { name: 'Update', exact: true })).toHaveCount(0);
+	await expect(updates).toHaveCount(1);
 	await server.stop(own);
 });
 
-test('a clean up deletes what it listed, and then finds nothing', async ({ open }, info) => {
+test('a clean up deletes what it listed, and names what it could not', async ({ open }, info) => {
 	const server = await startServer(info.parallelIndex, ['-auth', 'none']);
 	const own = await open({ baseURL: server.origin });
 
@@ -48,9 +52,42 @@ test('a clean up deletes what it listed, and then finds nothing', async ({ open 
 	await dialog.getByRole('button', { name: 'Delete' }).click();
 	await expect(dialog).toBeHidden();
 	await expect(button).toBeEnabled();
+	// The demo never removes postgres:15.
+	await expect(own.getByRole('alert')).toContainText(
+		'Clean up failed: could not remove postgres:15'
+	);
 
 	await button.click();
-	await expect(dialog).toContainText('Nothing to clean up: every image is in use.');
-	await expect(dialog.getByRole('button', { name: 'Delete' })).toBeDisabled();
+	await expect(dialog).toContainText('Deletes postgres:15, freeing up to');
+	await server.stop(own);
+});
+
+test('a check that could not ask about an image is drawn as a warning, and says why', async ({
+	open
+}, info) => {
+	// A check changes what every test sees.
+	const server = await startServer(info.parallelIndex, ['-auth', 'none']);
+	const own = await open({ baseURL: server.origin });
+
+	await own.goto('/');
+	const check = own.getByRole('button', { name: 'Check for updates' });
+	const color = (name: string) =>
+		own.getByRole('button', { name }).evaluate((el) => getComputedStyle(el).color);
+	const warn = await own.evaluate(() => {
+		const probe = document.createElement('span');
+		probe.style.color = 'var(--color-warn)';
+		document.body.append(probe);
+		const c = getComputedStyle(probe).color;
+		probe.remove();
+		return c;
+	});
+	// None before a check asked for.
+	expect(await color('Check for updates')).not.toBe(warn);
+	await check.click();
+	await expect(
+		own.getByRole('status').filter({ hasText: 'Could not check for updates' })
+	).toContainText('login refused');
+	expect(await color('Check for updates')).toBe(warn);
+	expect(await color('Clean up images')).not.toBe(warn);
 	await server.stop(own);
 });

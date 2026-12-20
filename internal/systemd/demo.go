@@ -2,9 +2,10 @@ package systemd
 
 import (
 	"context"
-	"errors"
+	"fmt"
 	"maps"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 )
@@ -40,9 +41,16 @@ var demoGroups = map[string][]string{
 	demoComposeGroup: {"docker-paperless-db.service", "docker-paperless-redis.service", "docker-paperless-web.service"},
 }
 
+// refusesRestart are the services that refuse to restart, to show refusals, several at once.
+var refusesRestart = map[string]bool{
+	"docker-immich.service":   true,
+	"docker-jellyfin.service": true,
+	"docker-ntfy.service":     true,
+}
+
 // NewDemo makes the services: all running but one that failed. An action is answered after settle
-// and done settle later; immich refuses to restart, to show a refusal. ntfy's description is written
-// by hand, the others are the one NixOS gives.
+// and done settle later; some refuse to restart (refusesRestart). ntfy's description is written by
+// hand, the others are the one NixOS gives.
 func NewDemo(ctx context.Context, settle time.Duration) *Demo {
 	d := &Demo{ctx: ctx, settle: settle, units: map[string]Unit{}, watchers: map[chan Change]struct{}{}}
 	for _, u := range []struct{ name, description, active, sub string }{
@@ -142,8 +150,8 @@ func (d *Demo) Act(ctx context.Context, name string, a Action) error {
 	case <-ctx.Done():
 		return ctx.Err()
 	}
-	if name == "docker-immich.service" && a == Restart {
-		return errors.New("demo: immich does not restart")
+	if a == Restart && refusesRestart[name] {
+		return fmt.Errorf("demo: %s does not restart", strings.TrimSuffix(strings.TrimPrefix(name, "docker-"), ".service"))
 	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
