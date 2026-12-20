@@ -261,6 +261,11 @@ code {
 	}
 }
 
+/* A popover's backdrop is transparent, but Safari on iPhone darkens its bars for it. */
+[popover]::backdrop {
+	display: none;
+}
+
 /* What opens over the page (a popover: a list, a tooltip): its box, and each choice in a list, in
    groups. */
 .popover {
