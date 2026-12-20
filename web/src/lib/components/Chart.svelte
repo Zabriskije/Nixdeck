@@ -13,6 +13,7 @@
 
 <script lang="ts">
 	import { none } from '#lib/format.ts';
+	import { ms } from '#lib/motion.ts';
 
 	/**
 	 * A small area chart of one or more series over the last span, and of parts stacked one on
@@ -147,9 +148,13 @@
 	let box = $state<HTMLElement>();
 	let tip = $state<HTMLElement>();
 	let inside = $state(false);
+	// A mouse waits as a tooltip does before the moment shows; a finger sees it at once.
+	let mouse = false;
+	let timer: ReturnType<typeof setTimeout> | undefined;
 
 	function onpointermove(e: PointerEvent) {
 		if (!box || !times.length) return;
+		mouse = e.pointerType === 'mouse';
 		const r = box.getBoundingClientRect();
 		const t = start + ((e.clientX - r.left) / r.width) * span;
 		hover = times[nearest(t)];
@@ -173,9 +178,23 @@
 	$effect(() => {
 		if (!tip) return;
 		const open = tip.matches(':popover-open');
-		if (inside && index !== undefined && !open) tip.showPopover();
-		if ((!inside || index === undefined) && open) tip.hidePopover();
+		if (inside && index !== undefined) {
+			if (!open && !timer)
+				timer = setTimeout(
+					() => {
+						timer = undefined;
+						tip?.showPopover();
+					},
+					mouse ? ms('--delay-tooltip') : 0
+				);
+			return;
+		}
+		clearTimeout(timer);
+		timer = undefined;
+		if (open) tip.hidePopover();
 	});
+
+	$effect(() => () => clearTimeout(timer));
 
 	/** The stacked parts at the hovered moment, largest first, then those not running. */
 	const parts = $derived.by(() => {

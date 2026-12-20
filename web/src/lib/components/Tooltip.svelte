@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { ms } from '#lib/motion.ts';
 	import type { Snippet } from 'svelte';
 	import CodeText from './CodeText.svelte';
 
@@ -28,7 +29,7 @@
 	// Set when a finger held the trigger long enough to show the text: letting go then is no tap.
 	let held = false;
 
-	function show(delay = 150, then?: () => void) {
+	function show(delay = ms('--delay-tooltip'), then?: () => void) {
 		clearTimeout(timer);
 		const cut = trigger?.querySelector('.ellipsis');
 		shown = whole && cut && cut.scrollWidth > cut.clientWidth ? whole : text;
@@ -48,10 +49,7 @@
 		range.selectNodeContents(bubble);
 		const rects = [...range.getClientRects()];
 		if (!rects.length) return;
-		// Measured as drawn: scaled while it opens.
-		const scale = bubble.getBoundingClientRect().width / bubble.offsetWidth;
-		const line =
-			(Math.max(...rects.map((r) => r.right)) - Math.min(...rects.map((r) => r.left))) / scale;
+		const line = Math.max(...rects.map((r) => r.right)) - Math.min(...rects.map((r) => r.left));
 		const s = getComputedStyle(bubble);
 		const edges = ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth'] as const;
 		bubble.style.width = `${Math.ceil(line + edges.reduce((sum, k) => sum + parseFloat(s[k]), 0))}px`;
@@ -110,7 +108,7 @@
 	</span>
 	<span
 		bind:this={bubble}
-		class="bubble"
+		class="popover bubble"
 		id="tooltip-{id}"
 		role="tooltip"
 		popover="manual"
@@ -141,10 +139,6 @@
 		max-width: 20rem;
 		margin: 0.5rem;
 		padding: 0.375rem 0.75rem;
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-md);
-		background: var(--color-popover);
-		color: var(--color-text);
 		font-size: 0.875rem;
 		font-weight: 400;
 		line-height: 1.25rem;
@@ -152,22 +146,5 @@
 		/* A long name without spaces breaks rather than spill out. */
 		overflow-wrap: anywhere;
 		pointer-events: none;
-		opacity: 0;
-		scale: 0.95;
-		transition:
-			opacity 120ms,
-			scale 120ms,
-			display 120ms allow-discrete,
-			overlay 120ms allow-discrete;
-
-		&:popover-open {
-			opacity: 1;
-			scale: 1;
-
-			@starting-style {
-				opacity: 0;
-				scale: 0.95;
-			}
-		}
 	}
 </style>

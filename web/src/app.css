@@ -261,7 +261,8 @@ code {
 	}
 }
 
-/* A list that opens over the page (a popover): its box, and each choice in it, in groups. */
+/* What opens over the page (a popover: a list, a tooltip): its box, and each choice in a list, in
+   groups. */
 .popover {
 	/* Where a choice's text starts. */
 	--item-inset: 0.625rem;
