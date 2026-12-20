@@ -32,7 +32,7 @@
 		border: 1px solid transparent;
 		border-radius: var(--radius-md);
 		background: transparent;
-		transition: background-color 150ms;
+		transition: background-color var(--duration-default);
 
 		/* As a button's. */
 		& > :global(.icon) {

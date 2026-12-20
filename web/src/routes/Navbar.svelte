@@ -5,6 +5,7 @@
 	import { files } from '#lib/files.svelte.ts';
 	import { HomeIcon, SettingsIcon, StackIcon } from '#lib/icons.ts';
 	import { meta } from '#lib/meta.ts';
+	import { ms } from '#lib/motion.ts';
 	import { fly } from 'svelte/transition';
 
 	files.load();
@@ -89,7 +90,11 @@
 
 <!-- Back in reach once the bar is gone, as soon as the page scrolls up. -->
 {#if away && up}
-	<nav class="floating pill" aria-label="Actions" transition:fly={{ y: -8, duration: 150 }}>
+	<nav
+		class="floating pill"
+		aria-label="Actions"
+		transition:fly={{ y: -8, duration: ms('--duration-default') }}
+	>
 		<Tooltip text="Home">
 			<Button href="/" variant="ghost" size="square" aria-label="Home">
 				<span class="glyph"><HomeIcon /></span>

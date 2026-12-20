@@ -502,7 +502,7 @@
 		height: 2.25rem;
 		padding: 0 0.75rem;
 		gap: 0;
-		transition-duration: 50ms;
+		transition-duration: var(--duration-fast);
 
 		:global(.icon) {
 			font-size: 1rem;
@@ -523,7 +523,7 @@
 	tbody tr {
 		height: var(--row-height);
 		cursor: pointer;
-		transition: opacity 150ms;
+		transition: opacity var(--duration-default);
 
 		&.idle {
 			opacity: 0.5;

@@ -36,7 +36,7 @@
 		font-size: 1.2rem;
 
 		&.picked {
-			animation: spin-in 200ms ease-out;
+			animation: spin-in var(--duration-default) ease-out;
 		}
 
 		&.system {

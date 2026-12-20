@@ -509,7 +509,7 @@
 			min-width: 0;
 			justify-content: start;
 			gap: 0.5rem;
-			transition-duration: 50ms;
+			transition-duration: var(--duration-fast);
 		}
 		:global(.current) {
 			background: var(--color-muted-bg);

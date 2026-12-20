@@ -89,7 +89,7 @@
 		white-space: nowrap;
 		color: inherit;
 		text-decoration: none;
-		transition: background-color 150ms;
+		transition: background-color var(--duration-default);
 
 		&:active {
 			background: color-mix(in srgb, var(--color-accent) 70%, transparent);

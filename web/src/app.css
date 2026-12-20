@@ -85,6 +85,11 @@
 	--shadow-md: 0 4px 6px -1px oklch(0% 0 0 / 0.1), 0 2px 4px -2px oklch(0% 0 0 / 0.1);
 	--shadow-lg: 0 10px 15px -3px oklch(0% 0 0 / 0.1), 0 4px 6px -4px oklch(0% 0 0 / 0.1);
 	--container: 1600px;
+	/* How long a change takes: fast for the hover on a list's rows and headers, default for the rest. */
+	--duration-fast: 50ms;
+	--duration-default: 150ms;
+	/* How long the pointer or the focus rests on something before its tooltip shows. */
+	--delay-tooltip: 150ms;
 
 	--font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
 	--font-mono: 'GeistMono', ui-monospace, monospace;

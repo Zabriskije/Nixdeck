@@ -66,7 +66,7 @@
 		:global(.button) {
 			justify-content: start;
 			gap: 0.75rem;
-			transition-duration: 50ms;
+			transition-duration: var(--duration-fast);
 		}
 		:global(.current) {
 			background: var(--color-muted-bg);
