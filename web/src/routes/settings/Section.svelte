@@ -20,10 +20,7 @@
 </script>
 
 <section class="section">
-	<div class="head">
-		<CardHead {title} level={4}>{@render actions?.()}</CardHead>
-		{#if description}<div class="description">{@render description()}</div>{/if}
-	</div>
+	<CardHead {title} level={4} {description}>{@render actions?.()}</CardHead>
 	{@render children?.()}
 </section>
 
@@ -32,11 +29,5 @@
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-6);
-	}
-
-	.head,
-	.description {
-		display: grid;
-		gap: var(--space-1-5);
 	}
 </style>

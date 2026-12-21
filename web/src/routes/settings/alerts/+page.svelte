@@ -81,6 +81,7 @@
 		{#snippet actions()}
 			<Button onclick={() => edit(null)} label="Add channel"><AddIcon /></Button>
 		{/snippet}
+		{#snippet description()}<p>Choose your preferred services to send alerts to.</p>{/snippet}
 
 		<Table class="channels" empty={settings.channels.length ? undefined : noChannels}>
 			<thead>
@@ -140,6 +141,7 @@
 	<hr />
 
 	<Section title="Events">
+		{#snippet description()}<p>What kinds of alerts are sent.</p>{/snippet}
 		<Events bind:events={settings.events} temp={settings.temp} tempLimit={settings.tempLimit} />
 	</Section>
 

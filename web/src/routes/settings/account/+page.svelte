@@ -98,6 +98,7 @@
 		{#snippet actions()}
 			<Button onclick={() => session.signOut()} label="Sign out"><SignOutIcon /></Button>
 		{/snippet}
+		{#snippet description()}<p>Browsers currently signed in.</p>{/snippet}
 
 		{#if failed}<p class="error-text">Could not sign it out: {failed}.</p>{/if}
 

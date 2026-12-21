@@ -799,3 +799,33 @@ test('a field’s clear button is as far from its end as from its top and bottom
 	expect(c.y - f.y).toBeCloseTo(end, 1);
 	expect(f.y + f.height - (c.y + c.height)).toBeCloseTo(end, 1);
 });
+
+test('a title with a description stays where it is when what is beside it goes below', async ({
+	page
+}) => {
+	for (const path of ['/settings/account', '/settings/images', '/settings/alerts']) {
+		let first: string | undefined;
+		for (let width = 1300; width >= 320; width -= 20) {
+			await page.setViewportSize({ width, height: 800 });
+			if (first === undefined) {
+				await page.goto(path);
+				await expect(page.locator('.section').first()).toBeVisible();
+			}
+			// Without a description, a title may center on what is beside it.
+			const where = await page
+				.locator('.section:has(> .card-head > .heading > .description)')
+				.evaluateAll((sections) =>
+					sections
+						.map((s) => {
+							const top = s.getBoundingClientRect().top;
+							return [...s.querySelectorAll(':scope > .card-head > .heading > *')]
+								.map((e) => (e.getBoundingClientRect().top - top).toFixed(2))
+								.join(',');
+						})
+						.join(' ')
+				);
+			first ??= where;
+			expect(where, `${path} at ${width}px`).toBe(first);
+		}
+	}
+});

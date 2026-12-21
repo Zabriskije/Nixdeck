@@ -39,6 +39,6 @@
 		gap: var(--space-4);
 		max-width: var(--width-page);
 		margin: 0 auto;
-		padding: var(--space-4) var(--space-4) 0;
+		padding: var(--space-4);
 	}
 </style>

@@ -117,7 +117,6 @@
 	}
 
 	.logo {
-		padding: var(--space-2) var(--space-2) var(--space-2) 0;
 		color: var(--color-text);
 		font-size: var(--text-xl);
 		line-height: var(--leading-xl);
