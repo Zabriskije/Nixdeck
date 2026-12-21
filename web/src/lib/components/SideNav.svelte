@@ -50,7 +50,7 @@
 </script>
 
 <div class="side-nav">
-	<Card class="side-list">
+	<Card class="side-list" padding="compact">
 		{@render head?.()}
 		<nav aria-label={label} bind:this={list}>
 			{#each items as item (item.value)}
@@ -86,24 +86,26 @@
 		display: grid;
 		/* The list as wide as its longest item, up to a point. */
 		grid-template-columns: fit-content(20rem) minmax(0, 1fr);
-		gap: 1rem;
+		gap: var(--space-4);
 	}
 
+	/* What goes above the list (a button) as wide as it wants; the list as wide as the card. */
 	:global(.side-list) {
 		align-self: start;
-		padding: 0.5rem;
+		align-items: start;
 	}
 
 	nav {
 		display: grid;
+		align-self: stretch;
 		/* No wider than the list's column: a long item ends in an ellipsis. */
 		grid-template-columns: minmax(0, 1fr);
-		gap: 0.125rem;
+		gap: var(--space-0-5);
 
 		:global(.button) {
 			min-width: 0;
 			justify-content: start;
-			gap: 0.5rem;
+			gap: var(--space-2);
 			transition-duration: var(--duration-fast);
 		}
 		:global(.current) {

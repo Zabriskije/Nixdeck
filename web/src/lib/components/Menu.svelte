@@ -1,65 +1,41 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import Button from './Button.svelte';
+	import Tooltip from './Tooltip.svelte';
 
-	/** A button that opens a list of actions below it (MenuItem). */
+	/** A button that opens a list of actions below it (MenuItem). label names it to a screen
+	 *  reader, with what it is for ("Open menu for …"). */
 	let { label, trigger, children }: { label: string; trigger: Snippet; children: Snippet } =
 		$props();
 
 	const id = $props.id();
 </script>
 
-<button
-	type="button"
-	class="trigger"
-	aria-label={label}
-	popovertarget="menu-{id}"
-	style:anchor-name="--menu-{id}"
+<Tooltip text="Open menu">
+	<Button
+		variant="ghost"
+		size="small-square"
+		aria-label={label}
+		popovertarget="menu-{id}"
+		style="anchor-name: --menu-{id}"
+	>
+		{@render trigger()}
+	</Button>
+</Tooltip>
+<div
+	class="menu popover dropdown"
+	id="menu-{id}"
+	popover="auto"
+	style:position-anchor="--menu-{id}"
 >
-	{@render trigger()}
-</button>
-<div class="menu popover" id="menu-{id}" popover="auto" style:position-anchor="--menu-{id}">
 	{@render children()}
 </div>
 
 <style>
-	.trigger {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		width: 2.25rem;
-		height: 2.25rem;
-		padding: 0;
-		border: 1px solid transparent;
-		border-radius: var(--radius-md);
-		background: transparent;
-		transition: background-color var(--duration-default);
-
-		/* As a button's. */
-		& > :global(.icon) {
-			font-size: 1rem;
-		}
-
-		&:active,
-		&:has(+ :popover-open) {
-			background: color-mix(in srgb, var(--color-accent) 70%, transparent);
-		}
-		@media (hover: hover) {
-			&:hover {
-				background: color-mix(in srgb, var(--color-accent) 70%, transparent);
-			}
-		}
-		&:focus-visible {
-			outline: 2px solid var(--color-ring);
-			outline-offset: 2px;
-		}
-	}
-
 	.menu {
-		inset: auto;
-		top: anchor(bottom);
+		--menu-min: 9.5rem;
+
 		right: anchor(right);
-		margin-top: 0.25rem;
-		min-width: 9.5rem;
-		position-try-fallbacks: flip-block;
+		min-width: var(--menu-min);
 	}
 </style>

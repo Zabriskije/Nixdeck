@@ -22,7 +22,7 @@
 
 	.placeholder {
 		margin: auto;
-		font-size: 2.5rem;
+		font-size: var(--space-10);
 		color: var(--color-muted);
 		animation: appear 0.2s ease-out 0.3s both;
 	}

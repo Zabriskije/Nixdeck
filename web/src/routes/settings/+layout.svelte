@@ -32,8 +32,8 @@
 		current={current?.href ?? null}
 		{line}
 	>
-		<Card class="settings-page">
-			<CardHead title={current?.title ?? 'Settings'} flush />
+		<Card class="settings-page" sections>
+			<CardHead title={current?.title ?? 'Settings'} />
 			<hr />
 			{@render children()}
 		</Card>
@@ -41,26 +41,8 @@
 </main>
 
 <style>
-	/* Its title, and each section of the page, apart by a line with as much room on either side,
-	   held by the card alone: what is in it has no margin of its own. */
 	:global(.settings-page) {
-		display: flex;
-		flex-direction: column;
-		gap: 2rem;
+		/* stylelint-disable-next-line declaration-property-unit-disallowed-list -- the page's size, not a space */
 		min-height: 24rem;
-		padding: var(--card-padding);
-	}
-
-	/* A section's title, from its capitals, so the room above it is the line's. */
-	:global(.settings-page > section > h4) {
-		margin: 0 0 0.25rem;
-		font-size: 1.125rem;
-		font-weight: 500;
-		text-box: trim-start cap alphabetic;
-	}
-
-	/* Without a line of text under it, its content needs the room the line would have left. */
-	:global(.settings-page > section > h4:not(:has(+ p))) {
-		margin-bottom: 1rem;
 	}
 </style>

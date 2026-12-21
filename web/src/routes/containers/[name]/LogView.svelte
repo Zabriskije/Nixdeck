@@ -8,6 +8,7 @@
 	import CardHead from '#lib/components/CardHead.svelte';
 	import Filter from '#lib/components/Filter.svelte';
 	import LogLines from '#lib/components/LogLines.svelte';
+	import TrimmedText from '#lib/components/TrimmedText.svelte';
 	import Select from '#lib/components/Select.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
 	import { copy } from '#lib/clipboard.ts';
@@ -172,7 +173,7 @@
 
 {#snippet dayPill()}{today}{/snippet}
 
-<Card class="log-view" style="--from-width: {fromWidth}ch">
+<Card class="log-view" padding="none" style="--from-width: {fromWidth}ch">
 	<CardHead title="Live Logs" class="log-head">
 		{#snippet tools()}
 			<span id="log-since" class="sr-only">Since</span>
@@ -199,10 +200,9 @@
 			{:else if loadingOlder}
 				<p class="edge"><Spinner /></p>
 			{:else if !more}
-				<p class="edge"><span class="trim-text">Nothing older in this time</span></p>
+				<p class="edge"><TrimmedText text="Nothing older in this time" /></p>
 			{/if}
 			{#each shown as line, i (line.id)}
-				{@const last = i === shown.length - 1}
 				{#if i === 0 || dayOf(line.t) !== dayOf(shown[i - 1].t)}
 					<div class="day"><span>{day(line.t)}</span></div>
 				{/if}
@@ -214,12 +214,11 @@
 					onclick={() => onclick(line)}
 				>
 					<span class="time">
-						<span class:gone={copied === line.id} class:trim-text-end={last}>{time(line.t)}</span>
-						{#if copied === line.id}<span class="copied" class:trim-text-end={last}>COPIED</span
-							>{/if}
+						<span class:gone={copied === line.id}>{time(line.t)}</span>
+						{#if copied === line.id}<span class="copied">COPIED</span>{/if}
 					</span>
-					{#if group}<span class="from" class:trim-text-end={last}>{line.from}</span>{/if}
-					<span class="text" class:trim-text-end={last}
+					{#if group}<span class="from">{line.from}</span>{/if}
+					<span class="text"
 						>{#each line.segments as s, i (i)}<span
 								style:color={s.color}
 								class:bold={s.bold}
@@ -239,17 +238,19 @@
 
 <style>
 	:global(.log-view) {
-		padding: var(--card-padding) 0 0;
 		overflow: hidden;
 	}
 
 	/* The card has no padding, so the lines below reach its edges. */
 	:global(.log-head) {
-		padding: 0 var(--card-padding);
+		padding: var(--card-padding) var(--card-padding) 0;
 	}
 
+	/* As wide as its longest choice. */
 	.since {
-		width: 11.5rem;
+		--since-width: 11.5rem;
+
+		width: var(--since-width);
 	}
 
 	.frame {
@@ -259,19 +260,20 @@
 
 	:global(.log-lines-view) {
 		position: relative;
+		/* stylelint-disable-next-line declaration-property-unit-disallowed-list -- the view's size, not a space */
 		height: min(36rem, 65vh);
-		padding-top: 0.5rem;
+		padding-top: var(--space-2);
 	}
 
 	.line {
 		display: grid;
 		grid-template-columns: auto 1fr;
-		gap: 1.25rem;
+		gap: var(--space-5);
 
 		&:has(.from) {
 			grid-template-columns: auto var(--from-width) 1fr;
 		}
-		padding: 0.0625rem var(--card-padding);
+		padding: var(--space-px) var(--card-padding);
 		cursor: pointer;
 
 		/* The box's padding below is the card's: this one would add to it. */
@@ -298,24 +300,25 @@
 	.day {
 		display: flex;
 		align-items: center;
-		gap: 0.75rem;
-		margin-top: 0.5rem;
-		padding: 0.375rem var(--card-padding);
+		gap: var(--space-3);
+		/* Apart from the line above. */
+		padding: calc(var(--space-2) + var(--space-1-5)) var(--card-padding) var(--space-1-5);
 		color: var(--color-muted);
 		font-family: var(--font-sans);
-		font-size: 0.75rem;
+		font-size: var(--text-xs);
+		line-height: var(--leading-xs);
 		font-weight: 500;
 
 		&::after {
 			content: '';
 			flex: 1;
-			height: 1px;
+			height: var(--space-px);
 			background: var(--color-divider);
 		}
 
 		&:first-child,
 		.edge + & {
-			margin-top: 0;
+			padding-top: var(--space-1-5);
 		}
 	}
 
@@ -323,10 +326,11 @@
 		display: flex;
 		justify-content: center;
 		/* As far from the top as the card's edge, after the list's own 0.5rem. */
-		padding: calc(var(--card-padding) - 0.5rem) 0 0.875rem;
+		padding: calc(var(--card-padding) - var(--space-2)) 0 var(--space-4);
 		color: var(--color-muted);
 		font-family: var(--font-sans);
-		font-size: 0.75rem;
+		font-size: var(--text-xs);
+		line-height: var(--leading-xs);
 	}
 
 	.time {
@@ -374,7 +378,8 @@
 		height: 100%;
 		color: var(--color-muted);
 		font-family: var(--font-sans);
-		font-size: 0.875rem;
+		font-size: var(--text-sm);
+		line-height: var(--leading-sm);
 	}
 
 	.frame :global(.latest) {

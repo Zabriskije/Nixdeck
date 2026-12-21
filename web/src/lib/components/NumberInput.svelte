@@ -138,8 +138,8 @@
 	   before the digits. Lucide draws its chevrons across the middle half of their box, so the
 	   arrow starts a quarter of the icon in from it. */
 	:global(.number-input) {
-		--step-width: 1.5rem;
-		--step-icon: 0.875rem;
+		--step-width: var(--space-6);
+		--step-icon: var(--icon-size-sm);
 		--step-gap: var(--pad-start);
 		--end-room: calc(
 			var(--end-inset) + var(--step-width) - (var(--step-width) - var(--step-icon)) / 2 -
@@ -151,8 +151,8 @@
 	.steps {
 		display: grid;
 		grid-template-rows: 1fr 1fr;
-		gap: 1px;
-		height: calc(var(--control-height) - 2 * var(--end-inset));
+		gap: var(--space-px);
+		height: var(--end-height);
 	}
 
 	button {
@@ -172,12 +172,12 @@
 
 		@media (hover: hover) {
 			&:hover:not(:disabled) {
-				background: color-mix(in srgb, var(--color-accent) 70%, transparent);
+				background: var(--color-hover);
 				color: var(--color-text);
 			}
 		}
 		&:disabled {
-			opacity: 0.4;
+			opacity: var(--opacity-dim);
 		}
 	}
 </style>

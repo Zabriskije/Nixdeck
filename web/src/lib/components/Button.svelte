@@ -12,8 +12,9 @@
 		 * primary: filled, for a form's one action.
 		 */
 		variant?: 'ghost' | 'outline' | 'primary';
-		/** square: room for one icon; small-square: a smaller one, for table rows. */
-		size?: 'default' | 'square' | 'small-square';
+		/** small: a label in a dense row (a table's header); square: room for one icon;
+		 *  small-square: a smaller one, for table rows. */
+		size?: 'default' | 'small' | 'square' | 'small-square';
 		/** Makes it a link to there, drawn the same. */
 		href?: string;
 		/** Raised with a shadow, for a button over what scrolls. */
@@ -75,36 +76,34 @@
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		gap: 0.5rem;
+		gap: var(--space-2);
 		height: var(--control-height);
 		max-width: 100%;
-		padding: 0.5rem 1rem;
+		padding: var(--space-2) var(--space-4);
 		border: 1px solid transparent;
 		/* Rounder where the button sits in something round. */
 		border-radius: var(--button-radius, var(--radius-md));
 		background: transparent;
-		font-size: 0.875rem;
+		font-size: var(--text-sm);
 		font-weight: 500;
-		line-height: 1.25rem;
+		line-height: var(--leading-sm);
 		white-space: nowrap;
 		color: inherit;
 		text-decoration: none;
 		transition: background-color var(--duration-default);
 
-		&:active {
-			background: color-mix(in srgb, var(--color-accent) 70%, transparent);
+		/* Held down while pressed, and while what it opens is open. */
+		&:active,
+		&:global(:has(+ :popover-open)) {
+			background: var(--color-hover);
 		}
 		@media (hover: hover) {
 			&:hover {
-				background: color-mix(in srgb, var(--color-accent) 70%, transparent);
+				background: var(--color-hover);
 			}
 		}
-		&:focus-visible {
-			outline: 2px solid var(--color-ring);
-			outline-offset: 2px;
-		}
 		&:disabled {
-			opacity: 0.5;
+			opacity: var(--opacity-dim);
 			pointer-events: none;
 		}
 	}
@@ -113,12 +112,13 @@
 		border-color: var(--color-border);
 		background: var(--color-bg);
 
-		&:active {
-			background: color-mix(in srgb, var(--color-accent) 50%, var(--color-bg));
+		&:active,
+		&:global(:has(+ :popover-open)) {
+			background: var(--color-hover-framed);
 		}
 		@media (hover: hover) {
 			&:hover {
-				background: color-mix(in srgb, var(--color-accent) 50%, var(--color-bg));
+				background: var(--color-hover-framed);
 			}
 		}
 	}
@@ -137,6 +137,11 @@
 		}
 	}
 
+	.small {
+		height: var(--control-height-sm);
+		padding: var(--space-2) var(--space-3);
+	}
+
 	/* An icon alone keeps its square whatever squeezes the row. */
 	.square {
 		flex-shrink: 0;
@@ -146,8 +151,8 @@
 
 	.small-square {
 		flex-shrink: 0;
-		width: 2.25rem;
-		height: 2.25rem;
+		width: var(--control-height-sm);
+		height: var(--control-height-sm);
 		padding: 0;
 	}
 
@@ -162,6 +167,6 @@
 	}
 
 	.button > :global(.icon) {
-		font-size: 1rem;
+		font-size: var(--icon-size);
 	}
 </style>

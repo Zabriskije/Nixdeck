@@ -154,21 +154,18 @@
 				...healthNotices(live.stats?.health, names)
 			]}
 		>
-			{#snippet after()}{#if group}<GroupMark file={group.file} size="0.625rem" />{:else}<Unmanaged
+			{#snippet after()}{#if group}<GroupMark file={group.file} />{:else}<Unmanaged
 						name={unit.name}
-						size="0.625rem"
 					/>{/if}<UpdateMark units={names} name={title ?? ''} />{/snippet}
-			{#snippet lead()}{#if group}<FileDot
-						file={group.file}
-						size="0.625rem"
-						count={false}
-					/>{:else}<UnitDot {unit} size="0.625rem" />{/if}{/snippet}
+			{#snippet lead()}{#if group}<FileDot file={group.file} count={false} />{:else}<UnitDot
+						{unit}
+					/>{/if}{/snippet}
 			{#snippet end()}<UnitActions {unit} fold />{/snippet}
 		</InfoCard>
 		{#if stats.length}<UsageCard label="Usage" {stats} {times} />{/if}
 		{#key unit.name}<LogView unit={unit.name} />{/key}
 	{:else}
-		<Card class="missing">
+		<Card class="empty-state">
 			{#if live.ready}
 				<p>No container named “{page.params.name}”.</p>
 			{:else}
@@ -177,13 +174,3 @@
 		</Card>
 	{/if}
 </main>
-
-<style>
-	main :global(.missing) {
-		display: grid;
-		place-items: center;
-		height: 9.25rem;
-		color: var(--color-muted);
-		font-size: 0.875rem;
-	}
-</style>

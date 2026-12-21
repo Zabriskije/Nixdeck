@@ -32,12 +32,14 @@
 	// As many stats a row as fit at their narrowest, in rows as even as they can be, the shorter
 	// ones first: five go 5, then 2 + 3, then 1 + 2 + 2, then one a row.
 	const narrowest = 12; // rem
-	const gap = 1.25; // rem, between the stats in a row
 	const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
 	let width = $state(0);
+	let grid = $state<HTMLElement>();
+	// Between the stats in a row, as the style says.
+	const gap = $derived(grid ? parseFloat(getComputedStyle(grid).columnGap) : 0);
 	const layout = $derived.by(() => {
 		const n = stats.length;
-		const fit = Math.max(1, Math.floor((width / rem + gap) / (narrowest + gap)));
+		const fit = Math.max(1, Math.floor((width + gap) / (narrowest * rem + gap)));
 		const rows = Math.ceil(n / fit);
 		const short = Math.floor(n / rows);
 		const long = n % rows; // rows holding one more, placed last
@@ -51,21 +53,18 @@
 	});
 </script>
 
-<Card class="usage-card" aria-label={label}>
-	<div
-		class="stats"
-		bind:clientWidth={width}
-		style:--columns={layout.columns}
-		style:--gap="{gap}rem"
-	>
+<Card aria-label={label}>
+	<div class="stats" bind:this={grid} bind:clientWidth={width} style:--columns={layout.columns}>
 		{#each stats as stat, i (stat.label)}
 			<div
 				class="stat"
 				class:row-start={layout.cells[i]?.start}
 				style:grid-column="span {layout.cells[i]?.span ?? 1}"
 			>
-				<span class="label"><stat.icon /><span class="trim-text">{stat.label}</span></span>
-				<span class="value">{stat.value}</span>
+				<span class="head">
+					<span class="label"><stat.icon /><span class="trim-text">{stat.label}</span></span>
+					<span class="value">{stat.value}</span>
+				</span>
 				<span class="detail">{stat.detail ?? ''}</span>
 				{#if stat.chart}
 					<Chart {times} span={historySpan} {...stat.chart} bind:hover />
@@ -76,23 +75,21 @@
 </Card>
 
 <style>
-	:global(.usage-card) {
-		padding: var(--card-padding);
-	}
-
-	/* Each stat spans four rows of the same grid, so the charts line up even where a detail is
+	/* Each stat spans three rows of the same grid, so the charts line up even where a detail is
 	   missing. */
 	.stats {
 		display: grid;
 		grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
-		gap: 1.5rem var(--gap);
+		--gap: var(--space-5);
+
+		gap: var(--space-6) var(--gap);
 	}
 
 	.stat {
 		display: grid;
-		grid-row: span 4;
+		grid-row: span 3;
 		grid-template-rows: subgrid;
-		row-gap: 0.375rem;
+		row-gap: var(--space-1-5);
 		padding-inline-start: var(--gap);
 		border-inline-start: 1px solid var(--color-divider);
 
@@ -102,29 +99,35 @@
 		}
 	}
 
+	.head {
+		display: grid;
+		gap: var(--space-2-5);
+	}
+
 	.label {
 		display: flex;
-		margin-bottom: 0.1875rem;
 		align-items: center;
-		gap: 0.375rem;
+		gap: var(--space-1-5);
 		color: var(--color-muted);
-		font-size: 0.8125rem;
+		font-size: var(--text-sm);
+		line-height: var(--leading-sm);
 
 		:global(.icon) {
-			font-size: 0.875rem;
+			font-size: var(--icon-size-sm);
 		}
 	}
 
 	.value {
-		font-size: 1.375rem;
+		font-size: var(--text-xl);
 		font-weight: 600;
-		line-height: 1.75rem;
-		letter-spacing: -0.02em;
+		line-height: var(--leading-xl);
+		letter-spacing: var(--tracking-tight);
 	}
 
 	.detail {
-		min-height: 1rem;
+		min-height: var(--space-4);
 		color: var(--color-muted);
-		font-size: 0.75rem;
+		font-size: var(--text-xs);
+		line-height: var(--leading-xs);
 	}
 </style>

@@ -36,6 +36,7 @@ class Live {
 	#open() {
 		this.#wanted = true;
 		if (this.#source) return;
+		this.#closeOnLeave();
 		this.#seed();
 		// The points the page carried are not sent again; on a reconnect the URL stays, and the
 		// points since come again, which extend takes once.
@@ -95,6 +96,31 @@ class Live {
 			this.history = extend(this.history, [point]);
 		});
 		this.#source = source;
+	}
+
+	#leaveWatched = false;
+	/**
+	 * Closed as the page goes away: cut by the browser instead, the stream would end in an error
+	 * that checks the session, a request cut in turn (WebKit logs both). Back from the browser's
+	 * cache, it opens again.
+	 */
+	#closeOnLeave() {
+		if (this.#leaveWatched) return;
+		this.#leaveWatched = true;
+		const close = () => {
+			this.#source?.close();
+			this.#source = null;
+		};
+		// WebKit may cut it as the next page starts loading, before pagehide. A page still here a
+		// moment later did not go (a link that opens another app): it opens again.
+		addEventListener('beforeunload', () => {
+			close();
+			setTimeout(() => this.#wanted && this.connect(), 1000);
+		});
+		addEventListener('pagehide', close);
+		addEventListener('pageshow', (e) => {
+			if (e.persisted && this.#wanted) this.connect();
+		});
 	}
 
 	/** Starts from what the page carries, while the stream opens. */

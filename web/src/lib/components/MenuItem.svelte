@@ -23,25 +23,13 @@
 </script>
 
 {#if href && !disabled}
-	<a class="item popover-item" {href} {onclick}>
+	<a class="popover-item" {href} {onclick}>
 		<Icon />
 		{@render children()}
 	</a>
 {:else}
-	<button type="button" class="item popover-item" {disabled} {onclick}>
+	<button type="button" class="popover-item" {disabled} {onclick}>
 		{#if busy}<Spinner />{:else}<Icon />{/if}
 		{@render children()}
 	</button>
 {/if}
-
-<style>
-	.item {
-		gap: 0.625rem;
-		padding: 0.375rem var(--item-inset);
-		font-size: 0.95em;
-
-		:global(.icon) {
-			font-size: 1rem;
-		}
-	}
-</style>

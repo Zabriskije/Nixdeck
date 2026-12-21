@@ -76,32 +76,36 @@
 
 <div class="actions" class:fold>
 	<span class="buttons">
-		{#if running}
-			{@render action('Stop', StopIcon, 'stop')}
-		{:else}
-			{@render action('Start', StartIcon, 'start')}
-		{/if}
-		{@render action('Restart', RestartIcon, 'restart')}
+		<span class="group">
+			{#if running}
+				{@render action('Stop', StopIcon, 'stop')}
+			{:else}
+				{@render action('Start', StartIcon, 'start')}
+			{/if}
+			{@render action('Restart', RestartIcon, 'restart')}
+		</span>
 		<span class="separator"></span>
-		<Tooltip text={alerts.label}>
-			<Button
-				variant="ghost"
-				size="small-square"
-				aria-label={alerts.label}
-				disabled={alerts.disabled}
-				onclick={() => muted.toggle(unit.name, containers)}><alerts.icon /></Button
-			>
-		</Tooltip>
-		<!-- Without a file, still there, so the rows' buttons stay in line. -->
-		<Tooltip text={file ? 'Edit' : 'Not in the stack folder'}>
-			<Button
-				variant="ghost"
-				size="small-square"
-				aria-label="Edit"
-				href={file ? stackPath(file.name) : undefined}
-				disabled={!file}><EditIcon /></Button
-			>
-		</Tooltip>
+		<span class="group">
+			<Tooltip text={alerts.label}>
+				<Button
+					variant="ghost"
+					size="small-square"
+					aria-label={alerts.label}
+					disabled={alerts.disabled}
+					onclick={() => muted.toggle(unit.name, containers)}><alerts.icon /></Button
+				>
+			</Tooltip>
+			<!-- Without a file, still there, so the rows' buttons stay in line. -->
+			<Tooltip text={file ? 'Edit' : 'Not in the stack folder'}>
+				<Button
+					variant="ghost"
+					size="small-square"
+					aria-label="Edit"
+					href={file ? stackPath(file.name) : undefined}
+					disabled={!file}><EditIcon /></Button
+				>
+			</Tooltip>
+		</span>
 	</span>
 	{#if fold}
 		<span class="menu">
@@ -132,15 +136,21 @@
 		display: flex;
 		justify-content: end;
 		align-items: center;
-		gap: 0.25rem;
+		gap: var(--space-1);
 	}
 
+	/* The actions on the service, then on the app's view of it: twice as far apart, a line
+	   between. */
 	.buttons {
-		display: contents;
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
 	}
 
-	.separator {
-		margin-inline: 0.25rem;
+	.group {
+		display: flex;
+		align-items: center;
+		gap: var(--space-1);
 	}
 
 	.menu {
@@ -151,9 +161,11 @@
 	.fold {
 		container: actions / inline-size;
 		/* A touch over where they fold, so rounding never folds them. */
-		width: 10.75rem;
+		--unfolded: 10.75rem;
+
+		width: var(--unfolded);
 		/* The menu's button. */
-		min-width: 2.25rem;
+		min-width: var(--control-height-sm);
 		max-width: 100%;
 		margin-inline-start: auto;
 	}

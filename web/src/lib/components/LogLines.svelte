@@ -1,6 +1,6 @@
 <!-- A log's lines in a box that scrolls: it stays at the newest line until scrolled up, and again
-     once scrolled back down. Its padding below is the card's, inside the box, so the last line can
-     end at its baseline (trim-text-end) without its letters below the baseline making it scroll.
+     once scrolled back down. Its padding below is the card's, inside the box, so the last line (a
+     .line) ends at its baseline without its letters below the baseline making it scroll.
      The pill floats over the top of the box, for what has scrolled away above. -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
@@ -63,17 +63,23 @@
 		overflow: auto;
 		color: var(--color-code-text);
 		font-family: var(--font-mono);
-		font-size: 0.8125rem;
-		line-height: 1.25rem;
+		font-size: var(--text-mono);
+		line-height: var(--leading-mono);
+	}
+
+	/* A line laid out in parts trims each of them, and what they hold. */
+	.log-lines > :global(.line:last-child),
+	.log-lines > :global(.line:last-child *) {
+		text-box: trim-end cap alphabetic;
 	}
 
 	.log-pill {
 		display: inline-flex;
 		position: absolute;
-		top: 0.5rem;
-		inset-inline-start: calc(var(--card-padding) - 0.5rem - 1px);
+		top: var(--space-2);
+		inset-inline-start: calc(var(--card-padding) - var(--space-2) - var(--space-px));
 		z-index: 1;
 		align-items: center;
-		gap: 0.375rem;
+		gap: var(--space-1-5);
 	}
 </style>

@@ -306,7 +306,7 @@
 	.chart {
 		--area: 30%;
 		position: relative;
-		height: 2.75rem;
+		height: var(--space-11);
 		/* A finger moves along the chart sideways, and scrolls the page up and down. */
 		touch-action: pan-y;
 		user-select: none;
@@ -347,7 +347,7 @@
 		position: absolute;
 		top: 0;
 		bottom: 0;
-		width: 1px;
+		width: var(--space-px);
 		translate: -50%;
 		background: var(--color-border);
 		pointer-events: none;
@@ -355,8 +355,8 @@
 
 	.dot {
 		position: absolute;
-		width: 0.5rem;
-		height: 0.5rem;
+		width: var(--space-2);
+		height: var(--space-2);
 		border: 1.5px solid var(--color-card);
 		border-radius: var(--radius-full);
 		translate: -50% -50%;
@@ -387,15 +387,17 @@
 		}
 
 		width: max-content;
-		gap: 0.375rem;
-		min-width: 8rem;
-		margin: 0.5rem;
-		--inset: 0.625rem;
+		gap: var(--space-1-5);
+		min-width: var(--space-32);
+		/* stylelint-disable-next-line sysdeck/margin-from-parent -- the gap to its anchor, on whichever side it goes */
+		margin: var(--space-2);
+		--inset: var(--space-2-5);
 
-		padding: 0.375rem var(--inset);
+		padding: var(--space-1-5) var(--inset);
 		/* The time on top keeps the air of its line: the same below, so the edges read even. */
-		padding-bottom: calc(0.375rem + (1lh - 1em) / 2);
-		font-size: 0.75rem;
+		padding-bottom: calc(var(--space-1-5) + (1lh - 1em) / 2);
+		font-size: var(--text-xs);
+		line-height: var(--leading-xs);
 		pointer-events: none;
 
 		&:popover-open {
@@ -410,15 +412,15 @@
 	.row {
 		display: flex;
 		align-items: center;
-		gap: 0.5rem;
+		gap: var(--space-2);
 		line-height: 1;
 	}
 
 	/* Like the chart: the area's fill with its line around it; separate parts are solid. */
 	.swatch {
-		width: 0.625rem;
-		height: 0.625rem;
-		border-radius: 0.125rem;
+		width: var(--space-2-5);
+		height: var(--space-2-5);
+		border-radius: var(--radius-xs);
 		background: var(--swatch);
 
 		&.area,
@@ -442,9 +444,9 @@
 	/* Its line runs edge to edge, past the box's padding. */
 	.parts {
 		display: grid;
-		gap: 0.375rem;
+		gap: var(--space-1-5);
 		margin-inline: calc(-1 * var(--inset));
-		padding: 0.375rem var(--inset) 0;
+		padding: var(--space-1-5) var(--inset) 0;
 		border-top: 1px solid var(--color-border);
 	}
 

@@ -28,16 +28,16 @@
 		container-type: inline-size;
 		display: flex;
 		align-items: center;
-		gap: 1rem;
+		gap: var(--space-4);
 		width: 100%;
 		min-width: 0;
-		letter-spacing: -0.025em;
+		letter-spacing: var(--tracking-tight);
 	}
 
 	.label {
 		flex-shrink: 0;
 		display: grid;
-		min-width: 2rem;
+		min-width: var(--space-8);
 		white-space: nowrap;
 
 		> * {

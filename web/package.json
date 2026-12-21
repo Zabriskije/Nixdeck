@@ -11,7 +11,7 @@
 		"build": "vite build && touch ../internal/ui/dist/.gitkeep",
 		"prepare": "svelte-kit sync || echo ''",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
-		"lint": "oxlint",
+		"lint": "oxlint && stylelint 'src/**/*.{css,svelte}'",
 		"format": "oxfmt",
 		"format:check": "oxfmt --check",
 		"test": "vitest run"
@@ -36,6 +36,8 @@
 		"@types/node": "^26.6.12",
 		"oxfmt": "0.82.0",
 		"oxlint": "1.97.0",
+		"postcss-html": "^2.0.1",
+		"stylelint": "^18.2.0",
 		"svelte": "^5.60.2",
 		"svelte-check": "^4.7.9",
 		"typescript": "^6.0.3",

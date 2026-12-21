@@ -1,5 +1,6 @@
-<!-- A card's title, with what goes beside it pushed to the end: its tools (a filter, a select,
-     their buttons) together, as close as a field's buttons. -->
+<!-- A card's title, and its description under it, with what goes beside them pushed to the end:
+     its tools (a filter, a select, their buttons) together, as close as a field's buttons. What
+     does not fit beside them goes below, and they stay where they were. -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import Tools from './Tools.svelte';
@@ -8,29 +9,32 @@
 	let {
 		title,
 		children,
+		description,
 		tools,
 		class: className = '',
-		level = 2,
-		flush = false
+		level = 2
 	}: {
 		title: string;
 		/** What sits apart from the tools, before them: a count, a lone button. */
 		children?: Snippet;
+		/** Under the title: a paragraph or a few. */
+		description?: Snippet;
 		/** The controls, kept together. */
 		tools?: Snippet;
 		class?: string;
 		/** 4 for a part of a card, under its own title. */
 		level?: 2 | 4;
-		/** No space below: what holds it spaces it. */
-		flush?: boolean;
 	} = $props();
 </script>
 
-<div class="card-head {className}" class:controls={children || tools} class:flush>
-	<svelte:element this={`h${level}`} class="title" class:part={level === 4}
-		><Tooltip whole={title}><span class="trim-text ellipsis">{title}</span></Tooltip
-		></svelte:element
-	>
+<div class="card-head {className}" class:described={description}>
+	<div class="heading">
+		<svelte:element this={`h${level}`} class="title card-title" class:part={level === 4}
+			><Tooltip whole={title}><span class="trim-text ellipsis">{title}</span></Tooltip
+			></svelte:element
+		>
+		{#if description}<div class="description">{@render description()}</div>{/if}
+	</div>
 	{@render children?.()}
 	{#if tools}<Tools class="card-tools">{@render tools()}</Tools>{/if}
 </div>
@@ -40,12 +44,21 @@
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 0.75rem 2rem;
-		margin-bottom: 1rem;
+		gap: var(--space-3) var(--space-8);
 	}
 
-	.flush {
-		margin-bottom: 0;
+	/* With a description, what is beside them lines up with the title's top: centered on both,
+	   it would set them lower than once it has gone below. */
+	.described {
+		align-items: start;
+	}
+
+	.heading {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-1-5);
+		min-width: 0;
+		margin-inline-end: auto;
 	}
 
 	.title {
@@ -53,26 +66,23 @@
 		margin-block: 0;
 		align-items: center;
 		min-width: 0;
-		margin-inline-end: auto;
-		font-size: 1.5rem;
-		font-weight: 600;
-		line-height: 1;
-		letter-spacing: -0.025em;
+	}
+
+	/* Its paragraphs apart by their leading alone: the title above is trimmed to its letters, they
+	   are not, so a gap would set them further apart than from the title. */
+	.description {
+		display: grid;
 	}
 
 	.part {
-		font-size: 1.125rem;
+		font-size: var(--text-lg);
+		line-height: 1;
 		font-weight: 500;
 		letter-spacing: normal;
 	}
 
-	/* As tall as its controls, so they sit as far below it when they wrap. */
-	.controls .title {
-		min-height: var(--control-height);
-	}
-
 	.card-head :global(.filter) {
-		width: 20rem;
+		width: var(--width-xs);
 	}
 
 	/* Narrow, the tools take a line of their own: the filter first, taking the room the

@@ -86,64 +86,61 @@
 	{ready}
 	submit={save}
 >
-	<div class="fields">
-		<div class="field">
-			<label id="service-{id}" for="service-button-{id}">Service</label>
-			<Select
-				id="service-button-{id}"
-				labelledby="service-{id}"
-				bind:value={serviceID}
-				options={services.map((s) => [s.id, s.label])}
-				onchange={changed}
-			/>
-		</div>
-
-		{#if service?.note || service?.docs}
-			<p class="note">
-				{#if service.note}<CodeText text={service.note} />{/if}
-				{#if service.docs}<a href={service.docs} target="_blank" rel="noreferrer">Setup guide</a
-					>{/if}
-			</p>
-		{/if}
-
-		<div class="field">
-			<label for="name-{id}">Name</label>
-			<Input
-				id="name-{id}"
-				value={name}
-				autocomplete="off"
-				invalid={!!errorOf('name')}
-				oninput={(e) => ((typedName = e.currentTarget.value), changed())}
-			/>
-			{#if errorOf('name')}<p class="field-error"><CodeText text={errorOf('name') ?? ''} /></p>{/if}
-		</div>
-
-		{#each service?.fields ?? [] as f (`${serviceID}-${f.key}`)}
-			<div class="field">
-				<label for="{f.key}-{id}"
-					>{f.label}{#if f.optional}<span class="optional">Optional</span>{/if}</label
-				>
-				<Input
-					id="{f.key}-{id}"
-					type={f.secret ? 'password' : 'text'}
-					placeholder={f.secret && kept(f.key) ? 'Unchanged' : f.placeholder}
-					autocomplete="off"
-					spellcheck="false"
-					invalid={!!errorOf(f.key)}
-					value={fields[f.key] ?? ''}
-					oninput={(e) => ((fields = { ...fields, [f.key]: e.currentTarget.value }), changed())}
-				/>
-				{#if errorOf(f.key)}
-					<p class="field-error"><CodeText text={errorOf(f.key) ?? ''} /></p>
-				{:else if f.hint}
-					<p class="field-hint"><CodeText text={f.hint} /></p>
-				{/if}
-			</div>
-		{/each}
-
-		{#if problem && !problem.field}<p class="problem">{stopped}: {problem.error}</p>{/if}
-		{#if tested}<p class="sent">Sent: check that it arrived.</p>{/if}
+	<div class="field">
+		<label id="service-{id}" for="service-button-{id}">Service</label>
+		<Select
+			id="service-button-{id}"
+			labelledby="service-{id}"
+			bind:value={serviceID}
+			options={services.map((s) => [s.id, s.label])}
+			onchange={changed}
+		/>
 	</div>
+
+	{#if service?.note || service?.docs}
+		<p class="description note">
+			{#if service.note}<CodeText text={service.note} />{/if}
+			{#if service.docs}<a href={service.docs} target="_blank" rel="noreferrer">Setup guide</a>{/if}
+		</p>
+	{/if}
+
+	<div class="field">
+		<label for="name-{id}">Name</label>
+		<Input
+			id="name-{id}"
+			value={name}
+			autocomplete="off"
+			invalid={!!errorOf('name')}
+			oninput={(e) => ((typedName = e.currentTarget.value), changed())}
+		/>
+		{#if errorOf('name')}<p class="field-error"><CodeText text={errorOf('name') ?? ''} /></p>{/if}
+	</div>
+
+	{#each service?.fields ?? [] as f (`${serviceID}-${f.key}`)}
+		<div class="field">
+			<label for="{f.key}-{id}"
+				>{f.label}{#if f.optional}<span class="optional">Optional</span>{/if}</label
+			>
+			<Input
+				id="{f.key}-{id}"
+				type={f.secret ? 'password' : 'text'}
+				placeholder={f.secret && kept(f.key) ? 'Unchanged' : f.placeholder}
+				autocomplete="off"
+				spellcheck="false"
+				invalid={!!errorOf(f.key)}
+				value={fields[f.key] ?? ''}
+				oninput={(e) => ((fields = { ...fields, [f.key]: e.currentTarget.value }), changed())}
+			/>
+			{#if errorOf(f.key)}
+				<p class="field-error"><CodeText text={errorOf(f.key) ?? ''} /></p>
+			{:else if f.hint}
+				<p class="field-hint"><CodeText text={f.hint} /></p>
+			{/if}
+		</div>
+	{/each}
+
+	{#if problem && !problem.field}<p class="error-text">{stopped}: {problem.error}</p>{/if}
+	{#if tested}<p class="description">Sent: check that it arrived.</p>{/if}
 
 	{#snippet extra()}
 		<Button onclick={test} disabled={!ready || testing} label="Test">
@@ -153,15 +150,11 @@
 </Dialog>
 
 <style>
-	.fields {
-		display: grid;
-		gap: 1rem;
-	}
-
 	label {
 		display: flex;
 		justify-content: space-between;
-		font-size: 0.875rem;
+		font-size: var(--text-sm);
+		line-height: var(--leading-sm);
 		font-weight: 500;
 	}
 
@@ -171,25 +164,10 @@
 	}
 
 	.note {
-		margin: 0;
-		color: var(--color-muted);
-		font-size: 0.875rem;
-		line-height: 1.625;
-
 		/* On a line of its own, under the note. */
 		a {
 			display: block;
 			width: fit-content;
 		}
-	}
-
-	.problem {
-		color: var(--color-crit);
-		font-size: 0.875rem;
-	}
-
-	.sent {
-		color: var(--color-muted);
-		font-size: 0.875rem;
 	}
 </style>

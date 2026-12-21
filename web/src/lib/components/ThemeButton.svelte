@@ -33,14 +33,14 @@
 <style>
 	.theme-icon {
 		display: inline-flex;
-		font-size: 1.2rem;
+		font-size: var(--icon-size-nav);
 
 		&.picked {
 			animation: spin-in var(--duration-default) ease-out;
 		}
 
 		&.system {
-			font-size: 1.35rem;
+			font-size: calc(var(--icon-size-nav) * 1.125);
 		}
 	}
 

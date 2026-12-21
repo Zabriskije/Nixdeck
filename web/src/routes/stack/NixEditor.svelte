@@ -148,18 +148,18 @@
 		'&.cm-focused': { outline: 'none' },
 		'.cm-scroller': {
 			fontFamily: 'var(--font-mono)',
-			fontSize: '0.8125rem',
-			lineHeight: '1.6',
+			fontSize: 'var(--text-mono)',
+			lineHeight: 'var(--leading-mono)',
 			fontVariantLigatures: 'none'
 		},
-		'.cm-content': { caretColor: 'var(--color-text)', padding: '0.75rem 0' },
+		'.cm-content': { caretColor: 'var(--color-text)', padding: 'var(--space-3) 0' },
 		'.cm-cursor': { borderLeftColor: 'var(--color-text)' },
 		'.cm-gutters': {
 			border: 'none',
 			backgroundColor: 'transparent',
 			color: 'var(--color-code-line-number)'
 		},
-		'.cm-lineNumbers .cm-gutterElement': { paddingInlineStart: 'calc(0.5rem + 5px)' },
+		'.cm-lineNumbers .cm-gutterElement': { paddingInlineStart: 'calc(var(--space-2) + 5px)' },
 		'.cm-activeLineGutter': { color: 'var(--color-code-line-number-active)' },
 		'.cm-problem-line': { color: 'var(--color-crit)' },
 		'.cm-lintRange-error': {
@@ -176,9 +176,10 @@
 			overflow: 'hidden'
 		},
 		'.cm-diagnostic': {
-			padding: '0.375rem 0.75rem',
+			padding: 'var(--space-1-5) var(--space-3)',
 			fontFamily: 'var(--font-sans)',
-			fontSize: '0.8125rem'
+			fontSize: 'var(--text-sm)',
+			lineHeight: 'var(--leading-sm)'
 		},
 		'.cm-diagnostic-error': { borderLeft: '3px solid var(--color-crit)' },
 		'.cm-bracket-1, .cm-bracket-1 > span': { color: 'var(--color-code-bracket-1)' },

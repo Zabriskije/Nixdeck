@@ -46,11 +46,12 @@
 
 <style>
 	.input {
-		--pad-start: 1rem;
-		--pad-end: 1rem;
-		--text-size: 0.875rem;
+		--pad-start: var(--field-inset);
+		--pad-end: var(--field-inset);
 		/* How far what is drawn at the end sits from the field's edge. */
-		--end-inset: 0.25rem;
+		--end-inset: var(--space-1);
+		/* As tall as what is drawn at the end may be, as far from the top and bottom as from the end. */
+		--end-height: calc(var(--control-height) - 2 * var(--end-inset));
 		position: relative;
 		/* Narrower than a field's own width, when its place is. */
 		min-width: 0;
@@ -59,24 +60,21 @@
 	input {
 		width: 100%;
 		height: var(--control-height);
-		padding: 0.5rem var(--pad-end) 0.5rem var(--pad-start);
+		padding: var(--space-2) var(--pad-end) var(--space-2) var(--pad-start);
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-md);
 		background: var(--color-bg);
 		color: var(--color-text);
 		font: inherit;
-		font-size: var(--text-size);
+		font-size: var(--text-sm);
+		line-height: var(--leading-sm);
 		text-overflow: ellipsis;
 
 		&::placeholder {
 			color: var(--color-muted);
 		}
-		&:focus-visible {
-			outline: 2px solid var(--color-ring);
-			outline-offset: 2px;
-		}
 		&:disabled {
-			opacity: 0.5;
+			opacity: var(--opacity-dim);
 		}
 		&[aria-invalid] {
 			border-color: var(--color-crit);
@@ -110,17 +108,18 @@
 		padding-inline: var(--pad-start) var(--pad-end);
 		border-inline: 1px solid transparent;
 		overflow: hidden;
-		font-size: var(--text-size);
+		font-size: var(--text-sm);
+		line-height: var(--leading-sm);
 		white-space: pre;
 		visibility: hidden;
 	}
 
 	.with-icon {
-		--pad-start: 2.25rem;
+		--pad-start: calc(var(--field-inset) + var(--icon-size) + var(--space-2));
 	}
 	/* --end-room: what the end's content needs after the text, one small button by default. */
 	.with-end {
-		--pad-end: var(--end-room, 2.5rem);
+		--pad-end: var(--end-room, var(--space-10));
 	}
 
 	.start,
@@ -131,9 +130,9 @@
 		translate: 0 -50%;
 	}
 	.start {
-		left: 0.75rem;
+		left: var(--field-inset);
 		color: var(--color-muted);
-		font-size: 1rem;
+		font-size: var(--icon-size);
 		pointer-events: none;
 	}
 	.end {

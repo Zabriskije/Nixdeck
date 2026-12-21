@@ -17,21 +17,21 @@
 		display: inline-flex;
 		flex: none;
 		align-items: center;
-		width: 2.75rem;
-		height: 1.5rem;
+		width: var(--space-11);
+		height: var(--switch-height);
 		margin: 0;
 		padding: 0;
 		border: 2px solid transparent;
-		border-radius: 999px;
+		border-radius: var(--radius-full);
 		background: var(--color-input);
 		cursor: pointer;
 		transition: background-color var(--duration-default);
 
 		&::before {
 			content: '';
-			width: 1.25rem;
-			height: 1.25rem;
-			border-radius: 50%;
+			width: var(--space-5);
+			height: var(--space-5);
+			border-radius: var(--radius-full);
 			background: var(--color-bg);
 			box-shadow: var(--shadow-lg);
 			transition: translate var(--duration-default);
@@ -39,16 +39,11 @@
 		&:checked {
 			background: var(--color-primary);
 			&::before {
-				translate: 1.25rem;
+				translate: var(--space-5);
 			}
 		}
-		&:focus-visible {
-			outline: 2px solid var(--color-ring);
-			outline-offset: 2px;
-		}
 		&:disabled {
-			cursor: default;
-			opacity: 0.5;
+			opacity: var(--opacity-dim);
 		}
 	}
 </style>

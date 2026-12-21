@@ -6,13 +6,13 @@
 	import StatusDot from './StatusDot.svelte';
 	import Tooltip from './Tooltip.svelte';
 
-	let { unit, size }: { unit: Unit; size?: string } = $props();
+	let { unit }: { unit: Unit } = $props();
 
 	const health = $derived(live.stats?.health?.[unit.name]);
 </script>
 
 <Tooltip text={stateName(unit, health)}>
-	<span class="dot"><StatusDot state={unitState(unit, health)} {size} /></span>
+	<span class="dot"><StatusDot state={unitState(unit, health)} /></span>
 </Tooltip>
 
 <style>

@@ -54,44 +54,46 @@
 {/snippet}
 
 <style>
+	/* As far in from the field's edge as the clear button's icon. */
 	.keys {
 		display: flex;
-		gap: 0.25rem;
-		margin-inline-end: 0.5rem;
+		gap: var(--space-1);
+		padding-inline-end: var(--space-2);
 		pointer-events: none;
 	}
 
 	kbd {
 		display: inline-flex;
 		align-items: center;
-		height: 1.25rem;
-		padding: 0 0.375rem;
+		height: var(--space-5);
+		padding: 0 var(--space-1-5);
 		border: 1px solid var(--color-border);
-		border-radius: 0.25rem;
+		border-radius: var(--radius-sm);
 		background: var(--color-muted-bg);
 		color: var(--color-muted);
 		font-family: var(--font-mono);
-		font-size: 10px;
+		font-size: var(--text-2xs);
+		line-height: 1;
 		font-weight: 500;
 	}
 
 	.clear {
 		display: grid;
 		place-items: center;
-		width: 1.75rem;
-		height: 1.75rem;
+		width: var(--end-height);
+		height: var(--end-height);
 		border: 0;
 		border-radius: var(--radius-sm);
 		background: transparent;
 		color: var(--color-muted);
-		font-size: 1rem;
+		font-size: var(--icon-size);
 
 		&:active {
-			background: color-mix(in srgb, var(--color-accent) 70%, transparent);
+			background: var(--color-hover);
 		}
 		@media (hover: hover) {
 			&:hover {
-				background: color-mix(in srgb, var(--color-accent) 70%, transparent);
+				background: var(--color-hover);
 			}
 		}
 	}

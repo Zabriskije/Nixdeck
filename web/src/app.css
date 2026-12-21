@@ -29,8 +29,13 @@
 	/* Lines inside and around cards, softer than the field borders. */
 	--color-divider: color-mix(in srgb, var(--color-border) 60%, transparent);
 	--color-input: light-dark(oklch(78.693% 0.0054 67.75), oklch(34.217% 0.0037 67.7));
-	--color-ring: light-dark(oklch(59.241% 0.0097 67.64), oklch(84.599% 0.0027 67.79));
 	--color-table-header: light-dark(oklch(97.748% 0.001 67.81), oklch(24.932% 0.0032 67.68));
+	/* Under the pointer, or pressed: on a card, and on a framed button. */
+	--color-hover: color-mix(in srgb, var(--color-accent) 70%, transparent);
+	--color-hover-framed: color-mix(in srgb, var(--color-accent) 50%, var(--color-bg));
+	--color-ring: var(--color-muted);
+	/* What is off or out of reach: a disabled control, a stopped container's row. */
+	--opacity-dim: 0.5;
 
 	/* Chart series, in order of use. */
 	--color-chart-1: oklch(52.921% 0.1931 262.13);
@@ -72,19 +77,88 @@
 	--color-code-bracket-2: light-dark(oklch(58.536% 0.163 143.14), oklch(70.213% 0.181 328.71));
 	--color-code-bracket-3: light-dark(oklch(42.393% 0.105 45.57), oklch(68.402% 0.176 247.45));
 
+	/* The only lengths for space (padding, margin, gap) and fixed sizes: a step is a quarter rem,
+	   and the name says how many. A length off the scale is a border (1px, 2px) or a width set by
+	   what it holds. */
+	--space-px: 1px;
+	--space-0-5: 0.125rem;
+	--space-1: 0.25rem;
+	--space-1-5: 0.375rem;
+	--space-2: 0.5rem;
+	--space-2-5: 0.625rem;
+	--space-3: 0.75rem;
+	--space-4: 1rem;
+	--space-5: 1.25rem;
+	--space-6: 1.5rem;
+	--space-7: 1.75rem;
+	--space-8: 2rem;
+	--space-9: 2.25rem;
+	--space-10: 2.5rem;
+	--space-11: 2.75rem;
+	--space-12: 3rem;
+	--space-16: 4rem;
+	--space-32: 8rem;
+
+	/* The only text sizes, each with its line height. 2xs is a key's mark; mono, code's text, a
+	   step under sm as its letters are wider. */
+	--text-2xs: 0.625rem;
+	--text-xs: 0.75rem;
+	--leading-xs: 1rem;
+	--text-sm: 0.875rem;
+	--leading-sm: 1.25rem;
+	--text-base: 1rem;
+	--leading-base: 1.5rem;
+	--text-lg: 1.125rem;
+	--leading-lg: 1.75rem;
+	--text-xl: 1.25rem;
+	--leading-xl: 1.75rem;
+	--text-2xl: 1.5rem;
+	--leading-2xl: 2rem;
+	--text-mono: 0.8125rem;
+	--leading-mono: var(--leading-sm);
+
+	/* An icon's size: in a button, a field or a menu; beside small text; in the nav. */
+	--icon-size: var(--space-4);
+	--icon-size-sm: var(--text-sm);
+	--icon-size-nav: var(--space-5);
+
+	/* What follows a name, on a row: its state's dot, an icon (a group's, a notice) and a count,
+	   apart by the gap. A title card sets them larger. */
+	--mark-dot: var(--space-2);
+	--mark-icon: var(--icon-size-sm);
+	--mark-text: var(--text-xs);
+	--mark-gap: var(--space-2);
+
+	/* Letters closer together: a title, a big number. */
+	--tracking-tight: -0.025em;
+
 	--radius: 0.72rem;
-	/* How tall a field or a button is. */
-	--control-height: 2.5rem;
+	/* How tall a field or a button is: the default, and the small one for a dense row. */
+	--control-height: var(--space-10);
+	--control-height-sm: var(--space-9);
+	--switch-height: var(--space-6);
+	/* Where a field's text starts, from its edge. */
+	--field-inset: var(--space-3);
 	--radius-md: calc(var(--radius) - 0.125rem);
 	--radius-sm: calc(var(--radius) - 0.375rem);
+	/* Barely round: a swatch. */
+	--radius-xs: 0.125rem;
 	/* Round all along: a dot, a pill. */
 	--radius-full: 999px;
 	/* The space between a card's edge and what it holds. */
-	--card-padding: 1.5rem;
+	--card-padding: var(--space-6);
+	/* How wide a form's column of fields is. */
+	--form-width: 21.5em;
+	/* How wide a box of text may be: a tooltip or a filter, a dialog, a toast. A width set by what
+	   a component holds is a custom property named for it, at the top of its rule. */
+	--width-xs: 20rem;
+	--width-sm: 24rem;
+	--width-3xl: 48rem;
 	--shadow-xs: 0 1px 2px 0 oklch(0% 0 0 / 0.05);
 	--shadow-md: 0 4px 6px -1px oklch(0% 0 0 / 0.1), 0 2px 4px -2px oklch(0% 0 0 / 0.1);
 	--shadow-lg: 0 10px 15px -3px oklch(0% 0 0 / 0.1), 0 4px 6px -4px oklch(0% 0 0 / 0.1);
-	--container: 1600px;
+	/* How wide the app's column may be. */
+	--width-page: 100rem;
 	/* How long a change takes: fast for the hover on a list's rows and headers, default for the rest. */
 	--duration-fast: 50ms;
 	--duration-default: 150ms;
@@ -98,11 +172,12 @@
 	color: var(--color-text);
 	background: var(--color-bg);
 	font-family: var(--font-sans);
+	font-size: var(--text-base);
+	line-height: var(--leading-base);
 	font-variant-ligatures: no-contextual;
 	/* -webkit-font-smoothing: antialiased;
 	-moz-osx-font-smoothing: grayscale; */
 	scrollbar-gutter: stable;
-	line-height: 1.5;
 }
 
 *,
@@ -157,9 +232,26 @@ hr {
 /* A thin upright line between things in a row. */
 .separator {
 	flex-shrink: 0;
-	width: 1px;
-	height: 1rem;
+	width: var(--space-px);
+	height: var(--space-4);
 	background: var(--color-divider);
+}
+
+/* Focused from the keyboard: a ring around it, apart from its edge. Anything may draw its own. */
+:where(:focus-visible) {
+	outline: 2px solid var(--color-ring);
+	outline-offset: 2px;
+}
+
+/* A list's row: its ring inside it, where the rows beside cannot cover it. */
+:where(.dropdown, .side-list) :focus-visible {
+	outline-offset: calc(-1 * var(--space-0-5));
+}
+
+/* A link of text: its ring with room around the letters, rounded as a button's. */
+:where(a:not(.button)):focus-visible {
+	outline-offset: var(--space-1);
+	border-radius: var(--radius-sm);
 }
 
 /* Every icon from #lib/icons.ts. */
@@ -167,6 +259,20 @@ hr {
 	width: 1em;
 	height: 1em;
 	flex-shrink: 0;
+}
+
+/* A card's title, a page's or a part's: its size, and the line as tall as the letters. */
+.card-title {
+	font-size: var(--text-2xl);
+	line-height: 1;
+	font-weight: 600;
+	letter-spacing: var(--tracking-tight);
+}
+
+/* The app's name, as a title. */
+.wordmark {
+	font-weight: 700;
+	letter-spacing: -0.03em;
 }
 
 /* A small rounded label or bar floating over what scrolls. */
@@ -179,20 +285,25 @@ hr {
 
 /* A pill's words: a day, a state. */
 .pill-text {
-	padding: 0.125rem 0.5rem;
+	padding: var(--space-0-5) var(--space-2);
 	color: var(--color-muted);
-	font-size: 0.75rem;
+	font-size: var(--text-xs);
 	font-weight: 500;
-	line-height: 1.125rem;
+	line-height: var(--leading-xs);
 	white-space: nowrap;
+}
+
+/* A pill is as tall as its line: text in it keeps its leading, trimmed elsewhere or not. */
+.pill-text :is(.trim-text, .trim-text-x) {
+	text-box: normal;
 }
 
 /* A button over a card's top end corner, its icon on the card's padding. The card is the
    positioned one. */
 .card-corner {
 	position: absolute;
-	top: calc(var(--card-padding) - 0.375rem);
-	inset-inline-end: calc(var(--card-padding) - 0.375rem);
+	top: calc(var(--card-padding) - var(--space-1-5));
+	inset-inline-end: calc(var(--card-padding) - var(--space-1-5));
 	z-index: 1;
 }
 
@@ -200,8 +311,8 @@ hr {
 
 .sr-only {
 	position: absolute;
-	width: 1px;
-	height: 1px;
+	width: var(--space-px);
+	height: var(--space-px);
 	overflow: hidden;
 	clip-path: inset(50%);
 	white-space: nowrap;
@@ -220,6 +331,8 @@ code {
 	color: var(--color-code-text);
 	font-family: var(--font-mono);
 	font-size: 0.95em;
+	/* Within its line's height: another font's ascent would make the line taller. */
+	line-height: 1;
 	/* Whole on its line, broken only when longer than it; each piece keeps its own background. */
 	overflow-wrap: anywhere;
 	-webkit-box-decoration-break: clone;
@@ -245,18 +358,42 @@ code {
 	text-decoration-thickness: 0.125em;
 }
 
+/* A form's fields and its button, one under the other; apart enough to read each name with its
+   own field when the names show above them. */
+.form {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--space-2-5);
+
+	&:has(label:not(.sr-only)) {
+		gap: var(--space-4);
+	}
+}
+
+/* As wide as a form's column of fields, on a wider page. */
+.form-column {
+	max-width: var(--form-width);
+}
+
+/* A form's button, with what it says beside it once pressed. */
+.form-submit {
+	display: flex;
+	align-items: center;
+	gap: var(--space-4);
+}
+
 /* A form field with what goes under it. */
 .field {
 	display: grid;
-	gap: 0.25rem;
+	gap: var(--space-1);
 }
 
 /* What is wrong with the field just above. */
 .field-error,
 .field-hint {
-	margin: 0;
-	padding: 0 0.25rem;
-	font-size: 0.75rem;
+	padding: 0 var(--space-1);
+	font-size: var(--text-xs);
+	line-height: var(--leading-xs);
 }
 
 .field-error {
@@ -267,6 +404,43 @@ code {
 	color: var(--color-muted);
 }
 
+/* Text that says more about what is around it. */
+.description {
+	color: var(--color-muted);
+	font-size: var(--text-sm);
+	line-height: var(--leading-sm);
+}
+
+/* What went wrong, said in place; smaller under what it is about (a row's name). */
+.error-text,
+.error-text-xs {
+	color: var(--color-crit);
+	overflow-wrap: anywhere;
+	white-space: normal;
+}
+
+.error-text {
+	font-size: var(--text-sm);
+	line-height: var(--leading-sm);
+}
+
+.error-text-xs {
+	font-size: var(--text-xs);
+	line-height: var(--leading-xs);
+}
+
+/* What shows in place of a list with nothing in it, or of a thing not found. */
+.empty-state {
+	display: grid;
+	place-items: center;
+	min-height: var(--space-32);
+	padding-inline: var(--card-padding);
+	color: var(--color-muted);
+	font-size: var(--text-sm);
+	line-height: var(--leading-sm);
+	text-align: center;
+}
+
 /* One column of blocks, as wide as the column even when what one holds is wider: that one
    narrows, or scrolls inside, rather than pushing past the edge. */
 .stack {
@@ -274,16 +448,14 @@ code {
 	grid-template-columns: minmax(0, 1fr);
 }
 
-/* A page's cards, one under the other, as wide as the column. */
-.page {
+/* Cards one under the other, as wide as the column and each as tall as it holds, even in a
+   taller place: a page's, or a part of one. */
+.page,
+.cards {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
-	gap: 1rem;
-	margin-bottom: 1rem;
-
-	@media (width >= 48rem) {
-		margin-bottom: 8rem;
-	}
+	align-content: start;
+	gap: var(--space-4);
 }
 
 /* A popover's backdrop is transparent, but Safari on iPhone darkens its bars for it. */
@@ -295,10 +467,10 @@ code {
    groups. */
 .popover {
 	/* Where a choice's text starts. */
-	--item-inset: 0.625rem;
+	--item-inset: var(--space-2-5);
 
 	margin: 0;
-	padding: 0.25rem;
+	padding: var(--space-1);
 	border: 1px solid var(--color-border);
 	border-radius: var(--radius-md);
 	background: var(--color-popover);
@@ -306,40 +478,60 @@ code {
 	box-shadow: var(--shadow-md);
 }
 
-.popover hr {
-	/* Edge to edge, past the box's padding. */
-	margin: 0.25rem -0.25rem;
+/* A list that opens below what opens it (a menu, a select's choices), or above when there is no
+   room: its choices one under the other, groups apart by a line. */
+.dropdown {
+	inset: auto;
+	top: anchor(bottom);
+	/* stylelint-disable-next-line sysdeck/margin-from-parent -- the gap to its anchor */
+	margin-top: var(--space-1);
+	position-try-fallbacks: flip-block;
+
+	&:popover-open {
+		display: grid;
+		gap: var(--space-0-5);
+	}
+
+	hr {
+		/* Edge to edge, past the box's padding, with as much room on either side as the box. */
+		/* stylelint-disable-next-line sysdeck/margin-from-parent -- a separator's room */
+		margin: var(--space-0-5) calc(-1 * var(--space-1));
+	}
 }
 
 .popover-item {
 	display: flex;
 	align-items: center;
+	gap: var(--space-2);
 	width: 100%;
+	padding: var(--space-1-5) var(--item-inset);
 	border: 0;
 	border-radius: var(--radius-sm);
 	background: transparent;
 	color: inherit;
+	font-size: var(--text-sm);
+	line-height: var(--leading-sm);
 	text-align: start;
 	text-decoration: none;
+
+	.icon {
+		font-size: var(--icon-size);
+	}
 
 	&:focus,
 	&:active {
 		outline: none;
-		background: color-mix(in srgb, var(--color-accent) 70%, transparent);
+		background: var(--color-hover);
 	}
 	@media (hover: hover) {
 		&:hover {
-			background: color-mix(in srgb, var(--color-accent) 70%, transparent);
+			background: var(--color-hover);
 		}
 	}
 	&:disabled {
-		opacity: 0.5;
+		opacity: var(--opacity-dim);
 		pointer-events: none;
 	}
-}
-
-.popover-item + .popover-item {
-	margin-top: 0.125rem;
 }
 
 p {
@@ -365,9 +557,4 @@ p {
 	overflow-x: clip;
 	text-overflow: ellipsis;
 	white-space: nowrap;
-}
-
-/* The same, below only: the last line of a list, which ends at the card's padding. */
-.trim-text-end {
-	text-box: trim-end cap alphabetic;
 }

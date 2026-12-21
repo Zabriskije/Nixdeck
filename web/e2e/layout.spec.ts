@@ -33,6 +33,128 @@ for (const [path, loaded] of pages) {
 	});
 }
 
+for (const [path, loaded] of pages) {
+	test(`${path} keeps to the scale: cards’ room, controls’ heights, text’s sizes, no margins`, async ({
+		page
+	}) => {
+		await page.goto(path);
+		await expect(loaded(page)).toBeVisible();
+		const off = await page.evaluate(() => {
+			const probe = document.createElement('div');
+			document.body.append(probe);
+			/** A token's length, in px. */
+			const px = (token: string) => {
+				probe.style.width = `var(${token})`;
+				return parseFloat(getComputedStyle(probe).width);
+			};
+			const pair = (size: string) => `${px(`--text-${size}`)}/${px(`--leading-${size}`)}`;
+			const texts = new Set(['xs', 'sm', 'base', 'lg', 'xl', '2xl', 'mono'].map(pair));
+			const card = px('--card-padding');
+			const controls = new Set([px('--control-height'), px('--control-height-sm')]);
+			probe.remove();
+
+			const shown = (e: Element) => {
+				const r = e.getBoundingClientRect();
+				return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden';
+			};
+			const name = (e: Element) =>
+				[e.tagName.toLowerCase(), ...[...e.classList].filter((c) => !c.startsWith('svelte-'))].join(
+					'.'
+				);
+			const out: string[] = [];
+			const all = [...document.querySelectorAll('body *')].filter(shown);
+			const metrics = document.createElement('canvas').getContext('2d')!;
+
+			// What shows: a frame (a border or a fill), an icon, or letters from their capitals' top
+			// to their baseline.
+			const inkOf = (e: Element) =>
+				[...e.querySelectorAll('*')].flatMap((d) => {
+					if (!shown(d) || d.closest('.sr-only, [popover]') || d.parentElement!.closest('svg'))
+						return [];
+					const ds = getComputedStyle(d);
+					const r = d.getBoundingClientRect();
+					const clear = (color: string) => color === 'rgba(0, 0, 0, 0)' || color === 'transparent';
+					if (
+						d.matches('svg, img, canvas') ||
+						(parseFloat(ds.borderTopWidth) > 0 && !clear(ds.borderTopColor)) ||
+						!clear(ds.backgroundColor)
+					)
+						return [{ top: r.top, bottom: r.bottom }];
+					if (![...d.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim())) return [];
+					// The capitals' height as the layout reads it, and the font's ascent and descent.
+					const unit = document.createElement('span');
+					unit.style.cssText = 'position: absolute; width: 1cap';
+					d.append(unit);
+					const cap = unit.getBoundingClientRect().width;
+					unit.remove();
+					metrics.font = `${ds.fontStyle} ${ds.fontWeight} ${ds.fontSize} ${ds.fontFamily}`;
+					const m = metrics.measureText('H');
+					const [ascent, descent] = [m.fontBoundingBoxAscent, m.fontBoundingBoxDescent];
+					// An inline's box is its letters' ascent and descent, trimmed or not.
+					if (ds.display === 'inline')
+						return [{ top: r.top + ascent - cap, bottom: r.bottom - descent }];
+					// Trimmed, the box ends at the baseline.
+					if (ds.textBoxTrim && ds.textBoxTrim !== 'none')
+						return [{ top: r.bottom - cap, bottom: r.bottom }];
+					const half = (parseFloat(ds.lineHeight) - ascent - descent) / 2;
+					return [{ top: r.top + half + ascent - cap, bottom: r.bottom - half - descent }];
+				});
+
+			for (const e of document.querySelectorAll('.card.normal')) {
+				const s = getComputedStyle(e);
+				const sides = [s.paddingTop, s.paddingRight, s.paddingBottom, s.paddingLeft];
+				if (sides.some((p) => parseFloat(p) !== card)) out.push(`${name(e)} padding ${sides}`);
+				// What shows sits at the padding: a box or row taller than what it holds would add
+				// to it unseen.
+				const ink = inkOf(e);
+				if (!ink.length) continue;
+				const box = e.getBoundingClientRect();
+				const top = Math.min(...ink.map((d) => d.top));
+				const bottom = Math.max(...ink.map((d) => d.bottom));
+				const room = [
+					top - box.top - parseFloat(s.borderTopWidth),
+					box.bottom - parseFloat(s.borderBottomWidth) - bottom
+				].map((n) => Math.round(n * 100) / 100);
+				if (room.some((n) => Math.abs(n - card) > 0.5)) out.push(`${name(e)} shows at ${room}`);
+			}
+			// A box of lines that scrolls ends its last line at its padding, scrolled to the end.
+			for (const e of document.querySelectorAll('.log-lines')) {
+				e.scrollTop = e.scrollHeight;
+				const last = [...e.querySelectorAll('.line')].at(-1);
+				if (!last) continue;
+				const ink = inkOf(last);
+				const box = e.getBoundingClientRect();
+				const room = box.top + e.clientHeight - Math.max(...ink.map((d) => d.bottom));
+				if (Math.abs(room - card) > 0.5) out.push(`${name(e)} ends at ${room.toFixed(2)}`);
+			}
+			const fields = '.button, .input input, button[popovertarget^="select-"]';
+			for (const e of document.querySelectorAll(fields)) {
+				const h = e.getBoundingClientRect().height;
+				if (shown(e) && !controls.has(h)) out.push(`${name(e)} height ${h}`);
+			}
+			for (const e of all) {
+				// Lines written in a block of their own: code and keys take the size around them.
+				if (e.closest('svg, code, kbd, .sr-only, .cm-editor')) continue;
+				if (![...e.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim())) continue;
+				const s = getComputedStyle(e);
+				const text = `${parseFloat(s.fontSize)}/${parseFloat(s.lineHeight)}`;
+				// A line trimmed to its letters is as tall as its size.
+				if (!texts.has(text) && s.lineHeight !== s.fontSize) out.push(`${name(e)} text ${text}`);
+			}
+			// The space between blocks is what holds them: no margin above or below, but one pulled
+			// past a padding, or a popover's from what opens it.
+			for (const e of all) {
+				if (e.matches('[popover], .dropdown hr') || e.closest('.cm-editor')) continue;
+				const s = getComputedStyle(e);
+				if (parseFloat(s.marginTop) > 0 || parseFloat(s.marginBottom) > 0)
+					out.push(`${name(e)} margin ${s.marginTop} ${s.marginBottom}`);
+			}
+			return [...new Set(out)];
+		});
+		expect(off).toEqual([]);
+	});
+}
+
 /** The distance between the centers of inner and outer, on each axis. */
 async function offCenter(inner: Locator, outer: Locator) {
 	const a = (await inner.boundingBox())!;
@@ -262,7 +384,7 @@ test('a file’s controls go below its title only when it would be cut, the choi
 				below: box('.end').top >= box('.main').bottom - 1,
 				over: box('.tools').right > c.getBoundingClientRect().right + 0.5,
 				squeezed: buttons.some((w) => w < buttons[0]),
-				choiceOnTop: box('.state').bottom <= box('.tools .button').top + 0.5
+				choiceOnTop: box('.trigger').bottom <= box('.tools .button').top + 0.5
 			};
 		});
 	};
@@ -290,7 +412,7 @@ test('a long file name ends in an ellipsis in the list and breaks in a dialog', 
 		.fill(long);
 	await page.getByRole('button', { name: 'Create' }).click();
 	const list = page.locator('.side-list');
-	const name = list.locator('.name', { hasText: long });
+	const name = list.locator('.ellipsis', { hasText: long });
 	await expect(name).toBeVisible();
 	expect(await list.evaluate((l) => l.scrollWidth - l.clientWidth)).toBe(0);
 	expect(await name.evaluate((n) => n.scrollWidth > n.clientWidth)).toBe(true);
@@ -365,6 +487,7 @@ test('a title card’s buttons fold only when they no longer fit, and leave thei
 				room:
 					c.getBoundingClientRect().right -
 					parseFloat(s.paddingRight) -
+					parseFloat(s.borderRightWidth) -
 					(line.getBoundingClientRect().right + cutBy + 32),
 				cut: title.scrollWidth > title.clientWidth,
 				// What the title and the facts leave unused beside the menu, once folded.
@@ -486,13 +609,14 @@ test('the alerts’ events are evenly spaced, and a number’s steppers as far f
 		probe.remove();
 		return w;
 	});
-	// As much room after the three digits, to the arrow drawn, as before them.
+	// As much room after the three digits, to the arrow drawn, as before them: the field's inset.
+	const inset = await field.evaluate((e) => parseFloat(getComputedStyle(e).paddingInlineStart));
 	const arrow = (await page
 		.getByRole('button', { name: 'Increase' })
 		.nth(1)
 		.locator('path')
 		.boundingBox())!;
-	expect(arrow.x - (f.x + 1 + 16 + digits)).toBeCloseTo(16, 0);
+	expect(arrow.x - (f.x + 1 + inset + digits)).toBeCloseTo(inset, 0);
 	// Three digits show whole, not cut short.
 	expect(
 		await field.evaluate((e: HTMLInputElement) => {
@@ -607,4 +731,101 @@ test('a toast’s link sits after its text, the toast within the window', async 
 		expect(link.x).toBeCloseTo(start, 0);
 	}
 	await server.stop(page, other);
+});
+
+test('the containers’ names stay whole until all else has given way, in its order', async ({
+	page
+}) => {
+	await page.goto('/');
+	await expect(page.getByRole('link', { name: 'caddy', exact: true })).toBeVisible();
+	const steps = ['figures', 'disk', 'net', 'memory', 'cpu', 'actions'];
+	let last = -1;
+	for (let width = 1400; width >= 320; width -= 20) {
+		await page.setViewportSize({ width, height: 800 });
+		await page.evaluate(
+			() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+		);
+		const state = await page.locator('.held').evaluate((held) => {
+			const frame = held.querySelector('table')!.parentElement!;
+			const cut = [...held.querySelectorAll('td.col-name .ellipsis')].some(
+				(a) => a.scrollWidth > a.clientWidth
+			);
+			const bars = [...held.querySelectorAll('.meter .bar > *')].some(
+				(b) => b.getClientRects().length
+			);
+			// Without their bars, CPU and Memory are as wide as their header.
+			const slack = ['cpu', 'memory'].map((col) => {
+				const th = held.querySelector<HTMLElement>(`th.col-${col}`)!;
+				if (!th.getClientRects().length) return 0;
+				const button = th.querySelector('.button')!.getBoundingClientRect().width;
+				return (
+					th.getBoundingClientRect().width - button - parseFloat(getComputedStyle(th).paddingLeft)
+				);
+			});
+			return {
+				fit: held.dataset.fit ? held.dataset.fit.split(' ') : [],
+				cut,
+				bars,
+				slack,
+				over: frame.scrollWidth > frame.clientWidth
+			};
+		});
+		const at = `at ${width}px`;
+		expect(state.over, at).toBe(false);
+		// Each step on top of those before it, never back while narrowing.
+		expect(state.fit, at).toEqual(steps.slice(0, state.fit.length));
+		expect(state.fit.length, at).toBeGreaterThanOrEqual(last);
+		last = state.fit.length;
+		if (state.cut) expect(state.fit.length, at).toBe(steps.length);
+		if (!state.fit.length) expect(state.bars, at).toBe(true);
+		else {
+			expect(state.bars, at).toBe(false);
+			for (const s of state.slack) expect(s, at).toBeLessThan(0.5);
+		}
+	}
+	expect(last).toBe(steps.length);
+});
+
+test('a field’s clear button is as far from its end as from its top and bottom', async ({
+	page
+}) => {
+	await page.goto('/');
+	const field = page.getByRole('textbox');
+	await field.fill('caddy');
+	const clear = page.getByRole('button', { name: 'Clear' });
+	const f = (await field.boundingBox())!;
+	const c = (await clear.boundingBox())!;
+	const end = f.x + f.width - (c.x + c.width);
+	expect(c.y - f.y).toBeCloseTo(end, 1);
+	expect(f.y + f.height - (c.y + c.height)).toBeCloseTo(end, 1);
+});
+
+test('a title with a description stays where it is when what is beside it goes below', async ({
+	page
+}) => {
+	for (const path of ['/settings/account', '/settings/images', '/settings/alerts']) {
+		let first: string | undefined;
+		for (let width = 1300; width >= 320; width -= 20) {
+			await page.setViewportSize({ width, height: 800 });
+			if (first === undefined) {
+				await page.goto(path);
+				await expect(page.locator('.section').first()).toBeVisible();
+			}
+			// Without a description, a title may center on what is beside it.
+			const where = await page
+				.locator('.section:has(> .card-head > .heading > .description)')
+				.evaluateAll((sections) =>
+					sections
+						.map((s) => {
+							const top = s.getBoundingClientRect().top;
+							return [...s.querySelectorAll(':scope > .card-head > .heading > *')]
+								.map((e) => (e.getBoundingClientRect().top - top).toFixed(2))
+								.join(',');
+						})
+						.join(' ')
+				);
+			first ??= where;
+			expect(where, `${path} at ${width}px`).toBe(first);
+		}
+	}
 });

@@ -20,13 +20,13 @@
 <div class="theme"><ThemeButton /></div>
 
 <main>
-	<div class="box stack">
+	<div class="box stack form-column">
 		<header>
-			<h1>{meta.name}</h1>
-			{#if lead}<p>{lead}</p>{/if}
+			<h1 class="wordmark">{meta.name}</h1>
+			{#if lead}<p class="description">{lead}</p>{/if}
 		</header>
 		<!-- The fields say what is wrong themselves, not the browser. -->
-		<form class="stack" novalidate {onsubmit}>
+		<form class="form" novalidate {onsubmit}>
 			{@render children()}
 		</form>
 	</div>
@@ -35,47 +35,32 @@
 <style>
 	.theme {
 		position: absolute;
-		top: 0.75rem;
-		right: 0.75rem;
+		top: var(--space-3);
+		right: var(--space-3);
 	}
 
 	main {
 		display: grid;
 		align-items: center;
 		min-height: 100svh;
-		padding: 3rem 0;
+		padding: var(--space-12) 0;
 	}
 
 	.box {
-		gap: 1.25rem;
+		gap: var(--space-5);
 		width: 100%;
-		max-width: 21.5em;
 		margin: 0 auto;
-		padding: 0 1rem;
+		padding: 0 var(--space-4);
 	}
 
 	header {
+		display: grid;
+		gap: var(--space-3);
 		text-align: center;
 	}
 
 	h1 {
-		margin: 0;
-		font-size: 1.75rem;
-		font-weight: 700;
-		letter-spacing: -0.03em;
-	}
-
-	header p {
-		margin: 0.75rem 0 0;
-		color: var(--color-muted);
-		font-size: 0.875rem;
-	}
-
-	form {
-		gap: 0.625rem;
-
-		:global(.icon) {
-			font-size: 1rem;
-		}
+		font-size: var(--text-2xl);
+		line-height: var(--leading-2xl);
 	}
 </style>

@@ -149,12 +149,13 @@
 			bottom span-left,
 			bottom span-right;
 		width: max-content;
-		max-width: 20rem;
-		margin: 0.5rem;
-		padding: 0.375rem 0.75rem;
-		font-size: 0.875rem;
+		max-width: var(--width-xs);
+		/* stylelint-disable-next-line sysdeck/margin-from-parent -- the gap to its anchor, on whichever side it goes */
+		margin: var(--space-2);
+		padding: var(--space-1-5) var(--space-3);
+		font-size: var(--text-sm);
 		font-weight: 400;
-		line-height: 1.25rem;
+		line-height: var(--leading-sm);
 		text-wrap: balance;
 		/* A long name without spaces breaks rather than spill out. */
 		overflow-wrap: anywhere;

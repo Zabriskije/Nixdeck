@@ -78,18 +78,21 @@
 	style:anchor-name="--select-{uid}"
 >
 	{#if option && value !== null}<span class="option">{@render option(value)}</span>{:else if fit}
-		<!-- Every label in one place, only the chosen one seen: the widest sets the width. -->
+		<!-- Every label in one place, only the chosen one seen: the widest sets the width. The others
+		     are drawn by CSS, so the button's text is the chosen one's alone. -->
 		<span class="labels"
-			>{#each options as [v, text] (v)}<span aria-hidden={v !== value} class:hidden={v !== value}
-					>{text}</span
-				>{/each}{#if value === null}<span>{label}</span>{/if}</span
+			><span>{label}</span>{#each options as [v, text] (v)}{#if v !== value}<span
+						class="hidden"
+						aria-hidden="true"
+						data-label={text}
+					></span>{/if}{/each}</span
 		>
 	{:else}<span class="ellipsis">{label}</span>{/if}
 	<Caret />
 </button>
 <div
 	bind:this={list}
-	class="list popover"
+	class="list popover dropdown"
 	id="select-{uid}"
 	popover="auto"
 	role="listbox"
@@ -102,7 +105,7 @@
 	{#each options as [v, text, off] (v)}
 		<button
 			type="button"
-			class="item popover-item"
+			class="popover-item"
 			role="option"
 			disabled={off}
 			aria-selected={v === value}
@@ -121,24 +124,20 @@
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		gap: 0.5rem;
+		gap: var(--space-2);
 		width: 100%;
 		height: var(--control-height);
-		padding: 0.5rem 0.75rem;
+		padding: var(--space-2) var(--field-inset);
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-md);
 		background: var(--color-bg);
 		color: var(--color-text);
-		font-size: 0.875rem;
+		font-size: var(--text-sm);
+		line-height: var(--leading-sm);
 		text-align: start;
 
-		&:focus-visible {
-			outline: 2px solid var(--color-ring);
-			outline-offset: 2px;
-		}
 		&:disabled {
-			cursor: default;
-			opacity: 0.5;
+			opacity: var(--opacity-dim);
 		}
 		&.fit {
 			width: max-content;
@@ -146,7 +145,7 @@
 		}
 		:global(.icon) {
 			flex: none;
-			font-size: 1rem;
+			font-size: var(--icon-size);
 		}
 		:global(.caret) {
 			color: var(--color-muted);
@@ -158,7 +157,7 @@
 		min-width: 0;
 		/* An item in the list keeps 0.25rem more around its text than the trigger (the list's
 		   padding and --item-inset, against the trigger's padding), so its longest fits on a line. */
-		padding-inline-end: 0.25rem;
+		padding-inline-end: var(--space-1);
 
 		> * {
 			grid-area: 1 / 1;
@@ -166,40 +165,34 @@
 		}
 		.hidden {
 			visibility: hidden;
+
+			&::before {
+				content: attr(data-label);
+			}
 		}
 	}
 
 	.list {
-		inset: auto;
-		top: anchor(bottom);
 		left: anchor(left);
 		width: anchor-size(width);
-		margin-top: 0.25rem;
-		position-try-fallbacks: flip-block;
-	}
-
-	.item {
-		gap: 0.5rem;
-		padding: 0.375rem var(--item-inset);
-		font-size: 0.875rem;
 	}
 
 	.option {
 		display: flex;
 		flex: 1;
 		align-items: center;
-		gap: 0.5rem;
+		gap: var(--space-2);
 		min-width: 0;
 	}
 
 	/* Kept by every option, so the list is as wide whichever is chosen. */
 	.check {
 		display: inline-flex;
-		width: 1rem;
+		width: var(--icon-size);
 		margin-inline-start: auto;
 
 		:global(.icon) {
-			font-size: 1rem;
+			font-size: var(--icon-size);
 		}
 	}
 </style>
