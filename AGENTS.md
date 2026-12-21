@@ -90,7 +90,7 @@ When a change needs a test, and which:
 
 - A rule in Go or in `$lib` (parsing, shaping, formatting): a unit test beside the module.
 - A new page, tab, editor or dialog: open it in `e2e/pages.spec.ts`.
-- A layout change: a measured check in `e2e/layout.spec.ts` (sizes, positions, overflow), never a screenshot comparison. Every page there is held to the scale: cards' padding, controls' heights, text sizes with their line heights, no margin above or below.
+- A layout change: a measured check in `e2e/layout.spec.ts` (sizes, positions, overflow), never a screenshot comparison. Every page there is held to the scale: cards' padding, measured to what shows (a frame, an icon, letters from their capitals to their baseline), controls' heights, text sizes with their line heights, no margin above or below.
 - What only a finger does: `e2e/touch.spec.ts`, on the phone.
 - A bug fixed: a test that fails without the fix, in whichever suite reaches it.
 - When unsure whether a change needs one, say so and propose it.

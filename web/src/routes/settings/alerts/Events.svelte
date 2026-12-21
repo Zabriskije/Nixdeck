@@ -113,14 +113,13 @@
 </div>
 
 <style>
-	/* One grid, every row as tall as a field: the thresholds' fields in columns, under one
-	   another, and a switch alone across them, its row as tall. */
+	/* One grid, its settings apart as a section's: the thresholds' fields in columns, under one
+	   another, and a switch alone across them. */
 	.events {
 		display: grid;
 		grid-template-columns: repeat(3, max-content);
-		grid-auto-rows: minmax(var(--control-height), auto);
 		align-items: center;
-		gap: var(--space-2) var(--space-6);
+		gap: var(--space-6);
 	}
 
 	.toggle {
@@ -136,8 +135,7 @@
 	}
 
 	/* Narrower than the grid with its longest name: each threshold's switch alone, its fields under
-	   it, and each on its own line when they do not fit on one; every line as tall as a field, apart
-	   as the grid's rows, so the switches stay where they were. */
+	   it, and each on its own line when they do not fit on one, apart as the grid's. */
 	@container (width < 32rem) {
 		.events {
 			grid-template-columns: 1fr;
@@ -146,14 +144,12 @@
 		.threshold {
 			display: flex;
 			flex-wrap: wrap;
-			gap: var(--space-2) var(--space-6);
+			gap: var(--space-6);
 
-			/* Alone on its line (a setting's widest is less), centered in a field's height. */
+			/* Alone on its line (a setting's widest is less). */
 			& > :global(:first-child) {
 				flex-basis: 100%;
-				justify-content: center;
 				max-width: none;
-				min-height: var(--control-height);
 			}
 		}
 	}

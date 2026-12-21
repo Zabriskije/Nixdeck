@@ -23,7 +23,7 @@
 	} = $props();
 </script>
 
-<div class="card-head {className}" class:controls={children || tools}>
+<div class="card-head {className}">
 	<svelte:element this={`h${level}`} class="title card-title" class:part={level === 4}
 		><Tooltip whole={title}><span class="trim-text ellipsis">{title}</span></Tooltip
 		></svelte:element
@@ -53,11 +53,6 @@
 		line-height: 1;
 		font-weight: 500;
 		letter-spacing: normal;
-	}
-
-	/* As tall as its controls, so they sit as far below it when they wrap. */
-	.controls .title {
-		min-height: var(--control-height);
 	}
 
 	.card-head :global(.filter) {

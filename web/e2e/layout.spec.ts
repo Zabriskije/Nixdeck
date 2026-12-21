@@ -63,11 +63,52 @@ for (const [path, loaded] of pages) {
 				);
 			const out: string[] = [];
 			const all = [...document.querySelectorAll('body *')].filter(shown);
+			const metrics = document.createElement('canvas').getContext('2d')!;
 
 			for (const e of document.querySelectorAll('.card.normal')) {
 				const s = getComputedStyle(e);
 				const sides = [s.paddingTop, s.paddingRight, s.paddingBottom, s.paddingLeft];
 				if (sides.some((p) => parseFloat(p) !== card)) out.push(`${name(e)} padding ${sides}`);
+				// What shows sits at the padding: a box or row taller than what it holds would add
+				// to it unseen. What shows is a frame (a border or a fill), an icon, or letters from
+				// their capitals' top to their baseline.
+				const ink = [...e.querySelectorAll('*')].flatMap((d) => {
+					if (!shown(d) || d.closest('.sr-only, [popover]') || d.parentElement!.closest('svg'))
+						return [];
+					const ds = getComputedStyle(d);
+					const r = d.getBoundingClientRect();
+					const clear = (color: string) => color === 'rgba(0, 0, 0, 0)' || color === 'transparent';
+					if (
+						d.matches('svg, img, canvas') ||
+						(parseFloat(ds.borderTopWidth) > 0 && !clear(ds.borderTopColor)) ||
+						!clear(ds.backgroundColor)
+					)
+						return [{ top: r.top, bottom: r.bottom }];
+					if (![...d.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim())) return [];
+					// The capitals' height as the layout reads it, and the font's ascent and descent.
+					const unit = document.createElement('span');
+					unit.style.cssText = 'position: absolute; width: 1cap';
+					d.append(unit);
+					const cap = unit.getBoundingClientRect().width;
+					unit.remove();
+					metrics.font = `${ds.fontStyle} ${ds.fontWeight} ${ds.fontSize} ${ds.fontFamily}`;
+					const m = metrics.measureText('H');
+					const [ascent, descent] = [m.fontBoundingBoxAscent, m.fontBoundingBoxDescent];
+					// Trimmed, the box ends at the baseline.
+					if (ds.textBoxTrim && ds.textBoxTrim !== 'none')
+						return [{ top: r.bottom - cap, bottom: r.bottom }];
+					const half = (parseFloat(ds.lineHeight) - ascent - descent) / 2;
+					return [{ top: r.top + half + ascent - cap, bottom: r.bottom - half - descent }];
+				});
+				if (!ink.length) continue;
+				const box = e.getBoundingClientRect();
+				const top = Math.min(...ink.map((d) => d.top));
+				const bottom = Math.max(...ink.map((d) => d.bottom));
+				const room = [
+					top - box.top - parseFloat(s.borderTopWidth),
+					box.bottom - parseFloat(s.borderBottomWidth) - bottom
+				].map((n) => Math.round(n * 100) / 100);
+				if (room.some((n) => Math.abs(n - card) > 0.5)) out.push(`${name(e)} shows at ${room}`);
 			}
 			const fields = '.button, .input input, button[popovertarget^="select-"]';
 			for (const e of document.querySelectorAll(fields)) {
@@ -523,9 +564,24 @@ test('the alerts’ events are evenly spaced, and a number’s steppers as far f
 	await page.goto('/settings/alerts');
 	const switches = page.locator('.events').getByRole('switch');
 	await expect(switches.first()).toBeVisible();
-	const tops = await switches.evaluateAll((all) => all.map((s) => s.getBoundingClientRect().top));
-	const steps = tops.slice(1).map((t, i) => t - tops[i]);
-	for (const s of steps) expect(s).toBeCloseTo(steps[0], 0);
+	// From each setting's bottom to the next one's top, as a section's settings are apart.
+	const gaps = await page.locator('.events').evaluate((events) => {
+		const rows = new Map<number, { top: number; bottom: number }>();
+		for (const e of events.querySelectorAll('input')) {
+			const r = e.getBoundingClientRect();
+			const at = Math.round(r.top + r.height / 2);
+			const row = rows.get(at) ?? { top: r.top, bottom: r.bottom };
+			rows.set(at, { top: Math.min(row.top, r.top), bottom: Math.max(row.bottom, r.bottom) });
+		}
+		const sorted = [...rows.values()].sort((a, b) => a.top - b.top);
+		const probe = document.createElement('div');
+		probe.style.width = 'var(--space-6)';
+		events.append(probe);
+		const room = probe.getBoundingClientRect().width;
+		probe.remove();
+		return { room, gaps: sorted.slice(1).map((r, i) => r.top - sorted[i].bottom) };
+	});
+	for (const g of gaps.gaps) expect(g).toBeCloseTo(gaps.room, 0);
 
 	const field = page.getByRole('spinbutton', { name: 'minutes' }).first();
 	const [f, up, down] = [
@@ -568,7 +624,7 @@ test('the alerts’ events are evenly spaced, and a number’s steppers as far f
 	).toBe(true);
 });
 
-test('an alerts threshold’s fields go under its switch when narrow, each on its own line when they do not fit, the switches where they were', async ({
+test('an alerts threshold’s fields go under its switch when narrow, each on its own line when they do not fit', async ({
 	page
 }) => {
 	await page.setViewportSize({ width: 1300, height: 900 });
@@ -577,9 +633,6 @@ test('an alerts threshold’s fields go under its switch when narrow, each on it
 	const percent = page.getByRole('spinbutton', { name: '%', exact: true }).first();
 	const minutes = page.getByRole('spinbutton', { name: 'minutes' }).first();
 	await expect(cpu).toBeVisible();
-	const fromTop = async () =>
-		(await cpu.boundingBox())!.y - (await page.locator('.events').boundingBox())!.y;
-	const wide = await fromTop();
 	expect((await percent.boundingBox())!.y).toBeLessThan((await cpu.boundingBox())!.y);
 
 	for (const [width, oneLine] of [
@@ -595,7 +648,8 @@ test('an alerts threshold’s fields go under its switch when narrow, each on it
 		expect(p.y, `at ${width}px`).toBeGreaterThan(s.y + s.height);
 		if (oneLine) expect(m.y, `at ${width}px`).toBeCloseTo(p.y, 0);
 		else expect(m.y, `at ${width}px`).toBeGreaterThan(p.y + p.height);
-		expect(await fromTop(), `at ${width}px`).toBeCloseTo(wide, 0);
+		// Under its switch as far as the next setting is.
+		expect(p.y - (s.y + s.height), `at ${width}px`).toBeCloseTo(24, 0);
 	}
 });
 

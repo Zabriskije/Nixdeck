@@ -407,14 +407,14 @@
 		container: containers / inline-size;
 	}
 
+	/* As tall as its icon: beside the title, the title's letters set the line. */
 	.running {
 		display: inline-flex;
 		align-items: center;
-		height: var(--control-height);
 		gap: var(--space-1-5);
 		color: var(--color-muted);
 		font-size: var(--text-sm);
-		line-height: var(--leading-sm);
+		line-height: 1;
 		font-weight: 500;
 
 		:global(.icon) {
