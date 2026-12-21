@@ -6,6 +6,8 @@ import (
 	"math"
 	"sync"
 	"time"
+
+	"github.com/zabriskije/sysdeck/internal/watch"
 )
 
 // Reading is a Sample and when it was taken.
@@ -88,15 +90,14 @@ type Recorder struct {
 	Source
 	span time.Duration
 
-	mu       sync.Mutex
-	points   []Point
-	latest   *Reading
-	watchers map[chan Reading]struct{}
+	mu      sync.Mutex
+	points  []Point
+	reading watch.Latest[Reading]
 }
 
 // NewRecorder starts from past (oldest first, may be nil) and records until ctx ends.
 func NewRecorder(ctx context.Context, src Source, interval, span time.Duration, past []Point) *Recorder {
-	r := &Recorder{Source: src, span: span, points: past, watchers: map[chan Reading]struct{}{}}
+	r := &Recorder{Source: src, span: span, points: past}
 	r.take(ctx)
 	go func() {
 		tick := time.NewTicker(interval)
@@ -128,16 +129,13 @@ func (r *Recorder) add(reading Reading) {
 	reading.Time = reading.Time.Round(0)
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.latest = &reading
 	r.points = append(r.points, PointOf(reading.Time, reading.Sample))
 	old := 0
 	for old < len(r.points) && reading.Time.Sub(r.points[old].Time) > r.span {
 		old++
 	}
 	r.points = append(r.points[:0:0], r.points[old:]...)
-	for w := range r.watchers {
-		offer(w, reading)
-	}
+	r.reading.Publish(reading)
 }
 
 // History is the points of the last span, oldest first.
@@ -150,26 +148,5 @@ func (r *Recorder) History() []Point {
 // Watch hands over the latest reading at once and then each new one, until ctx ends. A watcher
 // that falls behind gets only the newest.
 func (r *Recorder) Watch(ctx context.Context) <-chan Reading {
-	w := make(chan Reading, 1)
-	r.mu.Lock()
-	if r.latest != nil {
-		w <- *r.latest
-	}
-	r.watchers[w] = struct{}{}
-	r.mu.Unlock()
-	context.AfterFunc(ctx, func() {
-		r.mu.Lock()
-		delete(r.watchers, w)
-		r.mu.Unlock()
-	})
-	return w
-}
-
-// offer puts reading in w, in place of one still waiting there.
-func offer(w chan Reading, reading Reading) {
-	select {
-	case <-w:
-	default:
-	}
-	w <- reading
+	return r.reading.Watch(ctx)
 }

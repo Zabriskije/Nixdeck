@@ -22,6 +22,7 @@ import (
 
 	"github.com/zabriskije/sysdeck/internal/containers"
 	"github.com/zabriskije/sysdeck/internal/systemd"
+	"github.com/zabriskije/sysdeck/internal/watch"
 )
 
 // ErrNoUpdate is a container with no update to take.
@@ -94,9 +95,9 @@ type Manager struct {
 	// pulled, not in use until its restart.
 	work sync.RWMutex
 
-	mu       sync.Mutex
-	updates  Updates
-	watchers map[chan Updates]struct{}
+	mu      sync.Mutex
+	updates Updates
+	watched watch.Latest[Updates]
 }
 
 // New checks every interval until ctx ends, starting now. engines are by kind (docker, podman),
@@ -107,9 +108,9 @@ func New(ctx context.Context, engines map[string]Engine, registry Registry, unit
 	m := &Manager{
 		ctx: ctx, engines: engines, registry: registry, units: units, images: images, built: built, logins: logins,
 		retry: 5 * time.Second, retryFor: 3 * time.Minute,
-		updates:  Updates{Units: map[string]State{}},
-		watchers: map[chan Updates]struct{}{},
+		updates: Updates{Units: map[string]State{}},
 	}
+	m.watched.Publish(m.updates)
 	go func() {
 		m.check()
 		tick := time.NewTicker(interval)
@@ -129,7 +130,7 @@ func New(ctx context.Context, engines map[string]Engine, registry Registry, unit
 // Watch hands over the updates at once and then on each change, until ctx ends. A watcher that
 // falls behind gets only the newest.
 func (m *Manager) Watch(ctx context.Context) <-chan Updates {
-	return watch(ctx, &m.mu, m.watchers, func() Updates { return m.updates })
+	return m.watched.Watch(ctx)
 }
 
 // Check starts a check, unless one runs.
@@ -459,9 +460,7 @@ func (m *Manager) loginFor(ref Ref) *containers.Login {
 
 // publish hands the updates to the watchers; with mu held.
 func (m *Manager) publish() {
-	for w := range m.watchers {
-		offer(w, m.updates)
-	}
+	m.watched.Publish(m.updates)
 }
 
 // with is units, copied, with unit's state: a watcher may still hold the old map.
@@ -491,28 +490,4 @@ func sortPrunable(list []Prunable) {
 		}
 		return cmp.Or(cmp.Compare(a.Name, b.Name), cmp.Compare(b.Size, a.Size), cmp.Compare(a.ID, b.ID))
 	})
-}
-
-// watch adds a watcher to watchers, handed current at once, until ctx ends.
-func watch(ctx context.Context, mu *sync.Mutex, watchers map[chan Updates]struct{}, current func() Updates) <-chan Updates {
-	w := make(chan Updates, 1)
-	mu.Lock()
-	w <- current()
-	watchers[w] = struct{}{}
-	mu.Unlock()
-	context.AfterFunc(ctx, func() {
-		mu.Lock()
-		delete(watchers, w)
-		mu.Unlock()
-	})
-	return w
-}
-
-// offer puts u in w, in place of one still waiting there.
-func offer(w chan Updates, u Updates) {
-	select {
-	case <-w:
-	default:
-	}
-	w <- u
 }

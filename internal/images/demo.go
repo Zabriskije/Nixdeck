@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/zabriskije/sysdeck/internal/systemd"
+	"github.com/zabriskije/sysdeck/internal/watch"
 )
 
 // Demo makes up the images: a few containers with an update, and a few images to prune, which
@@ -26,7 +27,7 @@ type Demo struct {
 	newer    map[string]State
 	updates  Updates
 	prunable []Prunable
-	watchers map[chan Updates]struct{}
+	watched  watch.Latest[Updates]
 }
 
 // NewDemo starts with a check done an hour ago.
@@ -45,9 +46,9 @@ func NewDemo(ctx context.Context, units Units, took time.Duration) *Demo {
 			{ID: "sha256:c9d8e7f6a5b4c3d2e1f3f1d2a9c8b7e6d5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0", Engine: "docker", Size: 96 << 20},
 			{ID: "sha256:e1f3f1d2a9c8b7e6d5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c3d2", Engine: "docker", Size: 54 << 20},
 		},
-		watchers: map[chan Updates]struct{}{},
 	}
 	d.updates = Updates{Checked: time.Now().Add(-time.Hour), Units: maps.Clone(d.newer)}
+	d.watched.Publish(d.updates)
 	return d
 }
 
@@ -56,7 +57,7 @@ func NewDemo(ctx context.Context, units Units, took time.Duration) *Demo {
 var demoUnchecked = []Unchecked{{Image: "ghcr.io/immich-app/immich-server:release", Error: "login refused"}}
 
 func (d *Demo) Watch(ctx context.Context) <-chan Updates {
-	return watch(ctx, &d.mu, d.watchers, func() Updates { return d.updates })
+	return d.watched.Watch(ctx)
 }
 
 func (d *Demo) Check() {
@@ -159,7 +160,5 @@ func (d *Demo) Prune(_ context.Context, ids []string) (int64, error) {
 
 // publish hands the updates to the watchers; with mu held.
 func (d *Demo) publish() {
-	for w := range d.watchers {
-		offer(w, d.updates)
-	}
+	d.watched.Publish(d.updates)
 }

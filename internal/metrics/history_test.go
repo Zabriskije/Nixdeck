@@ -7,7 +7,7 @@ import (
 )
 
 func TestRecorderKeepsTheSpan(t *testing.T) {
-	r := &Recorder{span: time.Minute, watchers: map[chan Reading]struct{}{}}
+	r := &Recorder{span: time.Minute}
 	start := time.Now()
 	for i := range 5 {
 		r.add(Reading{Time: start.Add(time.Duration(i) * 30 * time.Second), Sample: Sample{System: System{Usage: Usage{CPU: float64(i)}}}})
@@ -21,7 +21,7 @@ func TestRecorderKeepsTheSpan(t *testing.T) {
 // A sleep cannot be faked, so this checks that no point keeps a monotonic reading: == tells a
 // time with one from the same time without.
 func TestRecorderUsesTheWallClock(t *testing.T) {
-	r := &Recorder{span: time.Hour, watchers: map[chan Reading]struct{}{}}
+	r := &Recorder{span: time.Hour}
 	r.add(Reading{Time: time.Now()})
 	if p := r.History()[0]; p.Time != p.Time.Round(0) {
 		t.Fatalf("point keeps the monotonic clock: %v", p.Time)
@@ -29,7 +29,7 @@ func TestRecorderUsesTheWallClock(t *testing.T) {
 }
 
 func TestRecorderWatch(t *testing.T) {
-	r := &Recorder{span: time.Hour, watchers: map[chan Reading]struct{}{}}
+	r := &Recorder{span: time.Hour}
 	r.add(Reading{Time: time.Now(), Sample: Sample{System: System{Usage: Usage{CPU: 1}}}})
 
 	ctx, cancel := context.WithCancel(t.Context())
@@ -46,13 +46,7 @@ func TestRecorderWatch(t *testing.T) {
 
 	cancel()
 	deadline := time.Now().Add(time.Second)
-	for {
-		r.mu.Lock()
-		n := len(r.watchers)
-		r.mu.Unlock()
-		if n == 0 {
-			break
-		}
+	for r.reading.Watchers() > 0 {
 		if time.Now().After(deadline) {
 			t.Fatal("watcher kept after its context ended")
 		}
