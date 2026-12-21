@@ -68,6 +68,20 @@ var demoPorts = map[string][]containers.Port{
 	"docker-vaultwarden.service":     {{Port: 8222, Proto: "tcp"}},
 }
 
+// demoUptime is how long some of the demo's containers have run at its start, each in the middle
+// of what it shows: a minute or minutes, an hour or hours, a day or days. The others started with
+// the machine.
+var demoUptime = map[string]time.Duration{
+	"docker-ntfy.service":          90 * time.Second,
+	"docker-glance.service":        12*time.Minute + 30*time.Second,
+	"docker-vaultwarden.service":   45*time.Minute + 30*time.Second,
+	"docker-uptime-kuma.service":   90 * time.Minute,
+	"docker-immich.service":        5*time.Hour + 30*time.Minute,
+	"docker-grafana.service":       23*time.Hour + 30*time.Minute,
+	"docker-paperless-web.service": 36 * time.Hour,
+	"docker-gitea.service":         60 * time.Hour,
+}
+
 // demoNetworks is the networks of the demo's containers not on the default one.
 var demoNetworks = map[string][]string{
 	"docker-caddy.service":           {"bridge", "proxy"},
@@ -203,11 +217,15 @@ func (d *Demo) step(ctx context.Context) {
 			delete(d.started, u.Name)
 			continue
 		}
-		// Those running at the first reading started with the machine; the others as they do.
+		// Those running at the first reading started as demoUptime says, else with the machine;
+		// the others as they do.
 		if _, ok := d.started[u.Name]; !ok {
 			d.started[u.Name] = time.Now()
 			if d.sample.Units == nil {
 				d.started[u.Name] = d.booted.Add(2 * time.Minute)
+				if up, ok := demoUptime[u.Name]; ok {
+					d.started[u.Name] = time.Now().Add(-up)
+				}
 			}
 		}
 		l := d.levels[u.Name]
