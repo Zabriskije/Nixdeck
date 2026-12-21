@@ -113,13 +113,16 @@
 </div>
 
 <style>
-	/* One grid, its settings apart as a section's: the thresholds' fields in columns, under one
-	   another, and a switch alone across them. */
+	/* One grid, every row as tall as a field: the thresholds' fields in columns, under one
+	   another, and a switch alone across them, its row as tall. */
 	.events {
 		display: grid;
 		grid-template-columns: repeat(3, max-content);
+		grid-auto-rows: minmax(var(--control-height), auto);
 		align-items: center;
-		gap: var(--space-6);
+		gap: var(--space-2) var(--space-6);
+		/* The last row ends at its switch, so the card's room below is the card's. */
+		margin-bottom: calc(-1 * (var(--control-height) - var(--switch-height)) / 2);
 	}
 
 	.toggle {
@@ -135,7 +138,8 @@
 	}
 
 	/* Narrower than the grid with its longest name: each threshold's switch alone, its fields under
-	   it, and each on its own line when they do not fit on one, apart as the grid's. */
+	   it, and each on its own line when they do not fit on one; every line as tall as a field, apart
+	   as the grid's rows, so the switches stay where they were. */
 	@container (width < 32rem) {
 		.events {
 			grid-template-columns: 1fr;
@@ -144,12 +148,14 @@
 		.threshold {
 			display: flex;
 			flex-wrap: wrap;
-			gap: var(--space-6);
+			gap: var(--space-2) var(--space-6);
 
-			/* Alone on its line (a setting's widest is less). */
+			/* Alone on its line (a setting's widest is less), centered in a field's height. */
 			& > :global(:first-child) {
 				flex-basis: 100%;
+				justify-content: center;
 				max-width: none;
+				min-height: var(--control-height);
 			}
 		}
 	}

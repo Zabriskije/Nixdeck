@@ -136,6 +136,7 @@
 	/* How tall a field or a button is: the default, and the small one for a dense row. */
 	--control-height: var(--space-10);
 	--control-height-sm: var(--space-9);
+	--switch-height: var(--space-6);
 	/* Where a field's text starts, from its edge. */
 	--field-inset: var(--space-3);
 	--radius-md: calc(var(--radius) - 0.125rem);

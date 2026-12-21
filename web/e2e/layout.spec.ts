@@ -564,24 +564,9 @@ test('the alerts’ events are evenly spaced, and a number’s steppers as far f
 	await page.goto('/settings/alerts');
 	const switches = page.locator('.events').getByRole('switch');
 	await expect(switches.first()).toBeVisible();
-	// From each setting's bottom to the next one's top, as a section's settings are apart.
-	const gaps = await page.locator('.events').evaluate((events) => {
-		const rows = new Map<number, { top: number; bottom: number }>();
-		for (const e of events.querySelectorAll('input')) {
-			const r = e.getBoundingClientRect();
-			const at = Math.round(r.top + r.height / 2);
-			const row = rows.get(at) ?? { top: r.top, bottom: r.bottom };
-			rows.set(at, { top: Math.min(row.top, r.top), bottom: Math.max(row.bottom, r.bottom) });
-		}
-		const sorted = [...rows.values()].sort((a, b) => a.top - b.top);
-		const probe = document.createElement('div');
-		probe.style.width = 'var(--space-6)';
-		events.append(probe);
-		const room = probe.getBoundingClientRect().width;
-		probe.remove();
-		return { room, gaps: sorted.slice(1).map((r, i) => r.top - sorted[i].bottom) };
-	});
-	for (const g of gaps.gaps) expect(g).toBeCloseTo(gaps.room, 0);
+	const tops = await switches.evaluateAll((all) => all.map((s) => s.getBoundingClientRect().top));
+	const steps = tops.slice(1).map((t, i) => t - tops[i]);
+	for (const s of steps) expect(s).toBeCloseTo(steps[0], 0);
 
 	const field = page.getByRole('spinbutton', { name: 'minutes' }).first();
 	const [f, up, down] = [
@@ -624,7 +609,7 @@ test('the alerts’ events are evenly spaced, and a number’s steppers as far f
 	).toBe(true);
 });
 
-test('an alerts threshold’s fields go under its switch when narrow, each on its own line when they do not fit', async ({
+test('an alerts threshold’s fields go under its switch when narrow, each on its own line when they do not fit, the switches where they were', async ({
 	page
 }) => {
 	await page.setViewportSize({ width: 1300, height: 900 });
@@ -633,6 +618,9 @@ test('an alerts threshold’s fields go under its switch when narrow, each on it
 	const percent = page.getByRole('spinbutton', { name: '%', exact: true }).first();
 	const minutes = page.getByRole('spinbutton', { name: 'minutes' }).first();
 	await expect(cpu).toBeVisible();
+	const fromTop = async () =>
+		(await cpu.boundingBox())!.y - (await page.locator('.events').boundingBox())!.y;
+	const wide = await fromTop();
 	expect((await percent.boundingBox())!.y).toBeLessThan((await cpu.boundingBox())!.y);
 
 	for (const [width, oneLine] of [
@@ -648,8 +636,7 @@ test('an alerts threshold’s fields go under its switch when narrow, each on it
 		expect(p.y, `at ${width}px`).toBeGreaterThan(s.y + s.height);
 		if (oneLine) expect(m.y, `at ${width}px`).toBeCloseTo(p.y, 0);
 		else expect(m.y, `at ${width}px`).toBeGreaterThan(p.y + p.height);
-		// Under its switch as far as the next setting is.
-		expect(p.y - (s.y + s.height), `at ${width}px`).toBeCloseTo(24, 0);
+		expect(await fromTop(), `at ${width}px`).toBeCloseTo(wide, 0);
 	}
 });
 

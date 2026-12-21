@@ -18,7 +18,7 @@
 		flex: none;
 		align-items: center;
 		width: var(--space-11);
-		height: var(--space-6);
+		height: var(--switch-height);
 		margin: 0;
 		padding: 0;
 		border: 2px solid transparent;
