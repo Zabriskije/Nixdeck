@@ -168,9 +168,9 @@ async function offCenter(inner: Locator, outer: Locator) {
 test('a placeholder spinner sits in the middle of what waits', async ({ page }) => {
 	const file = await holdBack(page, /\/api\/folder\/[^/]+$/);
 	await page.goto('/stack');
-	const spinner = page.locator('.edit-file [role=status]');
+	const spinner = page.locator('.card.none [role=status]');
 	await expect(spinner).toBeVisible();
-	const off = await offCenter(spinner, page.locator('.edit-file'));
+	const off = await offCenter(spinner, page.locator('.card.none'));
 	expect(off.x).toBeLessThan(2);
 	expect(off.y).toBeLessThan(2);
 	file();
@@ -180,7 +180,7 @@ test('a placeholder spinner sits in the middle of what waits', async ({ page }) 
 test('a filter that matches nothing keeps the columns and the card’s height', async ({ page }) => {
 	await page.goto('/');
 	await expect(page.getByRole('link', { name: 'caddy', exact: true })).toBeVisible();
-	const card = page.locator('.card.containers');
+	const card = page.locator('.card:has(.containers-table)');
 	const columns = page.locator('.containers-table th');
 	const height = (await card.boundingBox())!.height;
 	const count = await columns.count();
@@ -430,7 +430,7 @@ test('the editor is as tall as its file, and the list as its names, in a short w
 	for (const width of [1300, 390]) {
 		await page.setViewportSize({ width, height: 300 });
 		await page.goto('/stack');
-		const scroller = page.locator('.edit-file .cm-scroller');
+		const scroller = page.locator('.card.none .cm-scroller');
 		await expect(scroller).toBeVisible();
 		// Shorter than the page: the page scrolls, not the editor.
 		expect(await page.evaluate(() => document.documentElement.scrollHeight > innerHeight)).toBe(
@@ -536,7 +536,7 @@ test('the settings list their sections beside the page, and as a choice above it
 	await page.setViewportSize({ width: 1300, height: 800 });
 	await page.goto('/settings/account');
 	const list = page.locator('.side-list');
-	const card = page.locator('.settings-page');
+	const card = page.locator('.card:has(> .card-head h2)');
 	await expect(card.getByRole('heading', { name: 'Account', level: 2 })).toBeVisible();
 	const [l, c] = [await list.boundingBox(), await card.boundingBox()];
 	// Beside it, tops in line.
@@ -566,7 +566,7 @@ test('Convert to Nix sits in the editor card’s top end corner', async ({ page 
 	await page.keyboard.press('ControlOrMeta+A');
 	await page.keyboard.insertText('services:\n  web:\n    image: nginx\n');
 	const button = (await page.getByRole('button', { name: 'Convert to Nix' }).boundingBox())!;
-	const card = (await page.locator('.edit-file').boundingBox())!;
+	const card = (await page.locator('.card.none').boundingBox())!;
 	const end = card.x + card.width - (button.x + button.width);
 	const top = button.y - card.y;
 	expect(end).toBeGreaterThan(0);

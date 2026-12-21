@@ -32,17 +32,10 @@
 		current={current?.href ?? null}
 		{line}
 	>
-		<Card class="settings-page" sections>
+		<Card sections>
 			<CardHead title={current?.title ?? 'Settings'} />
 			<hr />
 			{@render children()}
 		</Card>
 	</SideNav>
 </main>
-
-<style>
-	:global(.settings-page) {
-		/* stylelint-disable-next-line declaration-property-unit-disallowed-list -- the page's size, not a space */
-		min-height: 24rem;
-	}
-</style>

@@ -7,7 +7,7 @@ test('an unhealthy container says so in its dot, the count and its page', async 
 	await expect(page.getByRole('tooltip').filter({ visible: true })).toHaveText(
 		'Running, unhealthy'
 	);
-	await page.locator('.containers .running').hover();
+	await page.locator('.card-head .running').hover();
 	await expect(page.getByRole('tooltip').filter({ visible: true })).toContainText('1 unhealthy');
 
 	await page.goto('/containers/vaultwarden');

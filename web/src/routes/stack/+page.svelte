@@ -415,7 +415,7 @@
 							</Tools>
 						{/snippet}
 					</InfoCard>
-					<Card class="edit-file" padding="none">
+					<Card padding="none">
 						{#if !(file.name in saved) && !created(file.name)}
 							<Spinner placeholder />
 						{:else}

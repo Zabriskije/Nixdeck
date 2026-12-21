@@ -340,7 +340,7 @@
 	</td>
 {/snippet}
 
-<Card class="containers">
+<Card>
 	<CardHead title="Containers">
 		{#if total}
 			<Tooltip text={tally([...live.units.values()], files.disabled.length, live.stats?.health)}>
