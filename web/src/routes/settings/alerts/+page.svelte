@@ -94,10 +94,10 @@
 	const errorOf = (which: string) => (failed === which ? error : null);
 
 	const toggles: [keyof AlertEvents, string][] = [
-		['failed', 'A container fails'],
-		['unhealthy', 'A health check fails'],
-		['updateFound', 'An update is found'],
-		['updateFailed', 'An update fails']
+		['failed', 'Container failed'],
+		['unhealthy', 'Health check failed'],
+		['updateFound', 'Update found'],
+		['updateFailed', 'Update failed']
 	];
 	type Key = 'cpu' | 'memory' | 'temp' | 'disk';
 	// Each threshold's unit and highest value: the temperature's is its sensor's limit, and it

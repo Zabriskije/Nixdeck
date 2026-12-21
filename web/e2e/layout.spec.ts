@@ -9,7 +9,7 @@ const pages: [string, (page: Page) => Locator][] = [
 	['/stack', (page) => page.locator('.cm-content')],
 	['/settings/account', (page) => page.getByText('This browser')],
 	['/settings/images', (page) => page.getByRole('switch', { name: 'Update automatically' })],
-	['/settings/alerts', (page) => page.getByRole('switch', { name: 'A container fails' })]
+	['/settings/alerts', (page) => page.getByRole('switch', { name: 'Container failed' })]
 ];
 
 for (const [path, loaded] of pages) {
@@ -137,6 +137,33 @@ test('a group’s row, open, keeps the rows’ height, its containers’ dots af
 	const arrow = (await row(page, 'paperless-db').locator('.branch').boundingBox())!;
 	expect(arrow.x).toBeCloseTo(await dot('caddy'), 0);
 	expect(await dot('paperless-db')).toBeGreaterThan(arrow.x + arrow.width);
+});
+
+test('a group’s arrow keeps its tooltip as far as a row’s other buttons do', async ({
+	page,
+	hasTouch
+}) => {
+	test.skip(hasTouch, 'hovered with a mouse');
+	await page.goto('/');
+	const gap = async (button: import('@playwright/test').Locator, text: RegExp) => {
+		await button.hover();
+		const bubble = page.getByRole('tooltip').filter({ hasText: text });
+		await expect(bubble).toBeVisible();
+		const b = (await button.boundingBox())!;
+		const t = (await bubble.boundingBox())!;
+		await page.mouse.move(0, 0);
+		await expect(bubble).toBeHidden();
+		return t.y >= b.y + b.height ? t.y - (b.y + b.height) : b.y - (t.y + t.height);
+	};
+	const arrow = await gap(
+		row(page, 'paperless').getByRole('button', { name: /Show paperless/ }),
+		/Show its containers/
+	);
+	const bell = await gap(
+		row(page, 'caddy').getByRole('button', { name: 'Turn off alerts' }),
+		/Turn off alerts/
+	);
+	expect(arrow).toBeCloseTo(bell, 0);
 });
 
 test('a tooltip that wraps is as wide as its widest line', async ({ page, hasTouch }) => {

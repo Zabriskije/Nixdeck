@@ -565,7 +565,6 @@
 
 	/* As tall as the name, so the row keeps its height. */
 	.name :global(.toggle) {
-		margin-block: -0.5rem;
 		color: var(--color-muted);
 	}
 

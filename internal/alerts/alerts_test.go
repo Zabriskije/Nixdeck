@@ -211,3 +211,18 @@ func TestCustomShowsItsService(t *testing.T) {
 		t.Errorf("got %q %q", v.Label, v.Destination)
 	}
 }
+
+func TestMutedIsKept(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "alerts.json")
+	a, _ := New(file, nil, &fakeSender{})
+	if err := a.SetMuted([]string{"b.service", "a.service", "b.service"}, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.SetMuted([]string{"b.service"}, false); err != nil {
+		t.Fatal(err)
+	}
+	a, _ = New(file, nil, &fakeSender{})
+	if got := a.Muted(); !slices.Equal(got, []string{"a.service"}) {
+		t.Fatalf("muted = %q", got)
+	}
+}

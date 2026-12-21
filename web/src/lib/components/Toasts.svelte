@@ -1,6 +1,6 @@
 <!-- The toasts, at the top of the page, over everything: each with its icon, its text and a close. -->
 <script lang="ts">
-	import { AlertIcon, CloseIcon } from '#lib/icons.ts';
+	import { WarnIcon, CloseIcon } from '#lib/icons.ts';
 	import { toasts } from '#lib/toasts.svelte.ts';
 	import Button from './Button.svelte';
 	import CodeText from './CodeText.svelte';
@@ -18,7 +18,7 @@
 <div bind:this={box} class="toasts" popover="manual">
 	<!-- The newest on top. -->
 	{#each toasts.shown.toReversed() as toast (toast.key)}
-		{@const Icon = toast.icon ?? AlertIcon}
+		{@const Icon = toast.icon ?? WarnIcon}
 		<div class="popover toast" role={toast.kind === 'error' ? 'alert' : 'status'}>
 			<span class="icon-line {toast.kind}"><Icon /></span>
 			<span class="text"><CodeText text={toast.text} /></span>

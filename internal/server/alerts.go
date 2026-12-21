@@ -5,8 +5,11 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"slices"
+	"strings"
 
 	"github.com/zabriskije/sysdeck/internal/alerts"
+	"github.com/zabriskije/sysdeck/internal/systemd"
 )
 
 // Alerts keeps the channels alerts go to and what alerts: alerts.Alerts.
@@ -19,6 +22,11 @@ type Alerts interface {
 	Test(ctx context.Context, id string, draft *alerts.Channel) error
 	Events() alerts.Events
 	SetEvents(e alerts.Events) error
+	// Muted lists the containers' services whose alerts are off, never nil; WatchMuted hands it
+	// over at once and then on each change, until ctx ends.
+	Muted() []string
+	WatchMuted(ctx context.Context) <-chan []string
+	SetMuted(units []string, muted bool) error
 }
 
 // withAlerts answers 404 without alerts, else as h does.
@@ -162,6 +170,40 @@ func setAlertEvents(al Alerts) http.HandlerFunc {
 		default:
 			slog.Error("keep the alerts' events", "error", err)
 			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "it could not be kept"})
+		}
+	}
+}
+
+// setMuted turns the alerts of containers' services off, or back on: only the services of
+// containers, so a group's are named one by one.
+func setMuted(units systemd.Manager) func(Alerts) http.HandlerFunc {
+	return func(al Alerts) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
+			var body struct {
+				Units []string `json:"units"`
+				Muted bool     `json:"muted"`
+			}
+			if !readJSONUpTo(w, r, &body, 16<<10) {
+				return
+			}
+			all, err := units.Units(r.Context())
+			if err != nil {
+				slog.Error("list the units", "error", err)
+				writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "the containers could not be listed"})
+				return
+			}
+			for _, name := range body.Units {
+				if strings.HasSuffix(name, ".target") || !slices.ContainsFunc(all, func(u systemd.Unit) bool { return u.Name == name }) {
+					writeJSON(w, http.StatusNotFound, map[string]string{"error": "no container " + name})
+					return
+				}
+			}
+			if err := al.SetMuted(body.Units, body.Muted); err != nil {
+				slog.Error("keep the alerts' muted containers", "error", err)
+				writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "it could not be kept"})
+				return
+			}
+			writeJSON(w, http.StatusOK, al.Muted())
 		}
 	}
 }

@@ -89,6 +89,32 @@ test('the settings', async ({ page }) => {
 	await expect(page.getByText('This browser')).toBeVisible();
 });
 
+test('a container’s alerts go off and on, and a group’s with its containers', async ({
+	open
+}, info) => {
+	// What it turns off lasts for the whole server.
+	const server = await startServer(info.parallelIndex, ['-auth', 'none']);
+	const own = await open({ baseURL: server.origin });
+	await own.setViewportSize({ width: 1300, height: 800 });
+	await own.goto('/');
+	const caddy = row(own, 'caddy');
+	await caddy.getByRole('button', { name: 'Turn off alerts' }).click();
+	await expect(caddy.getByRole('button', { name: 'Turn on alerts' })).toBeVisible();
+	await own.reload();
+	await expect(caddy.getByRole('button', { name: 'Turn on alerts' })).toBeVisible();
+
+	const group = row(own, 'gitea').first();
+	await group.getByRole('button', { name: 'Turn off alerts' }).click();
+	await expect(group.getByRole('button', { name: 'Turn on alerts' })).toBeVisible();
+	await own.getByRole('button', { name: 'Show gitea’s containers' }).click();
+	const db = row(own, 'gitea-db');
+	await db.getByRole('button', { name: 'Turn on alerts' }).click();
+	// One of its containers alerts again: the group's turns them all off.
+	await expect(db.getByRole('button', { name: 'Turn off alerts' })).toBeVisible();
+	await expect(group.getByRole('button', { name: 'Turn off alerts' })).toBeVisible();
+	await server.stop(own);
+});
+
 test('the updates’ schedule is chosen, and kept', async ({ open }, info) => {
 	// What it chooses lasts for the whole server.
 	const server = await startServer(info.parallelIndex, ['-auth', 'none']);
@@ -153,7 +179,7 @@ test('an alerts channel is added, kept, changed and deleted, and the events chos
 	await dialog.getByRole('button', { name: 'Save' }).click();
 	await expect(own.getByRole('cell', { name: 'Phone', exact: true })).toBeVisible();
 
-	const update = own.getByRole('switch', { name: 'An update is found' });
+	const update = own.getByRole('switch', { name: 'Update found' });
 	await expect(update).not.toBeChecked();
 	await update.click();
 	await own.reload();

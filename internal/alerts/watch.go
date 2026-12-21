@@ -138,11 +138,13 @@ func (w *watcher) end(key, text string) {
 
 func (w *watcher) onReading(r metrics.Reading) {
 	e := w.a.Events()
+	muted := w.a.Muted()
 	first := w.reading == nil
 	w.reading = &r
 	for unit, state := range r.States {
 		if state == "failed" {
-			w.mark("failed:"+unit, first, e.Failed, fmt.Sprintf("%s failed.", systemd.DisplayName(unit)))
+			on := e.Failed && !slices.Contains(muted, unit)
+			w.mark("failed:"+unit, first, on, fmt.Sprintf("%s failed.", systemd.DisplayName(unit)))
 		}
 	}
 	for unit, h := range r.Health {
@@ -151,7 +153,7 @@ func (w *watcher) onReading(r metrics.Reading) {
 			if out := strings.TrimSpace(h.Output); out != "" {
 				text = fmt.Sprintf("%s's health check fails: %s", systemd.DisplayName(unit), out)
 			}
-			w.mark("unhealthy:"+unit, first, e.Unhealthy, text)
+			w.mark("unhealthy:"+unit, first, e.Unhealthy && !slices.Contains(muted, unit), text)
 		}
 	}
 	for key := range maps.Clone(w.active) {
@@ -234,6 +236,7 @@ func (w *watcher) threshold(key, label string, t Threshold, value float64, at ti
 
 func (w *watcher) onUpdates(u images.Updates) {
 	e := w.a.Events()
+	muted := w.a.Muted()
 	prev := w.updates
 	w.updates = &u
 	if prev == nil {
@@ -242,7 +245,7 @@ func (w *watcher) onUpdates(u images.Updates) {
 	var found []string
 	for _, unit := range slices.Sorted(maps.Keys(u.Units)) {
 		s := u.Units[unit]
-		if s.Status == prev.Units[unit].Status {
+		if s.Status == prev.Units[unit].Status || slices.Contains(muted, unit) {
 			continue
 		}
 		name := systemd.DisplayName(unit)

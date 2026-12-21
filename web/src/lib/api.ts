@@ -529,3 +529,8 @@ export function testChannel(c: { id: string } | ChannelDraft): Promise<Refusal |
 export function setAlertEvents(events: AlertEvents): Promise<string | null> {
 	return write('PUT', '/api/alerts/events', events);
 }
+
+/** Turns the alerts of containers' services off, or back on. Resolves with null once kept, or with what went wrong. */
+export function setMuted(units: string[], muted: boolean): Promise<string | null> {
+	return write('PUT', '/api/alerts/muted', { units, muted });
+}

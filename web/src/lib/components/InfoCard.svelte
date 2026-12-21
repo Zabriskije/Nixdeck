@@ -1,7 +1,7 @@
 <!-- A page's title card: the name, with what goes before and after it, and a row of facts. -->
 <script lang="ts">
 	import { untrack, type Snippet } from 'svelte';
-	import { AlertIcon, InfoIcon, NoticeIcon, type IconComponent } from '#lib/icons.ts';
+	import { WarnIcon, InfoIcon, NoticeIcon, type IconComponent } from '#lib/icons.ts';
 	import Card from './Card.svelte';
 	import CodeText from './CodeText.svelte';
 	import Tooltip from './Tooltip.svelte';
@@ -18,7 +18,7 @@
 		onclick?: () => void;
 	};
 
-	const noticeIcons = { warn: AlertIcon, file: NoticeIcon, info: InfoIcon };
+	const noticeIcons = { warn: WarnIcon, file: NoticeIcon, info: InfoIcon };
 
 	let {
 		title,

@@ -4,7 +4,7 @@
 	import Card from '#lib/components/Card.svelte';
 	import CardHead from '#lib/components/CardHead.svelte';
 	import SideNav from '#lib/components/SideNav.svelte';
-	import { AccountIcon, ImagesIcon, NotificationsIcon, type IconComponent } from '#lib/icons.ts';
+	import { AccountIcon, ImagesIcon, AlertsIcons, type IconComponent } from '#lib/icons.ts';
 	import { meta } from '#lib/meta.ts';
 
 	let { children }: { children: Snippet } = $props();
@@ -12,7 +12,7 @@
 	const sections: { href: string; title: string; icon: IconComponent }[] = [
 		{ href: '/settings/account', title: 'Account', icon: AccountIcon },
 		{ href: '/settings/images', title: 'Images', icon: ImagesIcon },
-		{ href: '/settings/alerts', title: 'Alerts', icon: NotificationsIcon }
+		{ href: '/settings/alerts', title: 'Alerts', icon: AlertsIcons }
 	];
 	const current = $derived(sections.find((s) => s.href === page.url.pathname));
 </script>

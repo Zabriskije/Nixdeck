@@ -5,6 +5,7 @@ import { SvelteMap } from 'svelte/reactivity';
 import type { Point, Sample, Unit, Updates } from './api.ts';
 import { extend } from './history.ts';
 import { take } from './initial.ts';
+import { muted } from './muted.svelte.ts';
 import { session } from './session.svelte.ts';
 
 class Live {
@@ -61,6 +62,9 @@ class Live {
 		source.addEventListener('updates', (e) => {
 			this.updates = JSON.parse(e.data);
 		});
+		source.addEventListener('muted', (e) => {
+			muted.set(JSON.parse(e.data));
+		});
 		source.addEventListener('stats', (e) => {
 			const s: Sample = JSON.parse(e.data);
 			this.stats = s;
@@ -89,6 +93,8 @@ class Live {
 		this.history = take('history') ?? [];
 		this.stats = take('stats') ?? null;
 		this.updates = take('updates') ?? this.updates;
+		const off = take('muted');
+		if (off) muted.set(off);
 		this.ready = true;
 	}
 

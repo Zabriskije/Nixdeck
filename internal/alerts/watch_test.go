@@ -176,3 +176,27 @@ func TestUpdates(t *testing.T) {
 		t.Fatalf("got %q", got)
 	}
 }
+
+func TestMutedContainerDoesNotAlert(t *testing.T) {
+	e := DefaultEvents
+	e.UpdateFound = true
+	w, out, now := testWatcher(t, e)
+	const muted, other = "docker-muted.service", "docker-other.service"
+	if err := w.a.SetMuted([]string{muted}, true); err != nil {
+		t.Fatal(err)
+	}
+	w.onReading(reading(*now, nil, muted, other))
+	w.onReading(reading(*now, map[string]string{muted: "failed", other: "failed"}))
+	*now = now.Add(time.Minute)
+	w.onReading(reading(*now, nil, muted, other))
+	w.onUpdates(images.Updates{Units: map[string]images.State{}})
+	w.onUpdates(images.Updates{Units: map[string]images.State{
+		muted: {Status: "available"},
+		other: {Status: "available"},
+	}})
+	got := texts(out)
+	want := []string{"other failed.", "other runs again.", "Updates found: other."}
+	if len(got) != len(want) || got[0] != want[0] || got[1] != want[1] || got[2] != want[2] {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+}

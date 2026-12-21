@@ -90,10 +90,12 @@ const keepAlive = 25 * time.Second
 //   - history: the recent points (metrics.Point), once, when stats is not nil; with ?after= (ms
 //     since 1970) only those after it, as the page already carries the ones before;
 //   - stats: the latest numbers (metrics.Reading), then each new reading;
-//   - updates: the images' updates (images.Updates), then on each change, when imgs is not nil.
+//   - updates: the images' updates (images.Updates), then on each change, when imgs is not nil;
+//   - muted: the containers' services whose alerts are off, then on each change, when al is not
+//     nil.
 //
 // When the stream ends the browser's EventSource reconnects and starts again from a snapshot.
-func events(units systemd.Manager, stats Stats, imgs Images) http.HandlerFunc {
+func events(units systemd.Manager, stats Stats, imgs Images, al Alerts) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		// Watch before listing, so a change between the two is not lost.
@@ -130,6 +132,10 @@ func events(units systemd.Manager, stats Stats, imgs Images) http.HandlerFunc {
 		if imgs != nil {
 			updates = imgs.Watch(ctx)
 		}
+		var muted <-chan []string
+		if al != nil {
+			muted = al.WatchMuted(ctx)
+		}
 		tick := time.NewTicker(keepAlive)
 		defer tick.Stop()
 		for {
@@ -146,6 +152,10 @@ func events(units systemd.Manager, stats Stats, imgs Images) http.HandlerFunc {
 				}
 			case u := <-updates:
 				if !send("updates", u) {
+					return
+				}
+			case m := <-muted:
+				if !send("muted", m) {
 					return
 				}
 			case c, ok := <-changes:

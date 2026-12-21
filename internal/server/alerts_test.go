@@ -1,14 +1,18 @@
 package server
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/zabriskije/sysdeck/internal/alerts"
+	"github.com/zabriskije/sysdeck/internal/systemd"
 )
 
 type failingSender struct{ err error }
@@ -62,5 +66,61 @@ func TestAlertsAnswerNotFoundWithoutThem(t *testing.T) {
 	h := New(builtUI, &fakeUnits{}, nil, nil, nil, nil, Nix{}, nil, nil)
 	if rec := get(t, h, "/api/alerts"); rec.Code != http.StatusNotFound {
 		t.Errorf("GET /api/alerts = %d", rec.Code)
+	}
+}
+
+func TestMutedContainers(t *testing.T) {
+	al, err := alerts.New("", nil, failingSender{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	units := &fakeUnits{units: []systemd.Unit{{Name: "caddy.service"}, {Name: "web.service"}, {Name: "app.target"}}}
+	h := New(builtUI, units, nil, nil, nil, nil, Nix{}, nil, al)
+
+	rec := send(t, h, http.MethodPut, "/api/alerts/muted", `{"units":["web.service","caddy.service"],"muted":true}`)
+	if rec.Code != http.StatusOK || strings.TrimSpace(rec.Body.String()) != `["caddy.service","web.service"]` {
+		t.Errorf("mute: %d %s", rec.Code, rec.Body.String())
+	}
+	rec = send(t, h, http.MethodPut, "/api/alerts/muted", `{"units":["web.service"],"muted":false}`)
+	if rec.Code != http.StatusOK || strings.TrimSpace(rec.Body.String()) != `["caddy.service"]` {
+		t.Errorf("unmute: %d %s", rec.Code, rec.Body.String())
+	}
+	for _, name := range []string{"app.target", "gone.service"} {
+		if rec := send(t, h, http.MethodPut, "/api/alerts/muted", `{"units":["`+name+`"],"muted":true}`); rec.Code != http.StatusNotFound {
+			t.Errorf("mute %s: %d", name, rec.Code)
+		}
+	}
+}
+
+func TestEventsSendTheMuted(t *testing.T) {
+	al, err := alerts.New("", nil, failingSender{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	units := &fakeUnits{units: []systemd.Unit{sshd}, watch: make(chan systemd.Change)}
+	h := New(builtUI, units, nil, nil, nil, nil, Nix{}, nil, al)
+	srv := httptest.NewServer(h)
+	defer srv.Close()
+
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL+"/api/events", nil)
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = res.Body.Close() }()
+	stream := bufio.NewReader(res.Body)
+	if event, _ := readEvent(t, stream); event != "snapshot" {
+		t.Fatalf("got %s, want snapshot", event)
+	}
+	if event, data := readEvent(t, stream); event != "muted" || data != "[]" {
+		t.Fatalf("got %s %s, want none muted", event, data)
+	}
+	if rec := send(t, h, http.MethodPut, "/api/alerts/muted", `{"units":["`+sshd.Name+`"],"muted":true}`); rec.Code != http.StatusOK {
+		t.Fatalf("mute: %d %s", rec.Code, rec.Body.String())
+	}
+	if event, data := readEvent(t, stream); event != "muted" || data != `["`+sshd.Name+`"]` {
+		t.Fatalf("got %s %s, want the muted", event, data)
 	}
 }

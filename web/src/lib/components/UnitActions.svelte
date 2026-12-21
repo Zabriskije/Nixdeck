@@ -1,4 +1,5 @@
-<!-- A container's buttons, or a group's: start or stop, restart, alerts and edit. With fold, when
+<!-- A container's buttons, or a group's: start or stop, restart, alerts (a group's: all its
+     containers') on or off and edit. With fold, when
      they do not fit, a menu holds them instead. A button names the other containers of the file it
      reaches too. -->
 <script lang="ts">
@@ -6,7 +7,8 @@
 	import type { Action, Unit } from '#lib/api.ts';
 	import { files, stackPath } from '#lib/files.svelte.ts';
 	import {
-		NotificationsIcon,
+		AlertsOffIcon,
+		AlertsOnIcon,
 		EditIcon,
 		MenuIcon,
 		RestartIcon,
@@ -20,6 +22,7 @@
 	import Spinner from './Spinner.svelte';
 	import Tooltip from './Tooltip.svelte';
 	import { live } from '#lib/live.svelte.ts';
+	import { muted } from '#lib/muted.svelte.ts';
 	import { displayName, reached } from '#lib/units.ts';
 
 	let { unit, fold = false }: { unit: Unit; fold?: boolean } = $props();
@@ -27,42 +30,47 @@
 
 	const file = $derived(files.fileOf(unit.name));
 	const running = $derived(unit.active === 'active' || unit.active === 'activating');
+	/** Its containers: a group's, or itself. */
+	const containers = $derived(
+		unit.name.endsWith('.target') ? (files.fileOf(unit.name)?.units ?? []) : [unit.name]
+	);
+	const silent = $derived(muted.all(containers));
+	const alerts = $derived({
+		label: silent ? 'Turn on alerts' : 'Turn off alerts',
+		icon: silent ? AlertsOffIcon : AlertsOnIcon,
+		disabled: !muted.ready || !containers.length
+	});
 
 	const verbs: Record<Action, string> = { start: 'starts', stop: 'stops', restart: 'restarts' };
 	/** The action's name, with the other containers it reaches: a group's, from its containers. */
-	function named(name: string, what?: Action): string {
-		if (!what) return name;
-		const from = unit.name.endsWith('.target')
-			? (files.fileOf(unit.name)?.units ?? [])
-			: [unit.name];
-		const others = reached(from, what, live.units.values());
+	function named(name: string, what: Action): string {
+		const others = reached(containers, what, live.units.values());
 		if (!others.length) return name;
 		return `${name}: also ${verbs[what]} ${others.map((u) => `\`${displayName({ name: u })}\``).join(', ')}`;
 	}
 </script>
 
-<!-- Without what, a button still to come. -->
-{#snippet action(name: string, Icon: IconComponent, what?: Action)}
+{#snippet action(name: string, Icon: IconComponent, what: Action)}
 	<Tooltip text={named(name, what)}>
 		<Button
 			variant="ghost"
 			size="small-square"
 			aria-label={name}
-			disabled={!what || pending.has(unit.name)}
-			onclick={() => what && run(unit.name, what)}
+			disabled={pending.has(unit.name)}
+			onclick={() => run(unit.name, what)}
 		>
-			{#if what && pending.get(unit.name) === what}<Spinner />{:else}<Icon />{/if}
+			{#if pending.get(unit.name) === what}<Spinner />{:else}<Icon />{/if}
 		</Button>
 	</Tooltip>
 {/snippet}
 
 <!-- The same, as an item of the menu. -->
-{#snippet item(name: string, Icon: IconComponent, what?: Action)}
+{#snippet item(name: string, Icon: IconComponent, what: Action)}
 	<MenuItem
 		icon={Icon}
-		disabled={!what || pending.has(unit.name)}
-		busy={what && pending.get(unit.name) === what}
-		onclick={() => what && run(unit.name, what)}>{name}</MenuItem
+		disabled={pending.has(unit.name)}
+		busy={pending.get(unit.name) === what}
+		onclick={() => run(unit.name, what)}>{name}</MenuItem
 	>
 {/snippet}
 
@@ -75,7 +83,15 @@
 		{/if}
 		{@render action('Restart', RestartIcon, 'restart')}
 		<span class="separator"></span>
-		{@render action('Alerts', NotificationsIcon)}
+		<Tooltip text={alerts.label}>
+			<Button
+				variant="ghost"
+				size="small-square"
+				aria-label={alerts.label}
+				disabled={alerts.disabled}
+				onclick={() => muted.toggle(unit.name, containers)}><alerts.icon /></Button
+			>
+		</Tooltip>
 		<!-- Without a file, still there, so the rows' buttons stay in line. -->
 		<Tooltip text={file ? 'Edit' : 'Not in the stack folder'}>
 			<Button
@@ -98,7 +114,11 @@
 				{/if}
 				{@render item('Restart', RestartIcon, 'restart')}
 				<hr />
-				{@render item('Alerts', NotificationsIcon)}
+				<MenuItem
+					icon={alerts.icon}
+					disabled={alerts.disabled}
+					onclick={() => muted.toggle(unit.name, containers)}>{alerts.label}</MenuItem
+				>
 				{#if file}
 					<MenuItem icon={EditIcon} href={stackPath(file.name)}>Edit</MenuItem>
 				{/if}

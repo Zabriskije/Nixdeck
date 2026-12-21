@@ -29,7 +29,7 @@
 	import Tooltip from '#lib/components/Tooltip.svelte';
 	import { files, fileTitle, stackPath } from '#lib/files.svelte.ts';
 	import {
-		AlertIcon,
+		WarnIcon,
 		ContainerFileIcon,
 		ConvertIcon,
 		ContainerIcon,
@@ -281,7 +281,7 @@
 		if (files.folder) facts.push({ icon: StackFolderIcon, value: files.folder.folder });
 		if (run?.state === 'failed')
 			facts.push({
-				icon: AlertIcon,
+				icon: WarnIcon,
 				value: 'Last rebuild failed',
 				label: outputClosed ? 'Show the output' : undefined,
 				tone: 'warn',

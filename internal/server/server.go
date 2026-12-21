@@ -37,7 +37,7 @@ func New(ui fs.FS, units systemd.Manager, stats Stats, logs journal.Reader, gate
 	mux.HandleFunc("DELETE /api/sessions/{id}", endSession(gate))
 	mux.HandleFunc("GET /api/system", system(stats))
 	mux.HandleFunc("GET /api/units", listUnits(units))
-	mux.HandleFunc("GET /api/events", events(units, stats, imgs))
+	mux.HandleFunc("GET /api/events", events(units, stats, imgs, al))
 	mux.HandleFunc("POST /api/units/{name}/{action}", act(units))
 	mux.HandleFunc("POST /api/units/{name}/update", updateImage(imgs))
 	mux.HandleFunc("POST /api/updates/check", checkUpdates(imgs))
@@ -47,6 +47,7 @@ func New(ui fs.FS, units systemd.Manager, stats Stats, logs journal.Reader, gate
 	mux.HandleFunc("POST /api/images/prune", prune(imgs))
 	mux.HandleFunc("GET /api/alerts", withAlerts(al, getAlerts(stats)))
 	mux.HandleFunc("PUT /api/alerts/events", withAlerts(al, setAlertEvents))
+	mux.HandleFunc("PUT /api/alerts/muted", withAlerts(al, setMuted(units)))
 	mux.HandleFunc("POST /api/alerts/channels", withAlerts(al, addChannel))
 	mux.HandleFunc("PUT /api/alerts/channels/{id}", withAlerts(al, updateChannel))
 	mux.HandleFunc("DELETE /api/alerts/channels/{id}", withAlerts(al, removeChannel))
@@ -63,7 +64,7 @@ func New(ui fs.FS, units systemd.Manager, stats Stats, logs journal.Reader, gate
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not found"})
 	})
-	mux.Handle("/", frontEnd(ui, gate, units, stats, imgs))
+	mux.Handle("/", frontEnd(ui, gate, units, stats, imgs, al))
 	return http.NewCrossOriginProtection().Handler(guard(gate, proxies, mux))
 }
 
@@ -74,7 +75,7 @@ func health(w http.ResponseWriter, r *http.Request) {
 // frontEnd serves the files the web build made. A path that names no file gets index.html, so
 // the front end's router decides what shows; assets under _app/immutable carry their hash in the
 // name and are cached for good.
-func frontEnd(ui fs.FS, gate *auth.Gate, units systemd.Manager, stats Stats, imgs Images) http.Handler {
+func frontEnd(ui fs.FS, gate *auth.Gate, units systemd.Manager, stats Stats, imgs Images, al Alerts) http.Handler {
 	files := http.FileServerFS(ui)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		page, err := fs.ReadFile(ui, "index.html")
@@ -84,7 +85,7 @@ func frontEnd(ui fs.FS, gate *auth.Gate, units systemd.Manager, stats Stats, img
 		}
 		name := strings.TrimPrefix(path.Clean(r.URL.Path), "/")
 		if info, err := fs.Stat(ui, name); name == "" || name == "index.html" || err != nil || info.IsDir() {
-			servePage(w, r, page, gate, units, stats, imgs)
+			servePage(w, r, page, gate, units, stats, imgs, al)
 			return
 		}
 		if strings.HasPrefix(name, "_app/immutable/") {
@@ -106,10 +107,12 @@ type initial struct {
 	History []metrics.Point  `json:"history,omitempty"`
 	Stats   *metrics.Reading `json:"stats,omitempty"`
 	Updates *images.Updates  `json:"updates,omitempty"`
+	// Muted is there, maybe empty, when the app has alerts.
+	Muted *[]string `json:"muted,omitempty"`
 }
 
 // servePage sends index.html with initial in it. It holds this browser's data, so no cache keeps it.
-func servePage(w http.ResponseWriter, r *http.Request, page []byte, gate *auth.Gate, units systemd.Manager, stats Stats, imgs Images) {
+func servePage(w http.ResponseWriter, r *http.Request, page []byte, gate *auth.Gate, units systemd.Manager, stats Stats, imgs Images, al Alerts) {
 	data := initial{Session: stateOf(gate, r)}
 	if data.Session.SignedIn {
 		ctx := r.Context()
@@ -134,6 +137,10 @@ func servePage(w http.ResponseWriter, r *http.Request, page []byte, gate *auth.G
 			u := <-imgs.Watch(watch)
 			data.Updates = &u
 			stop()
+		}
+		if al != nil {
+			m := al.Muted()
+			data.Muted = &m
 		}
 	}
 	// Marshal escapes <, > and &, so the JSON cannot close the script element.

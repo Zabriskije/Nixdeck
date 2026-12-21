@@ -5,7 +5,7 @@ it in view; once it ends, it can be closed. -->
 	import type { Run } from '#lib/api.ts';
 	import Button from '#lib/components/Button.svelte';
 	import LogLines from '#lib/components/LogLines.svelte';
-	import { AlertIcon, CloseIcon, DoneIcon, RebuiltIcon } from '#lib/icons.ts';
+	import { WarnIcon, CloseIcon, DoneIcon, RebuiltIcon } from '#lib/icons.ts';
 
 	let {
 		run = $bindable(),
@@ -67,7 +67,7 @@ it in view; once it ends, it can be closed. -->
 	{:else if run?.state === 'succeeded'}
 		<DoneIcon /><span class="trim-text">Rebuilt</span>
 	{:else}
-		<AlertIcon /><span class="trim-text">Rebuild failed</span>
+		<WarnIcon /><span class="trim-text">Rebuild failed</span>
 	{/if}
 {/snippet}
 

@@ -21,6 +21,8 @@ import (
 
 	"github.com/nicholas-fedor/shoutrrr"
 	"github.com/nicholas-fedor/shoutrrr/pkg/types"
+
+	"github.com/zabriskije/sysdeck/internal/watch"
 )
 
 // Channel is where alerts go, as the user wrote it in the app.
@@ -141,6 +143,9 @@ type Alerts struct {
 	mu       sync.Mutex
 	channels []Channel
 	events   Events
+	// muted are the containers' units whose alerts are off, sorted.
+	muted        []string
+	watchedMuted watch.Latest[[]string]
 	// failed holds, by channel ID, why its last send failed.
 	failed map[string]string
 }
@@ -148,35 +153,45 @@ type Alerts struct {
 type saved struct {
 	Channels []Channel `json:"channels"`
 	Events   Events    `json:"events"`
+	Muted    []string  `json:"muted,omitempty"`
 }
 
 // New keeps the channels and events in file (empty: none kept), and sends through sender to them
 // and to those declared.
 func New(file string, declared []Declared, sender Sender) (*Alerts, error) {
 	a := &Alerts{file: file, declared: declared, sender: sender, events: DefaultEvents, failed: map[string]string{}}
-	if file == "" {
-		return a, nil
+	if err := a.load(); err != nil {
+		return nil, err
 	}
-	b, err := os.ReadFile(file)
+	a.watchedMuted.Publish(listed(a.muted))
+	return a, nil
+}
+
+// load reads the file, when there is one.
+func (a *Alerts) load() error {
+	if a.file == "" {
+		return nil
+	}
+	b, err := os.ReadFile(a.file)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
-		return a, nil
+		return nil
 	case err != nil:
-		return nil, err
+		return err
 	}
 	s := saved{Events: DefaultEvents}
 	if err := json.Unmarshal(b, &s); err != nil || !s.Events.valid() {
 		// What it cannot read stays in the file until a change replaces it: the app runs.
-		slog.Warn("ignoring the alerts' settings: they are not those", "file", file)
-		return a, nil
+		slog.Warn("ignoring the alerts' settings: they are not those", "file", a.file)
+		return nil
 	}
-	a.channels, a.events = s.Channels, s.Events
-	return a, nil
+	a.channels, a.events, a.muted = s.Channels, s.Events, s.Muted
+	return nil
 }
 
-func (a *Alerts) save(channels []Channel, events Events) error {
+func (a *Alerts) save(channels []Channel, events Events, muted []string) error {
 	if a.file != "" {
-		b, err := json.MarshalIndent(saved{channels, events}, "", "  ")
+		b, err := json.MarshalIndent(saved{channels, events, muted}, "", "  ")
 		if err != nil {
 			return err
 		}
@@ -189,7 +204,7 @@ func (a *Alerts) save(channels []Channel, events Events) error {
 			return err
 		}
 	}
-	a.channels, a.events = channels, events
+	a.channels, a.events, a.muted = channels, events, muted
 	return nil
 }
 
@@ -249,7 +264,40 @@ func (a *Alerts) SetEvents(e Events) error {
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	return a.save(a.channels, e)
+	return a.save(a.channels, e, a.muted)
+}
+
+// Muted lists the containers' units whose alerts are off: every other's are on. Never nil.
+func (a *Alerts) Muted() []string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return listed(a.muted)
+}
+
+// WatchMuted hands over Muted at once and then on each change, until ctx ends.
+func (a *Alerts) WatchMuted(ctx context.Context) <-chan []string {
+	return a.watchedMuted.Watch(ctx)
+}
+
+// listed is a copy of units, never nil, so the API says an empty list.
+func listed(units []string) []string {
+	return append([]string{}, units...)
+}
+
+// SetMuted turns the alerts of units off, or back on, and keeps it.
+func (a *Alerts) SetMuted(units []string, muted bool) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	next := slices.DeleteFunc(slices.Clone(a.muted), func(u string) bool { return slices.Contains(units, u) })
+	if muted {
+		next = append(next, units...)
+	}
+	slices.Sort(next)
+	if err := a.save(a.channels, a.events, slices.Compact(next)); err != nil {
+		return err
+	}
+	a.watchedMuted.Publish(listed(a.muted))
+	return nil
 }
 
 // prepare checks c, its secrets left empty taken from the channel it replaces (zero: none), and
@@ -304,7 +352,7 @@ func (a *Alerts) Add(c Channel) (View, error) {
 		return View{}, err
 	}
 	c.ID = newID()
-	if err := a.save(append(slices.Clone(a.channels), c), a.events); err != nil {
+	if err := a.save(append(slices.Clone(a.channels), c), a.events, a.muted); err != nil {
 		return View{}, err
 	}
 	return a.view(c), nil
@@ -327,7 +375,7 @@ func (a *Alerts) Update(c Channel) (View, error) {
 	}
 	channels := slices.Clone(a.channels)
 	channels[i] = c
-	if err := a.save(channels, a.events); err != nil {
+	if err := a.save(channels, a.events, a.muted); err != nil {
 		return View{}, err
 	}
 	delete(a.failed, c.ID)
@@ -342,7 +390,7 @@ func (a *Alerts) Remove(id string) error {
 	if i < 0 {
 		return ErrNoChannel
 	}
-	if err := a.save(slices.Delete(slices.Clone(a.channels), i, i+1), a.events); err != nil {
+	if err := a.save(slices.Delete(slices.Clone(a.channels), i, i+1), a.events, a.muted); err != nil {
 		return err
 	}
 	delete(a.failed, id)

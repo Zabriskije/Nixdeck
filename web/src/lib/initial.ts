@@ -12,6 +12,8 @@ type Initial = {
 	history?: Point[];
 	stats?: Sample;
 	updates?: Updates;
+	/** There, maybe empty, when the app has alerts. */
+	muted?: string[];
 };
 
 const data: Partial<Initial> = read();
