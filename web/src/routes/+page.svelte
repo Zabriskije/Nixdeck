@@ -5,7 +5,8 @@
 	import { CpuIcon, DiskIoIcon, MemoryIcon, NetIcon, TempIcon } from '#lib/icons.ts';
 	import { live } from '#lib/live.svelte.ts';
 	import { meta } from '#lib/meta.ts';
-	import { displayName } from '#lib/units.ts';
+	import { files } from '#lib/files.svelte.ts';
+	import { displayName, groupActive, groupName } from '#lib/units.ts';
 	import ContainersTable from './ContainersTable.svelte';
 	import InfoBar from './InfoBar.svelte';
 	import UsageCard, { type Stat } from '#lib/components/UsageCard.svelte';
@@ -15,6 +16,7 @@
 		return () => live.disconnect();
 	});
 	const info = systemInfo();
+	files.load();
 
 	const color = (n: number) => `var(--color-chart-${n})`;
 
@@ -25,6 +27,18 @@
 			live.history.flatMap((p) => [...Object.keys(p.units ?? {}), ...Object.keys(p.states ?? {})])
 		)
 	]);
+
+	/** The charts' parts: a group the app manages as one, its containers' sum; a container alone. */
+	const parts = $derived.by(() => {
+		const groups = files.groups.filter((g) => g.units.some((u) => seen.includes(u)));
+		const grouped = new Set(groups.flatMap((g) => g.units));
+		return [
+			...groups.map((g) => ({ label: groupName(`${g.group}.target`), units: g.units })),
+			...seen
+				.filter((name) => !grouped.has(name))
+				.map((name) => ({ label: displayName({ name }), units: [name] }))
+		];
+	});
 
 	/** The machine's total of a number over the last hour, with the containers' part under it. */
 	function chart(
@@ -38,16 +52,19 @@
 			series: [
 				{ label: 'System', values: h.map((p) => get(p.system, p.unknown)), color: color(n) }
 			],
-			stack: seen.map((name): Series => ({
-				label: displayName({ name }),
+			stack: parts.map(({ label, units }): Series => ({
+				label,
 				values: h.map((p) => {
-					const u = p.units?.[name];
-					return u && get(u, undefined);
+					const known = units.map((name) => p.units?.[name]).filter((u) => u !== undefined);
+					const values = known.map((u) => get(u, undefined)).filter((v) => v !== undefined);
+					return values.length ? values.reduce((a, b) => a + b, 0) : undefined;
 				}),
 				color: color(n),
 				off: h.map((p) => {
-					const active = p.states?.[name];
-					if (active) return active === 'failed' ? 'failed' : 'off';
+					if (units.some((name) => p.units?.[name])) return;
+					const states = units.flatMap((name) => p.states?.[name] ?? []);
+					if (!states.length) return;
+					return groupActive(states.map((active) => ({ active }))) === 'failed' ? 'failed' : 'off';
 				})
 			})),
 			whole: {

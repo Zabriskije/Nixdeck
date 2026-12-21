@@ -82,6 +82,22 @@ for (const g of groups) {
 	});
 }
 
+test('a chart’s tip lists a group as one, without its containers', async ({ page, hasTouch }) => {
+	test.skip(hasTouch, 'hovered with a mouse');
+	await page.goto('/');
+	const chart = page.locator('.chart').first();
+	await expect(chart.locator('path.line').first()).toBeVisible();
+	const box = (await chart.boundingBox())!;
+	await page.mouse.move(box.x + box.width - 1, box.y + box.height / 2);
+	const labels = page.locator('.tip:popover-open .parts .label:not(.value)');
+	await expect(labels.first()).toBeVisible();
+	const names = await labels.allTextContents();
+	for (const g of groups) {
+		expect(names.filter((n) => n === g.name)).toHaveLength(1);
+		for (const c of g.containers.filter((c) => c !== g.name)) expect(names).not.toContain(c);
+	}
+});
+
 test('the settings', async ({ page }) => {
 	await page.goto('/settings');
 	await expect(page).toHaveURL(/\/settings\/account$/);
