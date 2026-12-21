@@ -548,8 +548,3 @@ p {
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
-
-/* The same, below only: the last line of a list, which ends at the card's padding. */
-.trim-text-end {
-	text-box: trim-end cap alphabetic;
-}

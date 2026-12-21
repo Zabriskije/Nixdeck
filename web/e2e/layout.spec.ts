@@ -65,14 +65,10 @@ for (const [path, loaded] of pages) {
 			const all = [...document.querySelectorAll('body *')].filter(shown);
 			const metrics = document.createElement('canvas').getContext('2d')!;
 
-			for (const e of document.querySelectorAll('.card.normal')) {
-				const s = getComputedStyle(e);
-				const sides = [s.paddingTop, s.paddingRight, s.paddingBottom, s.paddingLeft];
-				if (sides.some((p) => parseFloat(p) !== card)) out.push(`${name(e)} padding ${sides}`);
-				// What shows sits at the padding: a box or row taller than what it holds would add
-				// to it unseen. What shows is a frame (a border or a fill), an icon, or letters from
-				// their capitals' top to their baseline.
-				const ink = [...e.querySelectorAll('*')].flatMap((d) => {
+			// What shows: a frame (a border or a fill), an icon, or letters from their capitals' top
+			// to their baseline.
+			const inkOf = (e: Element) =>
+				[...e.querySelectorAll('*')].flatMap((d) => {
 					if (!shown(d) || d.closest('.sr-only, [popover]') || d.parentElement!.closest('svg'))
 						return [];
 					const ds = getComputedStyle(d);
@@ -94,12 +90,23 @@ for (const [path, loaded] of pages) {
 					metrics.font = `${ds.fontStyle} ${ds.fontWeight} ${ds.fontSize} ${ds.fontFamily}`;
 					const m = metrics.measureText('H');
 					const [ascent, descent] = [m.fontBoundingBoxAscent, m.fontBoundingBoxDescent];
+					// An inline's box is its letters' ascent and descent, trimmed or not.
+					if (ds.display === 'inline')
+						return [{ top: r.top + ascent - cap, bottom: r.bottom - descent }];
 					// Trimmed, the box ends at the baseline.
 					if (ds.textBoxTrim && ds.textBoxTrim !== 'none')
 						return [{ top: r.bottom - cap, bottom: r.bottom }];
 					const half = (parseFloat(ds.lineHeight) - ascent - descent) / 2;
 					return [{ top: r.top + half + ascent - cap, bottom: r.bottom - half - descent }];
 				});
+
+			for (const e of document.querySelectorAll('.card.normal')) {
+				const s = getComputedStyle(e);
+				const sides = [s.paddingTop, s.paddingRight, s.paddingBottom, s.paddingLeft];
+				if (sides.some((p) => parseFloat(p) !== card)) out.push(`${name(e)} padding ${sides}`);
+				// What shows sits at the padding: a box or row taller than what it holds would add
+				// to it unseen.
+				const ink = inkOf(e);
 				if (!ink.length) continue;
 				const box = e.getBoundingClientRect();
 				const top = Math.min(...ink.map((d) => d.top));
@@ -109,6 +116,16 @@ for (const [path, loaded] of pages) {
 					box.bottom - parseFloat(s.borderBottomWidth) - bottom
 				].map((n) => Math.round(n * 100) / 100);
 				if (room.some((n) => Math.abs(n - card) > 0.5)) out.push(`${name(e)} shows at ${room}`);
+			}
+			// A box of lines that scrolls ends its last line at its padding, scrolled to the end.
+			for (const e of document.querySelectorAll('.log-lines')) {
+				e.scrollTop = e.scrollHeight;
+				const last = [...e.querySelectorAll('.line')].at(-1);
+				if (!last) continue;
+				const ink = inkOf(last);
+				const box = e.getBoundingClientRect();
+				const room = box.top + e.clientHeight - Math.max(...ink.map((d) => d.bottom));
+				if (Math.abs(room - card) > 0.5) out.push(`${name(e)} ends at ${room.toFixed(2)}`);
 			}
 			const fields = '.button, .input input, button[popovertarget^="select-"]';
 			for (const e of document.querySelectorAll(fields)) {

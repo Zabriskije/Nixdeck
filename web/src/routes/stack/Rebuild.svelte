@@ -5,6 +5,7 @@ it in view; once it ends, it can be closed. -->
 	import type { Run } from '#lib/api.ts';
 	import Button from '#lib/components/Button.svelte';
 	import LogLines from '#lib/components/LogLines.svelte';
+	import TrimmedText from '#lib/components/TrimmedText.svelte';
 	import { WarnIcon, CloseIcon, DoneIcon, RebuildIcon } from '#lib/icons.ts';
 
 	let {
@@ -63,11 +64,13 @@ it in view; once it ends, it can be closed. -->
 
 {#snippet status()}
 	{#if run?.state === 'running'}
-		<span class="hammer"><RebuildIcon /></span><span class="trim-text">Rebuilding…</span>
+		<TrimmedText text="Rebuilding…">
+			{#snippet icon()}<span class="hammer"><RebuildIcon /></span>{/snippet}
+		</TrimmedText>
 	{:else if run?.state === 'succeeded'}
-		<DoneIcon /><span class="trim-text">Rebuilt</span>
+		<TrimmedText text="Rebuilt">{#snippet icon()}<DoneIcon />{/snippet}</TrimmedText>
 	{:else}
-		<WarnIcon /><span class="trim-text">Rebuild failed</span>
+		<TrimmedText text="Rebuild failed">{#snippet icon()}<WarnIcon />{/snippet}</TrimmedText>
 	{/if}
 {/snippet}
 
@@ -77,8 +80,8 @@ it in view; once it ends, it can be closed. -->
 	<div class="rebuild">
 		<LogLines class="rebuild-lines" bind:box onscroll={place} pill={away ? pill : undefined}>
 			<p class="state head {run.state}" bind:this={head}>{@render status()}</p>
-			{#each lines as line, i (line.c)}
-				<div class="line" class:trim-text-end={i === lines.length - 1}>{line.msg}</div>
+			{#each lines as line (line.c)}
+				<div class="line">{line.msg}</div>
 			{/each}
 		</LogLines>
 		{#if run.state !== 'running'}

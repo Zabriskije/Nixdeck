@@ -8,6 +8,7 @@
 	import CardHead from '#lib/components/CardHead.svelte';
 	import Filter from '#lib/components/Filter.svelte';
 	import LogLines from '#lib/components/LogLines.svelte';
+	import TrimmedText from '#lib/components/TrimmedText.svelte';
 	import Select from '#lib/components/Select.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
 	import { copy } from '#lib/clipboard.ts';
@@ -199,10 +200,9 @@
 			{:else if loadingOlder}
 				<p class="edge"><Spinner /></p>
 			{:else if !more}
-				<p class="edge"><span class="trim-text">Nothing older in this time</span></p>
+				<p class="edge"><TrimmedText text="Nothing older in this time" /></p>
 			{/if}
 			{#each shown as line, i (line.id)}
-				{@const last = i === shown.length - 1}
 				{#if i === 0 || dayOf(line.t) !== dayOf(shown[i - 1].t)}
 					<div class="day"><span>{day(line.t)}</span></div>
 				{/if}
@@ -214,12 +214,11 @@
 					onclick={() => onclick(line)}
 				>
 					<span class="time">
-						<span class:gone={copied === line.id} class:trim-text-end={last}>{time(line.t)}</span>
-						{#if copied === line.id}<span class="copied" class:trim-text-end={last}>COPIED</span
-							>{/if}
+						<span class:gone={copied === line.id}>{time(line.t)}</span>
+						{#if copied === line.id}<span class="copied">COPIED</span>{/if}
 					</span>
-					{#if group}<span class="from" class:trim-text-end={last}>{line.from}</span>{/if}
-					<span class="text" class:trim-text-end={last}
+					{#if group}<span class="from">{line.from}</span>{/if}
+					<span class="text"
 						>{#each line.segments as s, i (i)}<span
 								style:color={s.color}
 								class:bold={s.bold}

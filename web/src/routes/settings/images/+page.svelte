@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { setUpdatesSchedule, updatesSchedule, type Daily, type Schedule } from '#lib/api.ts';
 	import Input from '#lib/components/Input.svelte';
+	import SettingList from '#lib/components/SettingList.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
 	import Switch from '#lib/components/Switch.svelte';
 	import Section from '../Section.svelte';
@@ -65,21 +66,23 @@
 		{#snippet description()}<p>
 				Updates every container once a day, at the time of the machine.
 			</p>{/snippet}
-		<Setting
-			label="Delete the old image after updating"
-			control="before"
-			error={errorOf('replaced')}
-		>
-			{#snippet children(id)}
-				<Switch
-					{id}
-					checked={schedule?.removeReplaced ?? false}
-					disabled={!schedule}
-					onchange={(e) => save('replaced', { removeReplaced: e.currentTarget.checked })}
-				/>
-			{/snippet}
-		</Setting>
-		{@render daily('update', 'Update automatically')}
+		<SettingList>
+			<Setting
+				label="Delete the old image after updating"
+				control="before"
+				error={errorOf('replaced')}
+			>
+				{#snippet children(id)}
+					<Switch
+						{id}
+						checked={schedule?.removeReplaced ?? false}
+						disabled={!schedule}
+						onchange={(e) => save('replaced', { removeReplaced: e.currentTarget.checked })}
+					/>
+				{/snippet}
+			</Setting>
+			{@render daily('update', 'Update automatically')}
+		</SettingList>
 	</Section>
 
 	<hr />
@@ -88,6 +91,6 @@
 		{#snippet description()}
 			<p>Deletes the images no container uses, once a day. Waits for running updates to finish.</p>
 		{/snippet}
-		{@render daily('prune', 'Clean up automatically')}
+		<SettingList>{@render daily('prune', 'Clean up automatically')}</SettingList>
 	</Section>
 {/if}

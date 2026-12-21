@@ -4,6 +4,7 @@
 	import { setAlertEvents, type AlertEvents, type Threshold } from '#lib/api.ts';
 	import NumberInput from '#lib/components/NumberInput.svelte';
 	import Switch from '#lib/components/Switch.svelte';
+	import SettingList from '#lib/components/SettingList.svelte';
 	import Setting from '../Setting.svelte';
 
 	let {
@@ -91,38 +92,37 @@
 
 <div class="events-box">
 	<div class="events">
-		{#each thresholds as [key, label, unit, most] (key)}
-			{#if key !== 'temp' || temp || events.temp.on}
-				{@render threshold(key, label, unit, most)}
-			{/if}
-		{/each}
-		{#each toggles as [key, label] (key)}
-			<div class="toggle">
-				<Setting {label} control="before" error={errorOf(key)}>
-					{#snippet children(id)}
-						<Switch
-							{id}
-							checked={!!events[key]}
-							onchange={(e) => save(key, { [key]: e.currentTarget.checked })}
-						/>
-					{/snippet}
-				</Setting>
-			</div>
-		{/each}
+		<SettingList>
+			{#each thresholds as [key, label, unit, most] (key)}
+				{#if key !== 'temp' || temp || events.temp.on}
+					{@render threshold(key, label, unit, most)}
+				{/if}
+			{/each}
+			{#each toggles as [key, label] (key)}
+				<div class="toggle">
+					<Setting {label} control="before" error={errorOf(key)}>
+						{#snippet children(id)}
+							<Switch
+								{id}
+								checked={!!events[key]}
+								onchange={(e) => save(key, { [key]: e.currentTarget.checked })}
+							/>
+						{/snippet}
+					</Setting>
+				</div>
+			{/each}
+		</SettingList>
 	</div>
 </div>
 
 <style>
-	/* One grid, every row as tall as a field: the thresholds' fields in columns, under one
-	   another, and a switch alone across them, its row as tall. */
+	/* The thresholds' fields in columns, under one another, and a switch alone across them. */
 	.events {
-		display: grid;
-		grid-template-columns: repeat(3, max-content);
-		grid-auto-rows: minmax(var(--control-height), auto);
-		align-items: center;
-		gap: var(--space-2) var(--space-6);
-		/* The last row ends at its switch, so the card's room below is the card's. */
-		margin-bottom: calc(-1 * (var(--control-height) - var(--switch-height)) / 2);
+		--setting-columns: repeat(3, max-content);
+	}
+
+	.events-box {
+		container-type: inline-size;
 	}
 
 	.toggle {
@@ -133,16 +133,12 @@
 		display: contents;
 	}
 
-	.events-box {
-		container-type: inline-size;
-	}
-
 	/* Narrower than the grid with its longest name: each threshold's switch alone, its fields under
 	   it, and each on its own line when they do not fit on one; every line as tall as a field, apart
-	   as the grid's rows, so the switches stay where they were. */
+	   as the list's rows, so the switches stay where they were. */
 	@container (width < 32rem) {
 		.events {
-			grid-template-columns: 1fr;
+			--setting-columns: minmax(0, 1fr);
 		}
 
 		.threshold {

@@ -1,6 +1,6 @@
 <!-- A log's lines in a box that scrolls: it stays at the newest line until scrolled up, and again
-     once scrolled back down. Its padding below is the card's, inside the box, so the last line can
-     end at its baseline (trim-text-end) without its letters below the baseline making it scroll.
+     once scrolled back down. Its padding below is the card's, inside the box, so the last line (a
+     .line) ends at its baseline without its letters below the baseline making it scroll.
      The pill floats over the top of the box, for what has scrolled away above. -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
@@ -65,6 +65,12 @@
 		font-family: var(--font-mono);
 		font-size: var(--text-mono);
 		line-height: var(--leading-mono);
+	}
+
+	/* A line laid out in parts trims each of them, and what they hold. */
+	.log-lines > :global(.line:last-child),
+	.log-lines > :global(.line:last-child *) {
+		text-box: trim-end cap alphabetic;
 	}
 
 	.log-pill {
