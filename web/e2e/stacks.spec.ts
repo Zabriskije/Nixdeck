@@ -19,7 +19,7 @@ const changed = (page: Page, name: string) => marked(page, name);
 
 /** Opens a file of the folder and writes text at its end. */
 async function append(page: Page, name: string, text: string) {
-	await page.goto(`/stack?file=${name}.nix`);
+	await page.goto(`/stacks?file=${name}.nix`);
 	await expect(editor(page)).toContainText('virtualisation.oci-containers');
 	await editor(page).click();
 	await page.keyboard.press('ControlOrMeta+End');
@@ -39,7 +39,7 @@ test('changes stay as a draft, and discarding them asks first', async ({ page })
 	await expect(changed(page, name)).toBeVisible();
 	await page.getByRole('link', { name: 'Home', exact: true }).first().click();
 	await expect(page.getByRole('heading', { name: 'Containers' })).toBeVisible();
-	await page.goto(`/stack?file=${name}.nix`);
+	await page.goto(`/stacks?file=${name}.nix`);
 	await expect(editor(page)).toContainText('# a draft');
 	await expect(page.getByRole('button', { name: 'State' })).toHaveText('Manual');
 
@@ -65,7 +65,7 @@ test('a Compose file or a docker run becomes Nix, one step to undo, or says why 
 	page
 }) => {
 	const name = owned().edited;
-	await page.goto(`/stack?file=${name}.nix`);
+	await page.goto(`/stacks?file=${name}.nix`);
 	await expect(editor(page)).toContainText('virtualisation.oci-containers');
 	const convert = page.getByRole('button', { name: 'Convert to Nix' });
 	await expect(convert).toHaveCount(0);
@@ -100,7 +100,7 @@ test('Edit opens the container’s file', async ({ page }) => {
 	await page.goto('/');
 	const caddy = row(page, 'caddy');
 	await caddy.getByRole('link', { name: 'Edit', exact: true }).click();
-	await expect(page).toHaveURL(/\/stack\?file=caddy\.nix$/);
+	await expect(page).toHaveURL(/\/stacks\?file=caddy\.nix$/);
 	await expect(page.getByRole('heading', { name: 'caddy', level: 2 })).toBeVisible();
 });
 
@@ -153,7 +153,7 @@ test('a failed rebuild’s output is there again on opening, and from the title 
 	await expect
 		.poll(async () => (await own.request.get('/api/rebuild')).text(), { timeout: 20_000 })
 		.toContain('"state":"failed"');
-	await own.goto('/stack');
+	await own.goto('/stacks');
 	const output = own.locator('.rebuild').getByText('error:', { exact: false }).first();
 	await expect(output).toBeVisible();
 	await own.getByRole('button', { name: 'Close' }).click();
@@ -164,7 +164,7 @@ test('a failed rebuild’s output is there again on opening, and from the title 
 });
 
 test('a file whose state the app may not change says why', async ({ page }) => {
-	await page.goto('/stack?file=ntfy.nix');
+	await page.goto('/stacks?file=ntfy.nix');
 	await expect(
 		page.getByRole('paragraph').getByText("Sysdeck can't tell which containers it declares")
 	).toBeVisible();
@@ -172,7 +172,7 @@ test('a file whose state the app may not change says why', async ({ page }) => {
 });
 
 test('Disabled on a file others need says so, and keeps from rebuilding', async ({ page }) => {
-	await page.goto('/stack?file=caddy.nix');
+	await page.goto('/stacks?file=caddy.nix');
 	await expect(editor(page)).toContainText('virtualisation.oci-containers');
 	await expect(rebuild(page)).toBeEnabled();
 	await pickState(page, 'Disabled');
@@ -188,7 +188,7 @@ test('deleting a file asks first, waits for the rebuild, and keeps it if others 
 	const server = await startServer(info.parallelIndex, ['-auth', 'none']);
 	const own = await open({ baseURL: server.origin });
 	const files = own.getByRole('navigation', { name: 'Files' });
-	await own.goto('/stack?file=caddy.nix');
+	await own.goto('/stacks?file=caddy.nix');
 	await own.getByRole('button', { name: 'Delete the file' }).click();
 	await own
 		.getByRole('dialog', { name: 'Delete caddy?' })
@@ -204,7 +204,7 @@ test('deleting a file asks first, waits for the rebuild, and keeps it if others 
 		.getByRole('button', { name: 'Discard' })
 		.click();
 
-	await own.goto('/stack?file=glance.nix');
+	await own.goto('/stacks?file=glance.nix');
 	await expect(editor(own)).toContainText('virtualisation.oci-containers');
 	await own.getByRole('button', { name: 'Delete the file' }).click();
 	const dialog = own.getByRole('dialog', { name: 'Delete glance?' });
@@ -228,7 +228,7 @@ test('a new file asks its name, waits for the rebuild, and may be discarded befo
 	const server = await startServer(info.parallelIndex, ['-auth', 'none']);
 	const own = await open({ baseURL: server.origin });
 	const files = own.getByRole('navigation', { name: 'Files' });
-	await own.goto('/stack');
+	await own.goto('/stacks');
 	const name = async (text: string) => {
 		await own.getByRole('button', { name: 'New file' }).click();
 		const dialog = own.getByRole('dialog', { name: 'New file' });
@@ -268,7 +268,7 @@ test('a new file asks its name, waits for the rebuild, and may be discarded befo
 });
 
 test('a file that sets autoStart itself may only be Disabled, and says why', async ({ page }) => {
-	await page.goto('/stack?file=vaultwarden.nix');
+	await page.goto('/stacks?file=vaultwarden.nix');
 	await expect(
 		page.getByRole('paragraph').getByText('so the file decides whether it starts at boot')
 	).toBeVisible();

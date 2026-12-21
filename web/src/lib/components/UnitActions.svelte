@@ -5,7 +5,7 @@
 <script lang="ts">
 	import { pending, run } from '#lib/actions.svelte.ts';
 	import type { Action, Unit } from '#lib/api.ts';
-	import { files, stackPath } from '#lib/files.svelte.ts';
+	import { files, stacksPath } from '#lib/files.svelte.ts';
 	import {
 		AlertsOffIcon,
 		AlertsOnIcon,
@@ -101,7 +101,7 @@
 					variant="ghost"
 					size="small-square"
 					aria-label="Edit"
-					href={file ? stackPath(file.name) : undefined}
+					href={file ? stacksPath(file.name) : undefined}
 					disabled={!file}><EditIcon /></Button
 				>
 			</Tooltip>
@@ -124,7 +124,7 @@
 					onclick={() => muted.toggle(unit.name, containers)}>{alerts.label}</MenuItem
 				>
 				{#if file}
-					<MenuItem icon={EditIcon} href={stackPath(file.name)}>Edit</MenuItem>
+					<MenuItem icon={EditIcon} href={stacksPath(file.name)}>Edit</MenuItem>
 				{/if}
 			</Menu>
 		</span>

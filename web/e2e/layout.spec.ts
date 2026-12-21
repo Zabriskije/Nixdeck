@@ -9,7 +9,7 @@ const pages: [string, (page: Page) => Locator][] = [
 	['/', (page) => page.getByRole('link', { name: 'caddy', exact: true })],
 	['/containers/caddy', (page) => page.locator('.log-view .line').first()],
 	['/containers/paperless', (page) => page.locator('.log-view .line').first()],
-	['/stack', (page) => page.locator('.cm-content')],
+	['/stacks', (page) => page.locator('.cm-content')],
 	['/settings/account', (page) => page.getByText('This browser')],
 	['/settings/images', (page) => page.getByRole('switch', { name: 'Update automatically' })],
 	['/settings/alerts', (page) => page.getByRole('switch', { name: 'Container failed' })]
@@ -167,7 +167,7 @@ async function offCenter(inner: Locator, outer: Locator) {
 
 test('a placeholder spinner sits in the middle of what waits', async ({ page }) => {
 	const file = await holdBack(page, /\/api\/folder\/[^/]+$/);
-	await page.goto('/stack');
+	await page.goto('/stacks');
 	const spinner = page.locator('.card.none [role=status]');
 	await expect(spinner).toBeVisible();
 	const off = await offCenter(spinner, page.locator('.card.none'));
@@ -225,7 +225,7 @@ test('a chart’s tip stays inside the window at its edges', async ({ page, hasT
 
 test('a state beside a title leaves the title’s line as it is', async ({ page }) => {
 	const line = async (file: string) => {
-		await page.goto(`/stack?file=${file}`);
+		await page.goto(`/stacks?file=${file}`);
 		const heading = page.getByRole('heading', { level: 2 });
 		await expect(page.locator('.cm-content')).toBeVisible();
 		const box = (await heading.boundingBox())!;
@@ -346,9 +346,9 @@ test('a tooltip beside a title card’s name keeps its distance from what it is 
 	expect(gap).toBeGreaterThan(4);
 });
 
-test('the bar drops the theme, then the stack, before it cuts the name', async ({ page }) => {
+test('the bar drops the theme, then the stacks, before it cuts the name', async ({ page }) => {
 	await page.goto('/');
-	await expect(page.locator('.navbar').getByRole('link', { name: 'Stack' })).toBeVisible();
+	await expect(page.locator('.navbar').getByRole('link', { name: 'Stacks' })).toBeVisible();
 	const first: Record<string, number> = {};
 	for (let width = 400; width >= 180; width -= 2) {
 		await page.setViewportSize({ width, height: 800 });
@@ -367,18 +367,18 @@ test('the bar drops the theme, then the stack, before it cuts the name', async (
 				!!bar.querySelector(`[aria-label="${label}"]`)?.getClientRects().length;
 			return {
 				theme: !!bar.querySelector('.theme button')?.getClientRects().length,
-				stack: shown('Stack'),
+				stacks: shown('Stacks'),
 				settings: shown('Settings'),
 				cut: text.getBoundingClientRect().width > room + 0.01
 			};
 		});
 		expect(state.settings, `at ${width}px`).toBe(true);
 		if (!state.theme) first.theme ??= width;
-		if (!state.stack) first.stack ??= width;
+		if (!state.stacks) first.stacks ??= width;
 		if (state.cut) first.cut ??= width;
 	}
-	expect(first.theme).toBeGreaterThan(first.stack);
-	expect(first.stack).toBeGreaterThan(first.cut);
+	expect(first.theme).toBeGreaterThan(first.stacks);
+	expect(first.stacks).toBeGreaterThan(first.cut);
 });
 
 test('a file’s controls go below its title only when it would be cut, the choice on top', async ({
@@ -387,7 +387,7 @@ test('a file’s controls go below its title only when it would be cut, the choi
 	const card = page.locator('.info-card').nth(1);
 	const place = async (width: number) => {
 		await page.setViewportSize({ width, height: 800 });
-		await page.goto('/stack?file=caddy.nix');
+		await page.goto('/stacks?file=caddy.nix');
 		await expect(card.getByRole('button', { name: 'State' })).toBeVisible();
 		return card.evaluate((c) => {
 			const box = (sel: string) => c.querySelector(sel)!.getBoundingClientRect();
@@ -418,7 +418,7 @@ test('a long file name ends in an ellipsis in the list and breaks in a dialog', 
 	const long = 'a' + 'very'.repeat(20);
 	// Wide enough for the list beside the file.
 	await page.setViewportSize({ width: 1300, height: 800 });
-	await page.goto('/stack');
+	await page.goto('/stacks');
 	await page.getByRole('button', { name: 'New file' }).first().click();
 	await page
 		.getByRole('dialog', { name: 'New file' })
@@ -443,7 +443,7 @@ test('the editor is as tall as its file, and the list as its names, in a short w
 }) => {
 	for (const width of [1300, 390]) {
 		await page.setViewportSize({ width, height: 300 });
-		await page.goto('/stack');
+		await page.goto('/stacks');
 		const scroller = page.locator('.card.none .cm-scroller');
 		await expect(scroller).toBeVisible();
 		// Shorter than the page: the page scrolls, not the editor.
@@ -573,7 +573,7 @@ test('the settings list their sections beside the page, and as a choice above it
 });
 
 test('Convert to Nix sits in the editor card’s top end corner', async ({ page }) => {
-	await page.goto(`/stack?file=${owned().edited}.nix`);
+	await page.goto(`/stacks?file=${owned().edited}.nix`);
 	const editor = page.locator('.cm-content');
 	await expect(editor).toContainText('virtualisation.oci-containers');
 	await editor.click();

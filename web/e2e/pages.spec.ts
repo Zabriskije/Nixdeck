@@ -22,7 +22,7 @@ test('a container that is not there', async ({ page }) => {
 });
 
 test('the Stack Editor', async ({ page }) => {
-	await page.goto('/stack');
+	await page.goto('/stacks');
 	await expect(page.getByRole('heading', { name: 'Stack Editor' })).toBeVisible();
 	await expect(page.locator('.cm-content')).toContainText('virtualisation.oci-containers');
 	await expect(page.getByRole('button', { name: 'Rebuild', exact: true })).toBeEnabled();
@@ -33,7 +33,7 @@ test('a file Disabled stays in the list, and opens in the Stack Editor', async (
 	const homepage = row(page, 'homepage');
 	await expect(homepage.getByRole('img', { name: 'Disabled', exact: true })).toBeVisible();
 	await homepage.getByRole('link', { name: 'homepage', exact: true }).click();
-	await expect(page).toHaveURL(/\/stack\?file=homepage\.nix$/);
+	await expect(page).toHaveURL(/\/stacks\?file=homepage\.nix$/);
 	await expect(page.locator('.cm-content')).toContainText('homepage-web');
 });
 
@@ -117,13 +117,13 @@ test('a container’s card says its ports, networks and uptime', async ({ page }
 });
 
 test('a file’s card in the Stack Editor names its service', async ({ page }) => {
-	await page.goto('/stack?file=vaultwarden.nix');
+	await page.goto('/stacks?file=vaultwarden.nix');
 	await expect(page.getByText('docker-vaultwarden.service', { exact: true })).toBeVisible();
 });
 
 for (const g of groups) {
 	test(`a group’s card in the Stack Editor names its target: ${g.name}`, async ({ page }) => {
-		await page.goto(`/stack?file=${g.name}.nix`);
+		await page.goto(`/stacks?file=${g.name}.nix`);
 		await expect(page.getByText(g.target, { exact: true })).toBeVisible();
 	});
 }

@@ -27,7 +27,7 @@
 	import StateMark from '#lib/components/StateMark.svelte';
 	import Tools from '#lib/components/Tools.svelte';
 	import Tooltip from '#lib/components/Tooltip.svelte';
-	import { files, fileTitle, stackPath } from '#lib/files.svelte.ts';
+	import { files, fileTitle, stacksPath } from '#lib/files.svelte.ts';
 	import {
 		WarnIcon,
 		ContainerFileIcon,
@@ -236,7 +236,7 @@
 		run = started;
 		await files.refresh();
 		if (selected && changes.delete.includes(selected))
-			await goto(stackPath(), { replaceState: true });
+			await goto(stacksPath(), { replaceState: true });
 		for (const name of changes.delete) delete saved[name];
 	}
 
@@ -259,7 +259,7 @@
 	function create() {
 		const name = newName.trim();
 		change(newFile, { created: true, text: skeleton(name) });
-		goto(stackPath(newFile));
+		goto(stacksPath(newFile));
 		newName = '';
 	}
 
@@ -273,7 +273,7 @@
 			deleted: undefined,
 			created: undefined
 		});
-		if (fresh) await goto(stackPath(), { replaceState: true });
+		if (fresh) await goto(stacksPath(), { replaceState: true });
 	}
 
 	const pageFacts = $derived.by((): Fact[] => {
@@ -333,7 +333,7 @@
 	{#if f}{@render fileLine(f)}{/if}
 {/snippet}
 
-<svelte:head><title>Stack · {meta.name}</title></svelte:head>
+<svelte:head><title>Stacks · {meta.name}</title></svelte:head>
 
 <main class="page">
 	<InfoCard title="Stack Editor" facts={pageFacts} wrap>
@@ -359,7 +359,7 @@
 			items={list.map((f) => ({
 				value: f.name,
 				title: fileTitle(f.name),
-				href: stackPath(f.name)
+				href: stacksPath(f.name)
 			}))}
 			current={selected ?? null}
 			line={fileChoice}

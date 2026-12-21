@@ -27,7 +27,7 @@
 	let logo = $state<HTMLElement>();
 
 	/** As the bar narrows, its name stays whole as long as it can: the theme goes first, then the
-	 * stack, and only then the name ends in an ellipsis. Settings stays. */
+	 * stacks, and only then the name ends in an ellipsis. Settings stays. */
 	function fit() {
 		if (!bar || !logo) return;
 		// Measured in fractions of a pixel: the ellipsis shows before the rounded widths differ.
@@ -66,9 +66,9 @@
 {#snippet actions()}
 	<span class="theme"><ThemeButton /></span>
 	{#if files.paths}
-		<span class="stack"
-			><Tooltip text="Stack">
-				<Button href="/stack" variant="ghost" size="square" aria-label="Stack">
+		<span class="stacks"
+			><Tooltip text="Stacks">
+				<Button href="/stacks" variant="ghost" size="square" aria-label="Stacks">
 					<span class="glyph"><StackIcon /></span>
 				</Button>
 			</Tooltip></span
@@ -136,7 +136,7 @@
 	}
 
 	.theme,
-	.stack {
+	.stacks {
 		display: contents;
 	}
 
@@ -155,7 +155,7 @@
 	}
 
 	:global(.navbar:is([data-hide='1'], [data-hide='2'])) .theme,
-	:global(.navbar[data-hide='2']) .stack {
+	:global(.navbar[data-hide='2']) .stacks {
 		display: none;
 	}
 </style>

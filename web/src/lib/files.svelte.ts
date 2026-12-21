@@ -71,5 +71,5 @@ export const files = new Files();
 export const fileTitle = (name: string) => name.replace(/\.nix$/, '');
 
 /** Where a file of the folder is edited. */
-export const stackPath = (name?: string) =>
-	name ? `/stack?file=${encodeURIComponent(name)}` : '/stack';
+export const stacksPath = (name?: string) =>
+	name ? `/stacks?file=${encodeURIComponent(name)}` : '/stacks';

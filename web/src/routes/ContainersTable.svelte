@@ -34,7 +34,7 @@
 	import UpdateMark from '#lib/components/UpdateMark.svelte';
 	import CheckUpdates from './CheckUpdates.svelte';
 	import Prune from './Prune.svelte';
-	import { files, fileTitle, stackPath } from '#lib/files.svelte.ts';
+	import { files, fileTitle, stacksPath } from '#lib/files.svelte.ts';
 	import { SvelteSet } from 'svelte/reactivity';
 	import {
 		detailPath,
@@ -283,7 +283,7 @@
 
 {#snippet noRows()}
 	{#if !live.ready}<Spinner placeholder />{:else if files.folder && !filter.trim()}No containers
-		yet: <a href={stackPath()}>create one in the Stack Editor</a>.{:else}No containers found.{/if}
+		yet: <a href={stacksPath()}>create one in the Stack Editor</a>.{:else}No containers found.{/if}
 {/snippet}
 
 <!-- A number a row has not got: why, when unknown; an empty bar where the column has bars, when
@@ -388,7 +388,7 @@
 			<tbody>
 				{#each rows as row (rowKey(row))}
 					{#if row.kind === 'off'}
-						{@const href = stackPath(row.file.name)}
+						{@const href = stacksPath(row.file.name)}
 						<tr class="idle" onclick={(e) => open(e, href)}>
 							<td class="col-name">
 								<span class="name">
