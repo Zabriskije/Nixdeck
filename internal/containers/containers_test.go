@@ -6,7 +6,9 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
+	"time"
 )
 
 // serve answers the Docker API on a socket, as an engine would: each path with its body, any other
@@ -54,9 +56,49 @@ func TestEngineTiesContainersToServices(t *testing.T) {
 		t.Fatalf("got %+v, want %+v", list, want)
 	}
 	for i := range want {
-		if list[i] != want[i] {
+		if !reflect.DeepEqual(list[i], want[i]) {
 			t.Errorf("got %+v, want %+v", list[i], want[i])
 		}
+	}
+}
+
+func TestEngineSaysEachContainersPortsNetworksAndStart(t *testing.T) {
+	path := serve(t, map[string]string{
+		"/containers/json": `[{"Id":"web","Names":["/caddy"]},{"Id":"new","Names":["/ntfy"]}]`,
+		"/containers/web/json": `{
+			"State":{"StartedAt":"2026-12-20T10:30:00.5Z"},
+			"NetworkSettings":{
+				"Ports":{
+					"443/tcp":[{"HostIp":"0.0.0.0","HostPort":"443"},{"HostIp":"::","HostPort":"443"}],
+					"80/tcp":[{"HostIp":"0.0.0.0","HostPort":"8080"}],
+					"443/udp":[{"HostIp":"0.0.0.0","HostPort":"443"}],
+					"9000/tcp":null
+				},
+				"Networks":{"proxy":{},"bridge":{}}
+			}
+		}`,
+		"/containers/new/json": `{"State":{"StartedAt":"0001-01-01T00:00:00Z"},"NetworkSettings":{}}`,
+	})
+	list, err := NewEngine("docker", path).List(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(list) != 2 {
+		t.Fatalf("got %+v", list)
+	}
+	web, fresh := list[0], list[1]
+	wantPorts := []Port{{443, "tcp"}, {443, "udp"}, {8080, "tcp"}}
+	if !reflect.DeepEqual(web.Ports, wantPorts) {
+		t.Errorf("ports: got %+v, want %+v", web.Ports, wantPorts)
+	}
+	if !reflect.DeepEqual(web.Networks, []string{"bridge", "proxy"}) {
+		t.Errorf("networks: got %v", web.Networks)
+	}
+	if want := time.Date(2026, 12, 20, 10, 30, 0, 5e8, time.UTC); !web.Started.Equal(want) {
+		t.Errorf("started: got %v, want %v", web.Started, want)
+	}
+	if fresh.Ports != nil || len(fresh.Networks) != 0 || !fresh.Started.IsZero() {
+		t.Errorf("a container with none: got %+v", fresh)
 	}
 }
 

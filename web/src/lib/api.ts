@@ -128,9 +128,18 @@ export type Sample = {
 	states?: Record<string, string>;
 	/** The running containers with a health check, by their service's name. */
 	health?: Record<string, Health>;
+	/** The running containers that publish ports on the machine, by their service's name. */
+	ports?: Record<string, Port[]>;
+	/** The running containers' networks, by their service's name. */
+	networks?: Record<string, string[]>;
+	/** When each running container started, by its service's name. */
+	started?: Record<string, string>;
 	/** Docker and Podman when there but not answering. */
 	engines?: EngineProblem[];
 };
+
+/** A port a container publishes on the machine. */
+export type Port = { port: number; proto: 'tcp' | 'udp' | 'sctp' };
 
 /** A container's health check; output, only while unhealthy, is the last line its latest check printed. */
 export type Health = {

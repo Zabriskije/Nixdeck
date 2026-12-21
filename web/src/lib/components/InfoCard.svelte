@@ -16,6 +16,9 @@
 		tone?: 'good' | 'warn';
 		/** Makes the fact a button. */
 		onclick?: () => void;
+		/** Shown in place of the value, which still says it to a screen reader: what does
+		 *  something itself (links). Only the icon has the tooltip then. */
+		body?: Snippet;
 	};
 
 	const noticeIcons = { warn: WarnIcon, file: NoticeIcon, info: InfoIcon };
@@ -114,15 +117,24 @@
 			<div class="row">
 				{#each facts as fact (fact.icon)}
 					<span class="fact {fact.tone ?? ''}"
-						><span class="separator"></span><Tooltip
-							text={fact.label}
-							whole={fact.label ? `${fact.label}: ${fact.value}` : fact.value}
-							>{#if fact.onclick}<button type="button" class="body link" onclick={fact.onclick}
-									><fact.icon /><span class="ellipsis">{fact.value}</span></button
-								>{:else}<span class="body"
-									><fact.icon /><span class="ellipsis">{fact.value}</span></span
-								>{/if}</Tooltip
-						></span
+						><span class="separator"></span>{#if fact.body}<span class="body"
+								><Tooltip text={fact.label}
+									><span class="fact-icon" role="img" aria-label={fact.label ?? fact.value}
+										><fact.icon /></span
+									></Tooltip
+								><span class="content">{@render fact.body()}</span></span
+							>{:else}<Tooltip
+								text={fact.label}
+								whole={fact.label ? `${fact.label}: ${fact.value}` : fact.value}
+								>{#if fact.onclick}<button
+										type="button"
+										class="body text-action"
+										onclick={fact.onclick}
+										><fact.icon /><span class="ellipsis">{fact.value}</span></button
+									>{:else}<span class="body"
+										><fact.icon /><span class="ellipsis">{fact.value}</span></span
+									>{/if}</Tooltip
+							>{/if}</span
 					>
 				{/each}
 			</div>
@@ -261,20 +273,13 @@
 			font-size: var(--icon-size);
 		}
 
-		.link {
-			padding: 0;
-			border: 0;
-			background: none;
-			color: inherit;
-			font: inherit;
-			cursor: pointer;
+		.fact-icon {
+			display: inline-flex;
+		}
 
-			&:hover {
-				color: var(--color-text);
-			}
-			&:focus-visible {
-				border-radius: var(--radius-sm);
-			}
+		.content {
+			display: inline-flex;
+			min-width: 0;
 		}
 
 		&.good :global(.icon) {

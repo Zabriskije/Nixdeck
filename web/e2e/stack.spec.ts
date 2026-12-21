@@ -137,9 +137,9 @@ test('a rebuild writes the changes, then shows its output and how it ended', asy
 	await own.reload();
 	await expect(editor(own)).toContainText('# rebuilt');
 	const heading = own.getByRole('heading', { name: 'caddy', level: 2 });
-	await expect(heading.getByText('Manual', { exact: true })).toBeVisible();
+	await expect(heading.getByRole('img', { name: 'Manual', exact: true })).toBeVisible();
 	await own.goto('/');
-	await expect(row(own, 'caddy').getByText('Manual', { exact: true })).toBeVisible();
+	await expect(row(own, 'caddy').getByRole('img', { name: 'Manual', exact: true })).toBeVisible();
 	await server.stop(own);
 });
 
@@ -273,7 +273,7 @@ test('a file that sets autoStart itself may only be Disabled, and says why', asy
 		page.getByRole('paragraph').getByText('so the file decides whether it starts at boot')
 	).toBeVisible();
 	const heading = page.getByRole('heading', { name: 'vaultwarden', level: 2 });
-	await expect(heading.getByText('Manual', { exact: true })).toBeVisible();
+	await expect(heading.getByRole('img', { name: 'Manual', exact: true })).toBeVisible();
 	await page.getByRole('button', { name: 'State' }).click();
 	await expect(page.getByRole('option', { name: 'Autostart' })).toBeDisabled();
 	await expect(page.getByRole('option', { name: 'Manual' })).toBeDisabled();

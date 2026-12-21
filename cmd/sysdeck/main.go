@@ -93,7 +93,7 @@ func main() {
 	}
 	switch {
 	case proxyAuth != nil:
-		slog.Info("signing in through the proxy in front", "header", proxyAuth.Header, "proxies", *trusted)
+		slog.Info("signing in via proxy", "header", proxyAuth.Header, "proxies", *trusted)
 	case gate == nil:
 		slog.Warn("authentication disabled: anyone who reaches " + *listen + " has full control of the containers")
 	case gate.Code() != "":

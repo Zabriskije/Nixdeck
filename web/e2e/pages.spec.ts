@@ -31,7 +31,7 @@ test('the Stack Editor', async ({ page }) => {
 test('a file Disabled stays in the list, and opens in the Stack Editor', async ({ page }) => {
 	await page.goto('/');
 	const homepage = row(page, 'homepage');
-	await expect(homepage.getByText('Disabled', { exact: true })).toBeVisible();
+	await expect(homepage.getByRole('img', { name: 'Disabled', exact: true })).toBeVisible();
 	await homepage.getByRole('link', { name: 'homepage', exact: true }).click();
 	await expect(page).toHaveURL(/\/stack\?file=homepage\.nix$/);
 	await expect(page.locator('.cm-content')).toContainText('homepage-web');
@@ -74,11 +74,57 @@ for (const g of groups) {
 	test(`a group’s page, with its containers’ logs together: ${g.name}`, async ({ page }) => {
 		await page.goto(`/containers/${g.path}`);
 		await expect(page.getByRole('heading', { name: g.name })).toBeVisible();
-		await expect(page.getByText(g.target)).toBeVisible();
 		for (const c of g.containers)
 			await expect(
 				page.locator('.line .from', { hasText: new RegExp(`^${c}$`) }).first()
 			).toBeVisible();
+	});
+}
+
+test('a container’s ports open its address, past two the rest in a menu', async ({ page }) => {
+	await page.goto('/');
+	const port = (scope: typeof page | ReturnType<typeof row>, n: number) =>
+		scope.getByRole('link', { name: String(n), exact: true });
+	await expect(port(row(page, 'vaultwarden'), 8222)).toHaveAttribute(
+		'href',
+		'http://127.0.0.1:8222'
+	);
+	await expect(port(row(page, 'vaultwarden'), 8222)).toHaveAttribute('target', '_blank');
+	const gitea = row(page, 'gitea').first();
+	await expect(port(gitea, 22)).toBeVisible();
+	await expect(port(gitea, 3000)).toBeVisible();
+	const paperless = row(page, 'paperless');
+	await expect(port(paperless, 5432)).toBeVisible();
+	await expect(port(paperless, 6379)).toHaveCount(0);
+	await paperless.getByRole('button', { name: 'More ports' }).click();
+	await expect(page.getByRole('link', { name: '6379' })).toHaveAttribute(
+		'href',
+		'http://127.0.0.1:6379'
+	);
+	await expect(page.getByRole('link', { name: '8000' })).toBeVisible();
+});
+
+test('a container’s card says its ports, networks and uptime', async ({ page }) => {
+	await page.goto('/containers/paperless');
+	const facts = page.locator('.info-card .row');
+	await expect(facts.getByRole('img', { name: 'Ports' })).toBeVisible();
+	for (const n of [5432, 6379, 8000])
+		await expect(facts.getByRole('link', { name: String(n), exact: true })).toBeVisible();
+	await expect(facts.getByRole('button', { name: 'More ports' })).toHaveCount(0);
+	await expect(facts.getByText('paperless, proxy', { exact: true })).toBeVisible();
+	await expect(facts.getByText(/^\d+ (minute|hour|day)s?$/)).toBeVisible();
+	await expect(facts.getByText('.service')).toHaveCount(0);
+});
+
+test('a file’s card in the Stack Editor names its service', async ({ page }) => {
+	await page.goto('/stack?file=vaultwarden.nix');
+	await expect(page.getByText('docker-vaultwarden.service', { exact: true })).toBeVisible();
+});
+
+for (const g of groups) {
+	test(`a group’s card in the Stack Editor names its target: ${g.name}`, async ({ page }) => {
+		await page.goto(`/stack?file=${g.name}.nix`);
+		await expect(page.getByText(g.target, { exact: true })).toBeVisible();
 	});
 }
 

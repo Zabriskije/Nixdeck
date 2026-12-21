@@ -103,7 +103,8 @@
 </script>
 
 {#if text || whole}
-	<!-- Pointer events, not mouse ones: they also reach a disabled button inside. -->
+	<!-- Pointer events, not mouse ones: they also reach a disabled button inside. The bubble right
+	     after it: a space between would show in a line of text. -->
 	<span
 		bind:this={trigger}
 		class="trigger"
@@ -119,8 +120,7 @@
 		role="presentation"
 	>
 		{@render children()}
-	</span>
-	<span
+	</span><span
 		bind:this={bubble}
 		class="popover bubble"
 		id="tooltip-{id}"

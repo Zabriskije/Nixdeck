@@ -35,9 +35,9 @@ test('the log scrolling leaves a tooltip open, the page scrolling closes it', as
 	test.skip(hasTouch, 'hovered with a mouse');
 	await page.goto('/containers/caddy');
 	await expect(page.locator('.log-view .line').first()).toBeVisible();
-	await page.getByText('docker-caddy.service').hover();
+	await page.locator('.info-card .fact').last().hover();
 	const tip = page.getByRole('tooltip').filter({ visible: true });
-	await expect(tip).toHaveText('Container caddy');
+	await expect(tip).toHaveText('Uptime');
 	await page.locator('.log-lines-view').evaluate((box) => box.scrollTo(0, 0));
 	await page.waitForTimeout(300);
 	await expect(tip).toBeVisible();

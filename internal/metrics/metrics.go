@@ -98,8 +98,45 @@ type Sample struct {
 	States map[string]string `json:"states,omitempty"`
 	// Health holds the running containers with a health check, by their service's name.
 	Health map[string]containers.Health `json:"health,omitempty"`
+	// Ports holds the running containers that publish ports on the machine, by their service's
+	// name.
+	Ports map[string][]containers.Port `json:"ports,omitempty"`
+	// Networks holds the running containers' networks, by their service's name.
+	Networks map[string][]string `json:"networks,omitempty"`
+	// Started holds when each running container started, by its service's name.
+	Started map[string]time.Time `json:"started,omitempty"`
 	// Engines are Docker and Podman when there but not answering, and why.
 	Engines []containers.Problem `json:"engines,omitempty"`
+}
+
+// newSample is a reading with nothing in it yet.
+func newSample() Sample {
+	return Sample{
+		Units:      map[string]Usage{},
+		Unmeasured: map[string]string{},
+		States:     map[string]string{},
+		Health:     map[string]containers.Health{},
+		Ports:      map[string][]containers.Port{},
+		Networks:   map[string][]string{},
+		Started:    map[string]time.Time{},
+	}
+}
+
+// describe keeps what the engine says of a running container: its health check, ports, networks
+// and start.
+func (s *Sample) describe(unit string, c containers.Container) {
+	if c.Health != nil {
+		s.Health[unit] = *c.Health
+	}
+	if len(c.Ports) > 0 {
+		s.Ports[unit] = c.Ports
+	}
+	if len(c.Networks) > 0 {
+		s.Networks[unit] = c.Networks
+	}
+	if !c.Started.IsZero() {
+		s.Started[unit] = c.Started
+	}
 }
 
 // Source is what sysdeck needs to measure.

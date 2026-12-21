@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -27,6 +28,18 @@ type Container struct {
 	HostNetwork bool
 	// Health is what its health check says; nil without one, or when the engine did not say.
 	Health *Health
+	// Ports are those it publishes on the machine, each once, sorted.
+	Ports []Port
+	// Networks are those it is on, sorted.
+	Networks []string
+	// Started is when it last started; zero when the engine did not say.
+	Started time.Time
+}
+
+// Port is a port a container publishes on the machine: Proto is "tcp", "udp" or "sctp".
+type Port struct {
+	Port  int    `json:"port"`
+	Proto string `json:"proto"`
 }
 
 // Health is a container's health check: Status is "starting", "healthy" or "unhealthy", and
@@ -93,34 +106,61 @@ func (e *Engine) list(ctx context.Context) ([]Container, error) {
 			continue
 		}
 		name := strings.TrimPrefix(c.Names[0], "/")
-		out = append(out, Container{
+		ctr := Container{
 			ID:          c.ID,
 			Name:        name,
 			Unit:        e.Kind + "-" + name + ".service",
 			HostNetwork: c.HostConfig.NetworkMode == "host",
-			Health:      e.health(ctx, c.ID),
-		})
+		}
+		e.inspect(ctx, &ctr)
+		out = append(out, ctr)
 	}
 	return out, nil
 }
 
-// health asks the engine for one container's health check: the list does not say it in every
-// engine. A container gone meanwhile, or one without a check, has none.
-func (e *Engine) health(ctx context.Context, id string) *Health {
-	var c struct {
-		State struct {
-			Health *struct {
-				Status string `json:"Status"`
-				Log    []struct {
-					Output string `json:"Output"`
-				} `json:"Log"`
-			} `json:"Health"`
-		} `json:"State"`
+// inspected is what the engine says of one container.
+type inspected struct {
+	State struct {
+		// A string, as an engine may leave it empty, which time.Time does not read.
+		StartedAt string        `json:"StartedAt"`
+		Health    *engineHealth `json:"Health"`
+	} `json:"State"`
+	NetworkSettings struct {
+		Ports    map[string][]binding       `json:"Ports"`
+		Networks map[string]json.RawMessage `json:"Networks"`
+	} `json:"NetworkSettings"`
+}
+
+type engineHealth struct {
+	Status string `json:"Status"`
+	Log    []struct {
+		Output string `json:"Output"`
+	} `json:"Log"`
+}
+
+// binding is where a container's port is published on the machine.
+type binding struct {
+	HostPort string `json:"HostPort"`
+}
+
+// inspect asks the engine for what the list does not say in every engine: one container's health
+// check, ports, networks and start. A container gone meanwhile is left as it is.
+func (e *Engine) inspect(ctx context.Context, ctr *Container) {
+	var c inspected
+	if err := e.get(ctx, "/containers/"+url.PathEscape(ctr.ID)+"/json", &c); err != nil {
+		return
 	}
-	if err := e.get(ctx, "/containers/"+url.PathEscape(id)+"/json", &c); err != nil {
-		return nil
+	// An engine says a container never started as year 1.
+	if t, err := time.Parse(time.RFC3339Nano, c.State.StartedAt); err == nil && t.Year() > 1 {
+		ctr.Started = t
 	}
-	h := c.State.Health
+	ctr.Health = health(c.State.Health)
+	ctr.Ports = ports(c.NetworkSettings.Ports)
+	ctr.Networks = slices.Sorted(maps.Keys(c.NetworkSettings.Networks))
+}
+
+// health is a container's health check as the engine says it: none without one.
+func health(h *engineHealth) *Health {
 	if h == nil || !slices.Contains([]string{"starting", "healthy", "unhealthy"}, h.Status) {
 		return nil
 	}
@@ -128,6 +168,34 @@ func (e *Engine) health(ctx context.Context, id string) *Health {
 	if h.Status == "unhealthy" && len(h.Log) > 0 {
 		out.Output = lastLine(h.Log[len(h.Log)-1].Output)
 	}
+	return out
+}
+
+// ports are the ports published on the machine, from the engine's "80/tcp" keys and their
+// bindings: each once, though bound on IPv4 and IPv6, sorted by number.
+func ports(published map[string][]binding) []Port {
+	var out []Port
+	for key, bindings := range published {
+		_, proto, _ := strings.Cut(key, "/")
+		if proto == "" {
+			proto = "tcp"
+		}
+		for _, b := range bindings {
+			n, err := strconv.Atoi(b.HostPort)
+			if err != nil || n <= 0 {
+				continue
+			}
+			if p := (Port{Port: n, Proto: proto}); !slices.Contains(out, p) {
+				out = append(out, p)
+			}
+		}
+	}
+	slices.SortFunc(out, func(a, b Port) int {
+		if a.Port != b.Port {
+			return a.Port - b.Port
+		}
+		return strings.Compare(a.Proto, b.Proto)
+	})
 	return out
 }
 

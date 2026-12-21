@@ -195,19 +195,30 @@ func TestLinuxSaysWhichEngineDidNotAnswer(t *testing.T) {
 	}
 }
 
-func TestLinuxSaysTheRunningContainersHealth(t *testing.T) {
+func TestLinuxSaysTheRunningContainersHealthPortsNetworksAndStart(t *testing.T) {
 	bad := &containers.Health{Status: "unhealthy", Output: "refused"}
+	ports := []containers.Port{{Port: 8080, Proto: "tcp"}}
+	started := time.Date(2026, 12, 20, 10, 0, 0, 0, time.UTC)
 	l := newLinux(machine(), services, engine{
-		{ID: "abc", Name: "app", Unit: "docker-app.service", Health: bad},
+		{ID: "abc", Name: "app", Unit: "docker-app.service", Health: bad, Ports: ports, Networks: []string{"bridge"}, Started: started},
 		{ID: "lost", Name: "lost", Unit: "docker-lost.service"},
 		// Still listed while its service stops: not running for the app.
-		{ID: "off", Name: "off", Unit: "docker-off.service", Health: &containers.Health{Status: "healthy"}},
+		{ID: "off", Name: "off", Unit: "docker-off.service", Health: &containers.Health{Status: "healthy"}, Ports: ports, Networks: []string{"bridge"}, Started: started},
 	})
 	l.space = func() (uint64, uint64, error) { return 0, 0, nil }
 	l.step(context.Background(), time.Now())
 	s, _ := l.Sample(context.Background())
 	if want := map[string]containers.Health{"docker-app.service": *bad}; !maps.Equal(s.Health, want) {
 		t.Errorf("health %v, want %v", s.Health, want)
+	}
+	if want := map[string][]containers.Port{"docker-app.service": ports}; !maps.EqualFunc(s.Ports, want, slices.Equal) {
+		t.Errorf("ports %v, want %v", s.Ports, want)
+	}
+	if want := map[string][]string{"docker-app.service": {"bridge"}}; !maps.EqualFunc(s.Networks, want, slices.Equal) {
+		t.Errorf("networks %v, want %v", s.Networks, want)
+	}
+	if want := map[string]time.Time{"docker-app.service": started}; !maps.Equal(s.Started, want) {
+		t.Errorf("started %v, want %v", s.Started, want)
 	}
 }
 

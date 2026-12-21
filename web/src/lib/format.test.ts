@@ -28,7 +28,8 @@ describe('duration', () => {
 	it('picks minutes, hours, then days', () => {
 		expect(duration(60)).toBe('1 minute');
 		expect(duration(7200)).toBe('2 hours');
-		expect(duration(99 * 3600)).toBe('99 hours');
+		expect(duration(23 * 3600 + 3599)).toBe('23 hours');
+		expect(duration(86400)).toBe('1 day');
 		expect(duration(5 * 86400)).toBe('5 days');
 	});
 });

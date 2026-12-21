@@ -4,7 +4,8 @@
 	import Card from '#lib/components/Card.svelte';
 	import FileDot from '#lib/components/FileDot.svelte';
 	import GroupMark from '#lib/components/GroupMark.svelte';
-	import InfoCard from '#lib/components/InfoCard.svelte';
+	import InfoCard, { type Fact } from '#lib/components/InfoCard.svelte';
+	import Ports from '#lib/components/Ports.svelte';
 	import UpdateMark from '#lib/components/UpdateMark.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
 	import UnitActions from '#lib/components/UnitActions.svelte';
@@ -12,18 +13,20 @@
 	import Unmanaged from '#lib/components/Unmanaged.svelte';
 	import { files } from '#lib/files.svelte.ts';
 	import UsageCard, { type Stat } from '#lib/components/UsageCard.svelte';
-	import { bytes, orNone, percent, rate } from '#lib/format.ts';
+	import { bytes, duration, none, orNone, percent, rate } from '#lib/format.ts';
 	import {
-		ContainerIcon,
-		ContainerMultiIcon,
 		CpuIcon,
 		DiskIoIcon,
-		ContainerFileIcon,
 		MemoryIcon,
-		NetIcon
+		NetIcon,
+		NetworksIcon,
+		PortsIcon,
+		UptimeIcon
 	} from '#lib/icons.ts';
 	import { live } from '#lib/live.svelte.ts';
 	import { meta } from '#lib/meta.ts';
+	import { since } from '#lib/now.svelte.ts';
+	import { shownPorts } from '#lib/ports.ts';
 	import { enginesNotice, healthNotices } from '#lib/reasons.ts';
 	import { displayName, groupActive, groupName, groupPath, unitAt } from '#lib/units.ts';
 	import LogView from './LogView.svelte';
@@ -62,16 +65,35 @@
 	const color = (n: number) => `var(--color-chart-${n})`;
 	const times = $derived(live.history.map((p) => p.t));
 
-	const facts = $derived.by(() => {
-		if (!unit) return [];
-		const file = group ? group.file.path : files.of(unit.name);
+	/** Its ports and networks, when it has any, and how long it has run: a group's, since the
+	 *  last of its containers started. */
+	const facts = $derived.by((): Fact[] => {
+		const stats = live.stats;
+		const ports = shownPorts(
+			names.map((n) => stats?.ports?.[n]),
+			location.hostname
+		);
+		const networks = [...new Set(names.flatMap((n) => stats?.networks?.[n] ?? []))].sort();
+		const started = names
+			.map((n) => stats?.started?.[n])
+			.filter((t) => t !== undefined)
+			.sort()
+			.at(-1);
 		return [
-			group
-				? { icon: ContainerMultiIcon, value: unit.name, label: 'Group' }
-				: { icon: ContainerIcon, value: unit.name, label: unit.description || 'Service' },
-			...(file
-				? [{ icon: ContainerFileIcon, value: file.split('/').pop() ?? file, label: file }]
-				: [])
+			...(ports.length
+				? [
+						{
+							icon: PortsIcon,
+							value: ports.map((p) => p.label).join(', '),
+							label: 'Ports',
+							body: portsFact
+						}
+					]
+				: []),
+			...(networks.length
+				? [{ icon: NetworksIcon, value: networks.join(', '), label: 'Networks' }]
+				: []),
+			{ icon: UptimeIcon, value: started ? duration(since(started)) : none, label: 'Uptime' }
 		];
 	});
 
@@ -141,6 +163,8 @@
 		];
 	});
 </script>
+
+{#snippet portsFact()}<Ports units={names} text />{/snippet}
 
 <svelte:head><title>{title ?? page.params.name} · {meta.name}</title></svelte:head>
 

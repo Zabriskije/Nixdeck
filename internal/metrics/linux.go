@@ -140,7 +140,7 @@ func (l *Linux) step(ctx context.Context, now time.Time) {
 		elapsed = now.Sub(prev.at).Seconds()
 	}
 
-	s := Sample{Units: map[string]Usage{}, Unmeasured: map[string]string{}, States: map[string]string{}, Health: map[string]containers.Health{}}
+	s := newSample()
 	s.Engines = containers.Problems(enginesErr)
 	sys := &s.System
 	var spaceErr error
@@ -187,9 +187,7 @@ func (l *Linux) step(ctx context.Context, now time.Time) {
 			continue
 		}
 		s.Containers.Running++
-		if h := byUnit[u.Name].Health; h != nil {
-			s.Health[u.Name] = *h
-		}
+		s.describe(u.Name, byUnit[u.Name])
 		t, memory, ok := l.read(u, cgroups, byUnit)
 		if !ok {
 			if enginesErr != nil {

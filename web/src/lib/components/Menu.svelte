@@ -5,25 +5,51 @@
 
 	/** A button that opens a list of actions below it (MenuItem). label names it to a screen
 	 *  reader, with what it is for ("Open menu for …"). */
-	let { label, trigger, children }: { label: string; trigger: Snippet; children: Snippet } =
-		$props();
+	let {
+		label,
+		trigger,
+		children,
+		pill = false,
+		tip = 'Open menu'
+	}: {
+		label: string;
+		trigger: Snippet;
+		children: Snippet;
+		/** The button is a pill among others, with the list below its start. */
+		pill?: boolean;
+		/** The button's tooltip. */
+		tip?: string;
+	} = $props();
 
 	const id = $props.id();
 </script>
 
-<Tooltip text="Open menu">
-	<Button
-		variant="ghost"
-		size="small-square"
-		aria-label={label}
-		popovertarget="menu-{id}"
-		style="anchor-name: --menu-{id}"
-	>
-		{@render trigger()}
-	</Button>
+<Tooltip text={tip}>
+	{#if pill}
+		<button
+			type="button"
+			class="pill pill-text pill-action"
+			aria-label={label}
+			popovertarget="menu-{id}"
+			style="anchor-name: --menu-{id}"
+		>
+			{@render trigger()}
+		</button>
+	{:else}
+		<Button
+			variant="ghost"
+			size="small-square"
+			aria-label={label}
+			popovertarget="menu-{id}"
+			style="anchor-name: --menu-{id}"
+		>
+			{@render trigger()}
+		</Button>
+	{/if}
 </Tooltip>
 <div
 	class="menu popover dropdown"
+	class:start={pill}
 	id="menu-{id}"
 	popover="auto"
 	style:position-anchor="--menu-{id}"
@@ -37,5 +63,10 @@
 
 		right: anchor(right);
 		min-width: var(--menu-min);
+
+		&.start {
+			right: auto;
+			left: anchor(left);
+		}
 	}
 </style>

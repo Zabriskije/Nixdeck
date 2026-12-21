@@ -8,7 +8,8 @@
 	import Filter from '#lib/components/Filter.svelte';
 	import Meter from '#lib/components/Meter.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
-	import StatePill from '#lib/components/StatePill.svelte';
+	import Ports from '#lib/components/Ports.svelte';
+	import StateMark from '#lib/components/StateMark.svelte';
 	import FileDot from '#lib/components/FileDot.svelte';
 	import GroupMark from '#lib/components/GroupMark.svelte';
 	import Table from '#lib/components/Table.svelte';
@@ -393,7 +394,7 @@
 								<span class="name">
 									<FileDot file={row.file} />
 									<a class="text ellipsis" {href}>{fileTitle(row.file.name)}</a>
-									<StatePill state="disabled" />
+									<StateMark state="disabled" />
 								</span>
 							</td>
 							{@render numbers(undefined)}
@@ -420,6 +421,8 @@
 									<FileDot file={row.file} count={false} />
 									<a class="text ellipsis" {href}>{name}</a>
 									<GroupMark file={row.file} />
+									<StateMark state={row.file.state} />
+									<Ports units={row.file.units} />
 									<UpdateMark units={row.file.units} {name} />
 									<Tooltip text={isOpen ? 'Hide its containers' : 'Show its containers'}>
 										<Button
@@ -433,7 +436,6 @@
 											onclick={() => toggle(row.unit.name)}><Caret /></Button
 										>
 									</Tooltip>
-									<StatePill state={row.file.state} />
 								</span>
 							</td>
 							{@render numbers(rowUsage(row), row.members)}
@@ -459,9 +461,10 @@
 										<a class="text ellipsis" {href}>{displayName(unit)}</a>
 									</Tooltip>
 									{#if !row.member}
-										<StatePill state={files.fileOf(unit.name)?.state} />
+										<StateMark state={files.fileOf(unit.name)?.state} />
 										<Unmanaged name={unit.name} />
 									{/if}
+									<Ports units={[unit.name]} />
 									<UpdateMark units={[unit.name]} name={displayName(unit)} />
 								</span>
 							</td>

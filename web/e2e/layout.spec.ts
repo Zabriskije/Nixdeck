@@ -223,7 +223,7 @@ test('a chart’s tip stays inside the window at its edges', async ({ page, hasT
 	}
 });
 
-test('a pill beside a title leaves the title’s line as it is', async ({ page }) => {
+test('a state beside a title leaves the title’s line as it is', async ({ page }) => {
 	const line = async (file: string) => {
 		await page.goto(`/stack?file=${file}`);
 		const heading = page.getByRole('heading', { level: 2 });
@@ -232,11 +232,12 @@ test('a pill beside a title leaves the title’s line as it is', async ({ page }
 		const title = (await heading.locator('.title').boundingBox())!;
 		return { height: box.height, title: title.y - box.y };
 	};
-	// grafana is Manual in the demo, caddy Autostart: only the first has a pill.
+	// grafana is Manual in the demo, caddy Autostart: only the first has a state beside it.
 	expect(await line('grafana.nix')).toEqual(await line('caddy.nix'));
 });
 
-test('a button beside a title card’s name leaves the card as tall', async ({ page }) => {
+test('a button beside a title card’s name leaves the card as tall', async ({ page, isMobile }) => {
+	test.skip(isMobile, 'on a phone the facts wrap by what they say');
 	// caddy has an update in the demo, so its Update button beside the name; ntfy has none.
 	const height = async (name: string, updates: number) => {
 		await page.goto(`/containers/${name}`);
@@ -245,6 +246,19 @@ test('a button beside a title card’s name leaves the card as tall', async ({ p
 		return (await page.locator('.info-card').boundingBox())!.height;
 	};
 	expect(await height('caddy', 1)).toBe(await height('ntfy', 0));
+});
+
+test('ports in a title card leave it as tall as one without', async ({ page, isMobile }) => {
+	test.skip(isMobile, 'on a phone the facts wrap by what they say');
+	// paperless has ports in the demo; jellyfin has failed, so none.
+	const height = async (name: string, ports: number) => {
+		await page.goto(`/containers/${name}`);
+		await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+		const card = page.locator('.info-card');
+		await expect(card.getByRole('img', { name: 'Ports' })).toHaveCount(ports);
+		return (await card.boundingBox())!.height;
+	};
+	expect(await height('paperless', 1)).toBe(await height('jellyfin', 0));
 });
 
 test('a group’s row, open, keeps the rows’ height, its containers’ dots after the arrow', async ({

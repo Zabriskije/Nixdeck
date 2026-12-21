@@ -24,7 +24,7 @@
 	import Select from '#lib/components/Select.svelte';
 	import SideNav from '#lib/components/SideNav.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
-	import StatePill from '#lib/components/StatePill.svelte';
+	import StateMark from '#lib/components/StateMark.svelte';
 	import Tools from '#lib/components/Tools.svelte';
 	import Tooltip from '#lib/components/Tooltip.svelte';
 	import { files, fileTitle, stackPath } from '#lib/files.svelte.ts';
@@ -293,13 +293,25 @@
 	const fileFacts = $derived.by((): Fact[] => {
 		if (!file) return [];
 		const facts: Fact[] = [{ icon: ContainerFileIcon, value: file.name, label: file.path }];
-		const names = file.containers;
-		// One container named as the file is the title already.
-		if (names.length > 1 || (names.length === 1 && names[0] !== fileTitle(file.name)))
+		// What runs it, once built: a group's target, or a container's service.
+		if (file.built && file.group)
+			facts.push({ icon: ContainerMultiIcon, value: `${file.group}.target`, label: 'Group' });
+		else if (file.built && file.units.length === 1) {
+			const unit = file.units[0];
 			facts.push({
-				icon: names.length > 1 ? ContainerMultiIcon : ContainerIcon,
-				value: names.join(', ')
+				icon: ContainerIcon,
+				value: unit,
+				label: live.units.get(unit)?.description || 'Service'
 			});
+		} else {
+			const names = file.containers;
+			// One container named as the file is the title already.
+			if (names.length > 1 || (names.length === 1 && names[0] !== fileTitle(file.name)))
+				facts.push({
+					icon: names.length > 1 ? ContainerMultiIcon : ContainerIcon,
+					value: names.join(', ')
+				});
+		}
 		return facts;
 	});
 </script>
@@ -312,7 +324,7 @@
 		><span class="ellipsis {m ? `pending-${m}` : ''}">{fileTitle(f.name)}</span></Tooltip
 	>{#if m}<span class="sr-only">{pendingText(m)}</span>{/if}
 	{#if f.group}<GroupMark file={f} />{/if}
-	<StatePill state={f.state} />
+	<StateMark state={f.state} />
 	{@const notice = blocker(f)}
 	{#if notice}
 		<Notice text={notice} />
@@ -380,7 +392,7 @@
 						pending={mark(file.name)}
 					>
 						{#snippet lead()}<FileDot {file} count={!file.group} />{/snippet}
-						{#snippet after()}{#if file.group}<GroupMark {file} />{/if}<StatePill
+						{#snippet after()}{#if file.group}<GroupMark {file} />{/if}<StateMark
 								state={file.state}
 							/>{/snippet}
 						{#snippet end()}

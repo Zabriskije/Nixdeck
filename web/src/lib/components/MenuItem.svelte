@@ -8,6 +8,7 @@
 		children,
 		onclick,
 		href,
+		external = false,
 		disabled = false,
 		busy = false
 	}: {
@@ -16,6 +17,8 @@
 		onclick?: () => void;
 		/** A page to open instead of something to do. */
 		href?: string;
+		/** The page opens in a new tab. */
+		external?: boolean;
 		disabled?: boolean;
 		/** Doing it: a spinner takes the icon's place. */
 		busy?: boolean;
@@ -23,7 +26,13 @@
 </script>
 
 {#if href && !disabled}
-	<a class="popover-item" {href} {onclick}>
+	<a
+		class="popover-item"
+		{href}
+		{onclick}
+		target={external ? '_blank' : undefined}
+		rel={external ? 'noopener noreferrer' : undefined}
+	>
 		<Icon />
 		{@render children()}
 	</a>

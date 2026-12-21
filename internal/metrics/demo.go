@@ -24,8 +24,10 @@ type Demo struct {
 
 	mu     sync.Mutex
 	levels map[string]*level
-	temp   float64
-	sample Sample
+	// started is when each running service started.
+	started map[string]time.Time
+	temp    float64
+	sample  Sample
 	// silent is why Docker does not answer, when it is made not to ("stopped", "denied", "failed").
 	silent string
 }
@@ -50,6 +52,32 @@ var demoHealth = map[string]containers.Health{
 	},
 }
 
+// demoPorts is the ports the demo's containers publish, while running: none, one, two, and more
+// than two in a group.
+var demoPorts = map[string][]containers.Port{
+	"docker-caddy.service":           {{Port: 80, Proto: "tcp"}, {Port: 443, Proto: "tcp"}, {Port: 443, Proto: "udp"}},
+	"docker-gitea.service":           {{Port: 22, Proto: "tcp"}, {Port: 3000, Proto: "tcp"}},
+	"docker-glance.service":          {{Port: 8280, Proto: "tcp"}},
+	"docker-grafana.service":         {{Port: 3001, Proto: "tcp"}},
+	"docker-immich.service":          {{Port: 2283, Proto: "tcp"}},
+	"docker-ntfy.service":            {{Port: 8090, Proto: "tcp"}},
+	"docker-paperless-db.service":    {{Port: 5432, Proto: "tcp"}},
+	"docker-paperless-redis.service": {{Port: 6379, Proto: "tcp"}},
+	"docker-paperless-web.service":   {{Port: 8000, Proto: "tcp"}},
+	"docker-uptime-kuma.service":     {{Port: 3002, Proto: "tcp"}},
+	"docker-vaultwarden.service":     {{Port: 8222, Proto: "tcp"}},
+}
+
+// demoNetworks is the networks of the demo's containers not on the default one.
+var demoNetworks = map[string][]string{
+	"docker-caddy.service":           {"bridge", "proxy"},
+	"docker-gitea.service":           {"gitea", "proxy"},
+	"docker-gitea-db.service":        {"gitea"},
+	"docker-paperless-db.service":    {"paperless"},
+	"docker-paperless-redis.service": {"paperless"},
+	"docker-paperless-web.service":   {"paperless", "proxy"},
+}
+
 // level is where one service's numbers wander around.
 type level struct {
 	cpu, memory, disk, net float64
@@ -57,7 +85,7 @@ type level struct {
 
 // NewDemo takes a reading every interval until ctx ends.
 func NewDemo(ctx context.Context, units systemd.Manager, interval time.Duration) *Demo {
-	d := &Demo{units: units, booted: time.Now().Add(-76 * time.Hour), levels: map[string]*level{}, temp: 43}
+	d := &Demo{units: units, booted: time.Now().Add(-76 * time.Hour), levels: map[string]*level{}, started: map[string]time.Time{}, temp: 43}
 	d.step(ctx)
 	go func() {
 		tick := time.NewTicker(interval)
@@ -96,8 +124,8 @@ func (d *Demo) Sample(context.Context) (Sample, error) {
 	if d.silent == "" {
 		return d.sample, nil
 	}
-	s := d.sample
-	s.Units, s.Unmeasured, s.Health = map[string]Usage{}, map[string]string{}, map[string]containers.Health{}
+	s := newSample()
+	s.System, s.Containers, s.States = d.sample.System, d.sample.Containers, d.sample.States
 	for name, u := range d.sample.Units {
 		if strings.HasPrefix(name, "docker-") {
 			s.Unmeasured[name] = "engine"
@@ -141,18 +169,14 @@ func (d *Demo) step(ctx context.Context) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 
-	s := Sample{
-		System: System{
-			Usage:       Usage{CPU: 3, Memory: 2 * gib, Disk: &IO{}, Net: &IO{}},
-			MemoryTotal: 32 * gib,
-			DiskUsed:    1100 * gib,
-			DiskTotal:   1863 * gib,
-		},
-		Containers: Containers{Usage: Usage{Disk: &IO{}, Net: &IO{}}},
-		Units:      map[string]Usage{},
-		States:     map[string]string{},
-		Health:     map[string]containers.Health{},
+	s := newSample()
+	s.System = System{
+		Usage:       Usage{CPU: 3, Memory: 2 * gib, Disk: &IO{}, Net: &IO{}},
+		MemoryTotal: 32 * gib,
+		DiskUsed:    1100 * gib,
+		DiskTotal:   1863 * gib,
 	}
+	s.Containers = Containers{Usage: Usage{Disk: &IO{}, Net: &IO{}}}
 	d.temp = wander(d.temp, 0.3, 38, 60)
 	temp := d.temp
 	s.System.Temp = &temp
@@ -176,7 +200,15 @@ func (d *Demo) step(ctx context.Context) {
 	for _, u := range units {
 		if u.ActiveState != "active" {
 			s.States[u.Name] = u.ActiveState
+			delete(d.started, u.Name)
 			continue
+		}
+		// Those running at the first reading started with the machine; the others as they do.
+		if _, ok := d.started[u.Name]; !ok {
+			d.started[u.Name] = time.Now()
+			if d.sample.Units == nil {
+				d.started[u.Name] = d.booted.Add(2 * time.Minute)
+			}
 		}
 		l := d.levels[u.Name]
 		if l == nil {
@@ -198,9 +230,14 @@ func (d *Demo) step(ctx context.Context) {
 		add(&s.System.Usage, use)
 		s.Containers.Running++
 		add(&s.Containers.Usage, use)
-		if h, ok := demoHealth[u.Name]; ok {
-			s.Health[u.Name] = h
+		c := containers.Container{Ports: demoPorts[u.Name], Networks: demoNetworks[u.Name], Started: d.started[u.Name]}
+		if c.Networks == nil {
+			c.Networks = []string{"bridge"}
 		}
+		if h, ok := demoHealth[u.Name]; ok {
+			c.Health = &h
+		}
+		s.describe(u.Name, c)
 	}
 	d.sample = s
 }
