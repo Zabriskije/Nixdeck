@@ -198,7 +198,6 @@
 		};
 	});
 
-	const rowHeight = $derived(live.units.size > 10 ? 56 : 60);
 	const running = $derived([...live.units.values()].filter((u) => u.active === 'active').length);
 	/** The table's rows, the filter aside: the containers, and the files Disabled. */
 	const total = $derived(live.units.size + files.disabled.length);
@@ -288,16 +287,23 @@
 	</CardHead>
 
 	<div class="held" bind:clientHeight={height} style:min-height={filter ? `${unfiltered}px` : null}>
-		<Table class="containers-table" empty={rows.length ? undefined : noRows}>
+		<Table
+			class="containers-table {live.units.size > 10 ? 'dense' : ''}"
+			sortable
+			empty={rows.length ? undefined : noRows}
+		>
 			<thead>
 				<tr>
 					{#each columns as column (column.key)}
-						<th class="col-{column.key}">
-							<Button
-								variant="ghost"
-								class="sort {sort?.key === column.key ? 'sorted' : ''}"
-								onclick={() => toggleSort(column.key)}
-							>
+						<th
+							class="col-{column.key}"
+							aria-sort={sort?.key !== column.key
+								? undefined
+								: sort.desc
+									? 'descending'
+									: 'ascending'}
+						>
+							<Button variant="ghost" size="small" onclick={() => toggleSort(column.key)}>
 								<column.icon />{column.name}<SortIcon />
 							</Button>
 						</th>
@@ -309,7 +315,7 @@
 				{#each rows as row (rowKey(row))}
 					{#if row.kind === 'off'}
 						{@const href = stackPath(row.file.name)}
-						<tr class="idle" style:--row-height="{rowHeight}px" onclick={(e) => open(e, href)}>
+						<tr class="idle" onclick={(e) => open(e, href)}>
 							<td class="col-name">
 								<span class="name">
 									<FileDot file={row.file} />
@@ -334,7 +340,6 @@
 						{@const isOpen = opened.has(row.unit.name)}
 						<tr
 							class:idle={!row.members.some((u) => u.active === 'active')}
-							style:--row-height="{rowHeight}px"
 							onclick={(e) => open(e, href)}
 						>
 							<td class="col-name">
@@ -368,7 +373,6 @@
 						<tr
 							class:idle={state === 'idle'}
 							class:member={row.member}
-							style:--row-height="{rowHeight}px"
 							onclick={(e) => open(e, href)}
 						>
 							<td class="col-name">
@@ -410,6 +414,7 @@
 		gap: var(--space-1-5);
 		color: var(--color-muted);
 		font-size: var(--text-sm);
+		line-height: var(--leading-sm);
 		font-weight: 500;
 
 		:global(.icon) {
@@ -431,8 +436,18 @@
 		--meter-min: 10rem;
 		--rate: 8.5rem;
 		--actions: 12.5rem;
+		/* Its columns apart by their start alone, the first a touch in from the edge. */
+		--cell-start: var(--space-8);
+		--cell-end: 0;
+		--cell-edge: calc(var(--space-1-5) + var(--space-3));
+		/* Taller while there are few. */
+		--row-height: calc(var(--control-height-sm) + 2 * var(--space-3));
 
 		table-layout: fixed;
+
+		&.dense {
+			--row-height: calc(var(--control-height-sm) + 2 * var(--space-2-5));
+		}
 	}
 
 	.col-cpu,
@@ -484,7 +499,7 @@
 	/* name-min + actions: the menu alone is left, as wide as its button and the cell's padding. */
 	@container containers (width < 24.5rem) {
 		.col-actions {
-			width: 4rem;
+			width: var(--space-16);
 		}
 	}
 
@@ -494,53 +509,12 @@
 		z-index: 1;
 	}
 
-	th {
-		/* The sort button's own 0.75rem makes the header text start where the cells' does. */
-		padding: 0 var(--space-1-5) 0 var(--space-5);
-
-		&:first-child {
-			padding-inline-start: var(--space-1-5);
-		}
-	}
-
-	th :global(.sort) {
-		height: var(--space-9);
-		padding: 0 var(--space-3);
-		gap: 0;
-		transition-duration: var(--duration-fast);
-
-		:global(.icon) {
-			font-size: var(--icon-size);
-		}
-		:global(.icon:first-child) {
-			margin-inline-end: var(--space-2);
-		}
-		:global(.icon:last-child) {
-			margin-inline-start: var(--space-2);
-		}
-	}
-
-	th :global(.sorted) {
-		background: color-mix(in srgb, var(--color-accent) 70%, transparent);
-		color: var(--color-text);
-	}
-
 	tbody tr {
-		height: var(--row-height);
 		cursor: pointer;
 		transition: opacity var(--duration-default);
 
 		&.idle {
 			opacity: 0.5;
-		}
-	}
-
-	td {
-		padding: 0 0 0 var(--space-8);
-
-		&:first-child {
-			/* Under the header's text, after the sort button's padding. */
-			padding-inline-start: calc(var(--space-1-5) + var(--space-3));
 		}
 	}
 

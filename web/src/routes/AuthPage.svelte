@@ -22,11 +22,11 @@
 <main>
 	<div class="box stack">
 		<header>
-			<h1>{meta.name}</h1>
+			<h1 class="wordmark">{meta.name}</h1>
 			{#if lead}<p>{lead}</p>{/if}
 		</header>
 		<!-- The fields say what is wrong themselves, not the browser. -->
-		<form class="stack" novalidate {onsubmit}>
+		<form class="form" novalidate {onsubmit}>
 			{@render children()}
 		</form>
 	</div>
@@ -49,33 +49,30 @@
 	.box {
 		gap: var(--space-5);
 		width: 100%;
-		max-width: 21.5em;
+		max-width: var(--form-width);
 		margin: 0 auto;
 		padding: 0 var(--space-4);
 	}
 
 	header {
+		display: grid;
+		gap: var(--space-3);
 		text-align: center;
 	}
 
 	h1 {
 		margin: 0;
 		font-size: var(--text-2xl);
-		font-weight: 700;
-		letter-spacing: -0.03em;
+		line-height: var(--leading-2xl);
 	}
 
 	header p {
-		margin: var(--space-3) 0 0;
 		color: var(--color-muted);
 		font-size: var(--text-sm);
+		line-height: var(--leading-sm);
 	}
 
-	form {
-		gap: var(--space-2-5);
-
-		:global(.icon) {
-			font-size: var(--icon-size);
-		}
+	form :global(.icon) {
+		font-size: var(--icon-size);
 	}
 </style>

@@ -32,7 +32,7 @@
 	// As many stats a row as fit at their narrowest, in rows as even as they can be, the shorter
 	// ones first: five go 5, then 2 + 3, then 1 + 2 + 2, then one a row.
 	const narrowest = 12; // rem
-	const gap = 1.25; // rem, between the stats in a row
+	const gap = 1.25; // rem, between the stats in a row: --space-5
 	const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
 	let width = $state(0);
 	const layout = $derived.by(() => {
@@ -52,20 +52,17 @@
 </script>
 
 <Card aria-label={label}>
-	<div
-		class="stats"
-		bind:clientWidth={width}
-		style:--columns={layout.columns}
-		style:--gap="{gap}rem"
-	>
+	<div class="stats" bind:clientWidth={width} style:--columns={layout.columns}>
 		{#each stats as stat, i (stat.label)}
 			<div
 				class="stat"
 				class:row-start={layout.cells[i]?.start}
 				style:grid-column="span {layout.cells[i]?.span ?? 1}"
 			>
-				<span class="label"><stat.icon /><span class="trim-text">{stat.label}</span></span>
-				<span class="value">{stat.value}</span>
+				<span class="head">
+					<span class="label"><stat.icon /><span class="trim-text">{stat.label}</span></span>
+					<span class="value">{stat.value}</span>
+				</span>
 				<span class="detail">{stat.detail ?? ''}</span>
 				{#if stat.chart}
 					<Chart {times} span={historySpan} {...stat.chart} bind:hover />
@@ -76,17 +73,19 @@
 </Card>
 
 <style>
-	/* Each stat spans four rows of the same grid, so the charts line up even where a detail is
+	/* Each stat spans three rows of the same grid, so the charts line up even where a detail is
 	   missing. */
 	.stats {
 		display: grid;
 		grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+		--gap: var(--space-5);
+
 		gap: var(--space-6) var(--gap);
 	}
 
 	.stat {
 		display: grid;
-		grid-row: span 4;
+		grid-row: span 3;
 		grid-template-rows: subgrid;
 		row-gap: var(--space-1-5);
 		padding-inline-start: var(--gap);
@@ -98,13 +97,18 @@
 		}
 	}
 
+	.head {
+		display: grid;
+		gap: var(--space-2-5);
+	}
+
 	.label {
 		display: flex;
-		margin-bottom: var(--space-1);
 		align-items: center;
 		gap: var(--space-1-5);
 		color: var(--color-muted);
 		font-size: var(--text-sm);
+		line-height: var(--leading-sm);
 
 		:global(.icon) {
 			font-size: var(--icon-size-sm);
@@ -122,5 +126,6 @@
 		min-height: var(--space-4);
 		color: var(--color-muted);
 		font-size: var(--text-xs);
+		line-height: var(--leading-xs);
 	}
 </style>

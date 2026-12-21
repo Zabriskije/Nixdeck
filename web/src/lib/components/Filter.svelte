@@ -54,10 +54,11 @@
 {/snippet}
 
 <style>
+	/* As far in from the field's edge as the clear button's icon. */
 	.keys {
 		display: flex;
 		gap: var(--space-1);
-		margin-inline-end: var(--space-2);
+		padding-inline-end: var(--space-2);
 		pointer-events: none;
 	}
 
@@ -67,11 +68,12 @@
 		height: var(--space-5);
 		padding: 0 var(--space-1-5);
 		border: 1px solid var(--color-border);
-		border-radius: 0.25rem;
+		border-radius: var(--radius-sm);
 		background: var(--color-muted-bg);
 		color: var(--color-muted);
 		font-family: var(--font-mono);
 		font-size: var(--text-2xs);
+		line-height: 1;
 		font-weight: 500;
 	}
 

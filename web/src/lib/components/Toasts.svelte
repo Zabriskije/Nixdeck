@@ -65,7 +65,7 @@
 		gap: var(--space-2);
 		flex-shrink: 0;
 		width: max-content;
-		max-width: min(50rem, 100%);
+		max-width: min(var(--width-3xl), 100%);
 		pointer-events: auto;
 		padding: var(--space-3) var(--space-1) var(--space-3) var(--space-3);
 		font-size: var(--text-sm);
@@ -76,7 +76,7 @@
 	.icon-line {
 		display: flex;
 		align-items: center;
-		height: var(--space-5);
+		height: 1lh;
 		font-size: var(--icon-size);
 
 		&.error {

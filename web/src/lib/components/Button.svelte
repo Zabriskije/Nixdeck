@@ -12,8 +12,9 @@
 		 * primary: filled, for a form's one action.
 		 */
 		variant?: 'ghost' | 'outline' | 'primary';
-		/** square: room for one icon; small-square: a smaller one, for table rows. */
-		size?: 'default' | 'square' | 'small-square';
+		/** small: a label in a dense row (a table's header); square: room for one icon;
+		 *  small-square: a smaller one, for table rows. */
+		size?: 'default' | 'small' | 'square' | 'small-square';
 		/** Makes it a link to there, drawn the same. */
 		href?: string;
 		/** Raised with a shadow, for a button over what scrolls. */
@@ -91,7 +92,9 @@
 		text-decoration: none;
 		transition: background-color var(--duration-default);
 
-		&:active {
+		/* Held down while pressed, and while what it opens is open. */
+		&:active,
+		&:global(:has(+ :popover-open)) {
 			background: color-mix(in srgb, var(--color-accent) 70%, transparent);
 		}
 		@media (hover: hover) {
@@ -113,7 +116,8 @@
 		border-color: var(--color-border);
 		background: var(--color-bg);
 
-		&:active {
+		&:active,
+		&:global(:has(+ :popover-open)) {
 			background: color-mix(in srgb, var(--color-accent) 50%, var(--color-bg));
 		}
 		@media (hover: hover) {
@@ -135,6 +139,11 @@
 				background: color-mix(in srgb, var(--color-primary) 90%, transparent);
 			}
 		}
+	}
+
+	.small {
+		height: var(--control-height-sm);
+		padding: var(--space-2) var(--space-3);
 	}
 
 	/* An icon alone keeps its square whatever squeezes the row. */

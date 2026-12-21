@@ -138,8 +138,8 @@
 	   before the digits. Lucide draws its chevrons across the middle half of their box, so the
 	   arrow starts a quarter of the icon in from it. */
 	:global(.number-input) {
-		--step-width: 1.5rem;
-		--step-icon: 0.875rem;
+		--step-width: var(--space-6);
+		--step-icon: var(--icon-size-sm);
 		--step-gap: var(--pad-start);
 		--end-room: calc(
 			var(--end-inset) + var(--step-width) - (var(--step-width) - var(--step-icon)) / 2 -

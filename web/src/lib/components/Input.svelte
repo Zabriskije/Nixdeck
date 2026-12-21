@@ -46,11 +46,10 @@
 
 <style>
 	.input {
-		--pad-start: 1rem;
-		--pad-end: 1rem;
-		--text-size: 0.875rem;
+		--pad-start: var(--space-4);
+		--pad-end: var(--space-4);
 		/* How far what is drawn at the end sits from the field's edge. */
-		--end-inset: 0.25rem;
+		--end-inset: var(--space-1);
 		position: relative;
 		/* Narrower than a field's own width, when its place is. */
 		min-width: 0;
@@ -65,7 +64,8 @@
 		background: var(--color-bg);
 		color: var(--color-text);
 		font: inherit;
-		font-size: var(--text-size);
+		font-size: var(--text-sm);
+		line-height: var(--leading-sm);
 		text-overflow: ellipsis;
 
 		&::placeholder {
@@ -110,17 +110,18 @@
 		padding-inline: var(--pad-start) var(--pad-end);
 		border-inline: 1px solid transparent;
 		overflow: hidden;
-		font-size: var(--text-size);
+		font-size: var(--text-sm);
+		line-height: var(--leading-sm);
 		white-space: pre;
 		visibility: hidden;
 	}
 
 	.with-icon {
-		--pad-start: 2.25rem;
+		--pad-start: var(--space-9);
 	}
 	/* --end-room: what the end's content needs after the text, one small button by default. */
 	.with-end {
-		--pad-end: var(--end-room, 2.5rem);
+		--pad-end: var(--end-room, var(--space-10));
 	}
 
 	.start,

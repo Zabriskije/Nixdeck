@@ -111,10 +111,11 @@ it in view; once it ends, it can be closed. -->
 
 		&.head {
 			display: flex;
-			margin-bottom: var(--space-4);
+			/* Apart from the lines under it. */
+			padding-bottom: var(--space-4);
 			font-family: var(--font-sans);
 			font-size: var(--text-base);
-			line-height: 1.5;
+			line-height: var(--leading-base);
 		}
 
 		&.succeeded {

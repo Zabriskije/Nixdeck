@@ -308,10 +308,6 @@
 		}
 	}
 
-	td {
-		white-space: nowrap;
-	}
-
 	.name {
 		font-weight: 500;
 		white-space: normal;
@@ -329,21 +325,11 @@
 		color: var(--color-muted);
 	}
 
-	.actions {
-		width: 1%;
-		padding-inline-end: var(--space-3);
-		text-align: end;
-
-		& > :global(*) {
-			vertical-align: middle;
-		}
-	}
-
 	.locked {
 		display: inline-flex;
 		justify-content: center;
 		align-items: center;
-		width: 2.25rem;
+		width: var(--control-height-sm);
 		color: var(--color-muted);
 		font-size: var(--icon-size);
 	}

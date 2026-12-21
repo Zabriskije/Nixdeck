@@ -21,7 +21,7 @@
 
 <section class="section">
 	<div class="head">
-		<CardHead {title} level={4} flush>{@render actions?.()}</CardHead>
+		<CardHead {title} level={4}>{@render actions?.()}</CardHead>
 		{#if description}<div class="description">{@render description()}</div>{/if}
 	</div>
 	{@render children?.()}

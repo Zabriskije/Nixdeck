@@ -347,7 +347,7 @@
 		position: absolute;
 		top: 0;
 		bottom: 0;
-		width: 1px;
+		width: var(--space-px);
 		translate: -50%;
 		background: var(--color-border);
 		pointer-events: none;
@@ -355,7 +355,7 @@
 
 	.dot {
 		position: absolute;
-		width: 0.5rem;
+		width: var(--space-2);
 		height: var(--space-2);
 		border: 1.5px solid var(--color-card);
 		border-radius: var(--radius-full);
@@ -388,14 +388,16 @@
 
 		width: max-content;
 		gap: var(--space-1-5);
-		min-width: 8rem;
+		min-width: var(--space-32);
+		/* stylelint-disable-next-line sysdeck/margin-from-parent -- the gap to its anchor, on whichever side it goes */
 		margin: var(--space-2);
-		--inset: 0.625rem;
+		--inset: var(--space-2-5);
 
 		padding: var(--space-1-5) var(--inset);
 		/* The time on top keeps the air of its line: the same below, so the edges read even. */
 		padding-bottom: calc(var(--space-1-5) + (1lh - 1em) / 2);
 		font-size: var(--text-xs);
+		line-height: var(--leading-xs);
 		pointer-events: none;
 
 		&:popover-open {
@@ -416,9 +418,9 @@
 
 	/* Like the chart: the area's fill with its line around it; separate parts are solid. */
 	.swatch {
-		width: 0.625rem;
+		width: var(--space-2-5);
 		height: var(--space-2-5);
-		border-radius: 0.125rem;
+		border-radius: var(--radius-xs);
 		background: var(--swatch);
 
 		&.area,

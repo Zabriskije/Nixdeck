@@ -37,7 +37,7 @@
 	.label {
 		flex-shrink: 0;
 		display: grid;
-		min-width: 2rem;
+		min-width: var(--space-8);
 		white-space: nowrap;
 
 		> * {

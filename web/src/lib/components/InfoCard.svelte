@@ -101,7 +101,7 @@
 
 <Card class="info-card {wrap ? 'wrap' : ''} {folded ? 'folded' : ''}">
 	<div class="main" bind:this={main}>
-		<svelte:element this={`h${level}`} class="heading" bind:this={heading}>
+		<svelte:element this={`h${level}`} class="heading card-title" bind:this={heading}>
 			{#if lead}{@render lead()}{/if}<span class="title"
 				><Tooltip whole={title} text={pending && pendingText(pending)}
 					><span class="trim-text-x ellipsis {pending ? `pending-${pending}` : ''}">{title}</span
@@ -110,27 +110,29 @@
 			>{#if pending}<span class="sr-only">{pendingText(pending)}</span
 				>{/if}{#if after}{@render after()}{/if}
 		</svelte:element>
-		<div class="row">
-			{#each facts as fact (fact.icon)}
-				<span class="fact {fact.tone ?? ''}"
-					><span class="separator"></span><Tooltip
-						text={fact.label}
-						whole={fact.label ? `${fact.label}: ${fact.value}` : fact.value}
-						>{#if fact.onclick}<button type="button" class="body link" onclick={fact.onclick}
-								><fact.icon /><span class="ellipsis">{fact.value}</span></button
-							>{:else}<span class="body"
-								><fact.icon /><span class="ellipsis">{fact.value}</span></span
-							>{/if}</Tooltip
-					></span
-				>
-			{/each}
-		</div>
-		{#if shown.length}<div class="notices">
-				{#each shown as notice (notice.text)}
-					{@const Icon = noticeIcons[notice.tone]}
-					<p class="notice {notice.tone}"><Icon /><span><CodeText text={notice.text} /></span></p>
+		<div class="details">
+			<div class="row">
+				{#each facts as fact (fact.icon)}
+					<span class="fact {fact.tone ?? ''}"
+						><span class="separator"></span><Tooltip
+							text={fact.label}
+							whole={fact.label ? `${fact.label}: ${fact.value}` : fact.value}
+							>{#if fact.onclick}<button type="button" class="body link" onclick={fact.onclick}
+									><fact.icon /><span class="ellipsis">{fact.value}</span></button
+								>{:else}<span class="body"
+									><fact.icon /><span class="ellipsis">{fact.value}</span></span
+								>{/if}</Tooltip
+						></span
+					>
 				{/each}
-			</div>{/if}
+			</div>
+			{#if shown.length}<div class="notices">
+					{#each shown as notice (notice.text)}
+						{@const Icon = noticeIcons[notice.tone]}
+						<p class="notice {notice.tone}"><Icon /><span><CodeText text={notice.text} /></span></p>
+					{/each}
+				</div>{/if}
+		</div>
 	</div>
 	{#if end}
 		<div class="end" bind:this={endBox}>{@render end()}</div>
@@ -138,8 +140,10 @@
 </Card>
 
 <style>
+	/* What it holds side by side, not one under the other. */
 	:global(.info-card) {
 		display: flex;
+		flex-direction: row;
 		align-items: center;
 		gap: var(--space-4) var(--space-8);
 	}
@@ -151,7 +155,11 @@
 		contain: inline-size;
 	}
 
+	/* The title line, then its facts and notices. */
 	.main {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-4);
 		flex: 1 1 0;
 		min-width: 0;
 		margin-inline-end: auto;
@@ -166,7 +174,7 @@
 
 	:global(.info-card.folded) .end {
 		/* The menu's button. */
-		width: 2.25rem;
+		width: var(--control-height-sm);
 	}
 
 	:global(.info-card.wrap) {
@@ -191,9 +199,7 @@
 		/* The title ends at its small letters, so what sits beside it centers on them: this gives
 		   its capitals their room back, where they were. */
 		padding-top: calc(1cap - 1ex);
-		margin-bottom: var(--space-4);
-		font-size: var(--text-2xl);
-		font-weight: 600;
+		/* A line's height, for what sits beside the name. */
 		line-height: var(--leading-2xl);
 
 		/* Only the name gives way; what sits beside it, taller than its trimmed letters (a button
@@ -210,6 +216,12 @@
 		}
 	}
 
+	.details {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-3);
+	}
+
 	.row {
 		display: flex;
 		flex-wrap: wrap;
@@ -217,7 +229,7 @@
 		gap: var(--space-3);
 		/* Its text is not trimmed, so the icons center on the whole line: below, the card keeps
 		   the room it had with the text trimmed. */
-		margin-bottom: calc((var(--space-4) - 1lh) / 2);
+		margin-bottom: calc(-1 * (1lh - var(--space-4)) / 2);
 		margin-inline-start: calc(-1 * var(--space-3) - var(--space-px));
 		font-size: var(--text-sm);
 		line-height: var(--leading-sm);
@@ -225,16 +237,12 @@
 		white-space: nowrap;
 	}
 
+	/* Its separator as far from it as from the fact before. */
 	.fact {
 		display: flex;
 		min-width: 0;
 		align-items: center;
-		gap: var(--space-1-5);
-
-		/* With the fact's own gap after it, as wide as the row's. */
-		.separator {
-			margin-inline-end: var(--space-1-5);
-		}
+		gap: var(--space-3);
 
 		/* What the tooltip is over: the separator stays outside. */
 		.body {
@@ -278,7 +286,6 @@
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-2);
-		margin-top: var(--space-3);
 	}
 
 	.notice {
@@ -288,9 +295,10 @@
 		line-height: var(--leading-sm);
 		color: var(--color-muted);
 
+		/* As tall as a line, so it centers on the first. */
 		:global(.icon) {
 			flex-shrink: 0;
-			margin-top: var(--space-0-5);
+			height: 1lh;
 			font-size: var(--icon-size);
 			color: var(--color-warn);
 		}

@@ -52,6 +52,7 @@
 
 	label {
 		font-size: var(--text-sm);
+		line-height: var(--leading-sm);
 		font-weight: 500;
 	}
 </style>

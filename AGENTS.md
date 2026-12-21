@@ -68,7 +68,8 @@ A recipe (markup shape, style block, behavioral fix, Go helper) needed in more t
 - **Svelte 5 runes only** (forced in `vite.config.ts`).
 - **Colocate by default, hoist on second use.** A view's components live in its route folder; `src/lib/components/` holds only what is shared across routes.
 - **Native first, plain CSS.** No Tailwind, no UI framework. Color tokens live on `:root` in `src/app.css` as `light-dark()` pairs, every color in `oklch()`.
-- **Lengths come from the tokens** on `:root` in `src/app.css`: `--space-*` for space and fixed sizes, `--text-*` with its `--leading-*`, `--control-height` for a field or a button. Stylelint (`web/stylelint.config.js`) refuses a `px` or `rem` written by hand in those properties; a size that is not a space (a view's height) says why in a `stylelint-disable-next-line` comment. A `Card` brings its padding (`padding` for a list's or none), a table its cells' room, `.description` and `.error-text` (in `app.css`) the text around a form, `.empty-state` a list with nothing in it.
+- **Lengths come from the tokens** on `:root` in `src/app.css`: `--space-*` for space and small sizes, `--width-*` for a box of text, `--text-*` always with its `--leading-*` (or `line-height: 1` for a line trimmed to its letters), `--control-height` and `--control-height-sm` for a field or a button, `--radius-*`. A width set by what a component holds is a custom property named for it, at the top of its rule. Stylelint (`web/stylelint.config.js`, its own rules in `web/stylelint/`) refuses a `px` or `rem` written by hand and a text size without its line height; a size that is not a space (a view's height) says why in a `stylelint-disable-next-line` comment.
+- **The space between blocks belongs to what holds them**: a `gap` or a padding, never a margin. Stylelint allows a margin only at 0, auto or negative (pulled past a padding); the gap from a popover to what opens it and a separator's room say why in a disable comment. A `Card` lays out what it holds with its padding and gap (`padding`, `sections`), a `.form` its fields (`.field` each), a `Dialog` its title, fields and buttons, a `Table` its cells (`sortable`, `actions` cells; `--cell-*` and `--row-height` its knobs), `.dropdown` a list's items. `.description`, `.error-text`, `.empty-state`, `.card-title`, `.wordmark` and `.pill` are the shared text styles in `app.css`.
 - **A card's edge is `--card-padding`** (on `:root` in `src/app.css`): the space between a card and what it holds, never written as a number.
 - **Imports carry their extension** (`./thing.ts`).
 - **Names in a message go between backticks** (a container, a file, a Nix function): `CodeText` shows them as code, and so do tooltips and a title card's notice. A message that asks the user to fix something says how, briefly.
@@ -88,7 +89,7 @@ When a change needs a test, and which:
 
 - A rule in Go or in `$lib` (parsing, shaping, formatting): a unit test beside the module.
 - A new page, tab, editor or dialog: open it in `e2e/pages.spec.ts`.
-- A layout change: a measured check in `e2e/layout.spec.ts` (sizes, positions, overflow), never a screenshot comparison.
+- A layout change: a measured check in `e2e/layout.spec.ts` (sizes, positions, overflow), never a screenshot comparison. Every page there is held to the scale: cards' padding, controls' heights, text sizes with their line heights, no margin above or below.
 - What only a finger does: `e2e/touch.spec.ts`, on the phone.
 - A bug fixed: a test that fails without the fix, in whichever suite reaches it.
 - When unsure whether a change needs one, say so and propose it.

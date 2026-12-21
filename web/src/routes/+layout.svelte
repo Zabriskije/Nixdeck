@@ -32,9 +32,13 @@
 {/if}
 
 <style>
+	/* The bar, then the page. */
 	.container {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-4);
 		max-width: var(--container);
 		margin: 0 auto;
-		padding: 0 var(--space-4);
+		padding: var(--space-4) var(--space-4) 0;
 	}
 </style>

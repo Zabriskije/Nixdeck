@@ -83,7 +83,7 @@
 
 <header class="navbar" bind:this={bar}>
 	<Tooltip whole={meta.name}>
-		<a href="/" class="logo ellipsis" aria-label="Home" bind:this={logo}>{meta.name}</a>
+		<a href="/" class="logo wordmark ellipsis" aria-label="Home" bind:this={logo}>{meta.name}</a>
 	</Tooltip>
 	<div class="end">{@render actions()}</div>
 </header>
@@ -108,8 +108,8 @@
 	.navbar {
 		display: flex;
 		align-items: center;
+		gap: var(--space-3);
 		height: var(--space-16);
-		margin: var(--space-4) 0;
 		padding: 0 var(--card-padding);
 		border: 1px solid var(--color-divider);
 		border-radius: var(--radius-md);
@@ -117,12 +117,10 @@
 	}
 
 	.logo {
-		margin-inline-end: var(--space-3);
 		padding: var(--space-2) var(--space-2) var(--space-2) 0;
 		color: var(--color-text);
 		font-size: var(--text-xl);
-		font-weight: 700;
-		letter-spacing: -0.03em;
+		line-height: var(--leading-xl);
 		text-decoration: none;
 	}
 

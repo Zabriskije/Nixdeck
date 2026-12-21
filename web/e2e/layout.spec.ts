@@ -33,6 +33,70 @@ for (const [path, loaded] of pages) {
 	});
 }
 
+for (const [path, loaded] of pages) {
+	test(`${path} keeps to the scale: cards’ room, controls’ heights, text’s sizes, no margins`, async ({
+		page
+	}) => {
+		await page.goto(path);
+		await expect(loaded(page)).toBeVisible();
+		const off = await page.evaluate(() => {
+			const probe = document.createElement('div');
+			document.body.append(probe);
+			/** A token's length, in px. */
+			const px = (token: string) => {
+				probe.style.width = `var(${token})`;
+				return parseFloat(getComputedStyle(probe).width);
+			};
+			const pair = (size: string) => `${px(`--text-${size}`)}/${px(`--leading-${size}`)}`;
+			const texts = new Set(['xs', 'sm', 'base', 'lg', 'xl', '2xl', 'mono'].map(pair));
+			const card = px('--card-padding');
+			const controls = new Set([px('--control-height'), px('--control-height-sm')]);
+			probe.remove();
+
+			const shown = (e: Element) => {
+				const r = e.getBoundingClientRect();
+				return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden';
+			};
+			const name = (e: Element) =>
+				[e.tagName.toLowerCase(), ...[...e.classList].filter((c) => !c.startsWith('svelte-'))].join(
+					'.'
+				);
+			const out: string[] = [];
+			const all = [...document.querySelectorAll('body *')].filter(shown);
+
+			for (const e of document.querySelectorAll('.card.normal')) {
+				const s = getComputedStyle(e);
+				const sides = [s.paddingTop, s.paddingRight, s.paddingBottom, s.paddingLeft];
+				if (sides.some((p) => parseFloat(p) !== card)) out.push(`${name(e)} padding ${sides}`);
+			}
+			const fields = '.button, .input input, button[popovertarget^="select-"]';
+			for (const e of document.querySelectorAll(fields)) {
+				const h = e.getBoundingClientRect().height;
+				if (shown(e) && !controls.has(h)) out.push(`${name(e)} height ${h}`);
+			}
+			for (const e of all) {
+				// Lines written in a block of their own: code and keys take the size around them.
+				if (e.closest('svg, code, kbd, .sr-only, .cm-editor')) continue;
+				if (![...e.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim())) continue;
+				const s = getComputedStyle(e);
+				const text = `${parseFloat(s.fontSize)}/${parseFloat(s.lineHeight)}`;
+				// A line trimmed to its letters is as tall as its size.
+				if (!texts.has(text) && s.lineHeight !== s.fontSize) out.push(`${name(e)} text ${text}`);
+			}
+			// The space between blocks is what holds them: no margin above or below, but one pulled
+			// past a padding, or a popover's from what opens it.
+			for (const e of all) {
+				if (e.matches('[popover], .dropdown hr') || e.closest('.cm-editor')) continue;
+				const s = getComputedStyle(e);
+				if (parseFloat(s.marginTop) > 0 || parseFloat(s.marginBottom) > 0)
+					out.push(`${name(e)} margin ${s.marginTop} ${s.marginBottom}`);
+			}
+			return [...new Set(out)];
+		});
+		expect(off).toEqual([]);
+	});
+}
+
 /** The distance between the centers of inner and outer, on each axis. */
 async function offCenter(inner: Locator, outer: Locator) {
 	const a = (await inner.boundingBox())!;
@@ -365,6 +429,7 @@ test('a title card’s buttons fold only when they no longer fit, and leave thei
 				room:
 					c.getBoundingClientRect().right -
 					parseFloat(s.paddingRight) -
+					parseFloat(s.borderRightWidth) -
 					(line.getBoundingClientRect().right + cutBy + 32),
 				cut: title.scrollWidth > title.clientWidth,
 				// What the title and the facts leave unused beside the menu, once folded.

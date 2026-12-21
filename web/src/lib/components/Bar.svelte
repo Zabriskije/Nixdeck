@@ -22,7 +22,7 @@
 	.track {
 		display: grid;
 		flex: 1;
-		min-width: 2rem;
+		min-width: var(--space-8);
 		overflow: hidden;
 		background: var(--color-muted-bg);
 	}

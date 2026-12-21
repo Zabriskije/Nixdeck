@@ -247,8 +247,11 @@
 		padding: var(--card-padding) var(--card-padding) 0;
 	}
 
+	/* As wide as its longest choice. */
 	.since {
-		width: 11.5rem;
+		--since-width: 11.5rem;
+
+		width: var(--since-width);
 	}
 
 	.frame {
@@ -299,11 +302,12 @@
 		display: flex;
 		align-items: center;
 		gap: var(--space-3);
-		margin-top: var(--space-2);
-		padding: var(--space-1-5) var(--card-padding);
+		/* Apart from the line above. */
+		padding: calc(var(--space-2) + var(--space-1-5)) var(--card-padding) var(--space-1-5);
 		color: var(--color-muted);
 		font-family: var(--font-sans);
 		font-size: var(--text-xs);
+		line-height: var(--leading-xs);
 		font-weight: 500;
 
 		&::after {
@@ -315,7 +319,7 @@
 
 		&:first-child,
 		.edge + & {
-			margin-top: 0;
+			padding-top: var(--space-1-5);
 		}
 	}
 
@@ -327,6 +331,7 @@
 		color: var(--color-muted);
 		font-family: var(--font-sans);
 		font-size: var(--text-xs);
+		line-height: var(--leading-xs);
 	}
 
 	.time {
@@ -375,6 +380,7 @@
 		color: var(--color-muted);
 		font-family: var(--font-sans);
 		font-size: var(--text-sm);
+		line-height: var(--leading-sm);
 	}
 
 	.frame :global(.latest) {

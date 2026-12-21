@@ -89,7 +89,7 @@
 </button>
 <div
 	bind:this={list}
-	class="list popover"
+	class="list popover dropdown"
 	id="select-{uid}"
 	popover="auto"
 	role="listbox"
@@ -102,7 +102,7 @@
 	{#each options as [v, text, off] (v)}
 		<button
 			type="button"
-			class="item popover-item"
+			class="popover-item"
 			role="option"
 			disabled={off}
 			aria-selected={v === value}
@@ -130,6 +130,7 @@
 		background: var(--color-bg);
 		color: var(--color-text);
 		font-size: var(--text-sm);
+		line-height: var(--leading-sm);
 		text-align: start;
 
 		&:focus-visible {
@@ -170,18 +171,8 @@
 	}
 
 	.list {
-		inset: auto;
-		top: anchor(bottom);
 		left: anchor(left);
 		width: anchor-size(width);
-		margin-top: var(--space-1);
-		position-try-fallbacks: flip-block;
-	}
-
-	.item {
-		gap: var(--space-2);
-		padding: var(--space-1-5) var(--item-inset);
-		font-size: var(--text-sm);
 	}
 
 	.option {
@@ -195,7 +186,7 @@
 	/* Kept by every option, so the list is as wide whichever is chosen. */
 	.check {
 		display: inline-flex;
-		width: 1rem;
+		width: var(--icon-size);
 		margin-inline-start: auto;
 
 		:global(.icon) {

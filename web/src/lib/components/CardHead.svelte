@@ -10,8 +10,7 @@
 		children,
 		tools,
 		class: className = '',
-		level = 2,
-		flush = false
+		level = 2
 	}: {
 		title: string;
 		/** What sits apart from the tools, before them: a count, a lone button. */
@@ -21,13 +20,11 @@
 		class?: string;
 		/** 4 for a part of a card, under its own title. */
 		level?: 2 | 4;
-		/** No space below: what holds it spaces it. */
-		flush?: boolean;
 	} = $props();
 </script>
 
-<div class="card-head {className}" class:controls={children || tools} class:flush>
-	<svelte:element this={`h${level}`} class="title" class:part={level === 4}
+<div class="card-head {className}" class:controls={children || tools}>
+	<svelte:element this={`h${level}`} class="title card-title" class:part={level === 4}
 		><Tooltip whole={title}><span class="trim-text ellipsis">{title}</span></Tooltip
 		></svelte:element
 	>
@@ -41,11 +38,6 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-3) var(--space-8);
-		margin-bottom: var(--space-4);
-	}
-
-	.flush {
-		margin-bottom: 0;
 	}
 
 	.title {
@@ -54,14 +46,11 @@
 		align-items: center;
 		min-width: 0;
 		margin-inline-end: auto;
-		font-size: var(--text-2xl);
-		font-weight: 600;
-		line-height: 1;
-		letter-spacing: -0.025em;
 	}
 
 	.part {
 		font-size: var(--text-lg);
+		line-height: 1;
 		font-weight: 500;
 		letter-spacing: normal;
 	}
@@ -72,7 +61,7 @@
 	}
 
 	.card-head :global(.filter) {
-		width: 20rem;
+		width: var(--width-xs);
 	}
 
 	/* Narrow, the tools take a line of their own: the filter first, taking the room the

@@ -86,9 +86,11 @@
 	tabindex="-1"
 >
 	<form onsubmit={confirm}>
-		<h2 {id}><CodeText text={title} /></h2>
-		{#if text}<p><CodeText {text} /></p>{/if}
-		{#if children}<div class="fields">{@render children()}</div>{/if}
+		<header>
+			<h2 {id}><CodeText text={title} /></h2>
+			{#if text}<p><CodeText {text} /></p>{/if}
+		</header>
+		{#if children}<div class="form">{@render children()}</div>{/if}
 		<div class="buttons">
 			{#if extra}<span class="extra">{@render extra()}</span>{/if}
 			<Button variant="outline" onclick={() => (open = false)} label="Cancel" />
@@ -106,7 +108,7 @@
 		inset-block: 40% auto;
 		translate: 0 -40%;
 		max-height: calc(100dvh - var(--space-8));
-		width: min(24rem, calc(100vw - 2rem));
+		width: min(var(--width-sm), calc(100vw - var(--space-8)));
 		padding: var(--card-padding);
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius);
@@ -126,26 +128,34 @@
 		}
 	}
 
+	/* Its title with its text, its fields, its buttons. */
+	form {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-4);
+	}
+
+	header {
+		display: grid;
+		gap: var(--space-2);
+	}
+
 	h2 {
 		font-size: var(--text-lg);
 		font-weight: 600;
+		line-height: var(--leading-lg);
 	}
 
 	p {
-		margin-top: var(--space-2);
 		color: var(--color-muted);
 		font-size: var(--text-sm);
-	}
-
-	.fields {
-		margin-top: var(--space-4);
+		line-height: var(--leading-sm);
 	}
 
 	.buttons {
 		display: flex;
 		justify-content: end;
 		gap: var(--space-2);
-		margin-top: var(--space-6);
 	}
 
 	.extra {

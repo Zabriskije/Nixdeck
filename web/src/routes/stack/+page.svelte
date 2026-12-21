@@ -503,9 +503,9 @@
 		min-width: 0;
 	}
 
-	/* Above the files, apart from them, as wide as its label. */
+	/* Above the files, as wide as its label. */
 	:global(.new-file) {
-		margin-bottom: var(--space-2);
+		align-self: start;
 	}
 
 	.file {
@@ -514,13 +514,14 @@
 		gap: var(--space-4);
 	}
 
+	/* As wide as its longest choice. */
 	.state {
-		width: 9rem;
+		--state-width: 9rem;
+
+		width: var(--state-width);
 	}
 
 	:global(.edit-file) {
-		display: flex;
 		position: relative;
-		flex-direction: column;
 	}
 </style>

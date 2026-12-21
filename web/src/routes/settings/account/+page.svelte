@@ -114,9 +114,11 @@
 			<tbody>
 				{#each list ?? [] as s (s.id)}
 					<tr>
-						<td class="browser">
-							{s.browser}
-							{#if s.current}<span class="badge">This browser</span>{/if}
+						<td>
+							<span class="browser"
+								>{s.browser}{#if s.current}<span class="pill pill-text">This browser</span
+									>{/if}</span
+							>
 						</td>
 						<td>{s.ip}</td>
 						<td>{day(s.created)}</td>
@@ -152,7 +154,7 @@
 		{/snippet}
 
 		{#if session.auth !== 'declared'}
-			<form class="change stack" novalidate onsubmit={change}>
+			<form class="change form" novalidate onsubmit={change}>
 				<div class="field">
 					<label class="sr-only" for="current-password">Current password</label>
 					<Input
@@ -195,7 +197,6 @@
 
 <style>
 	.change {
-		gap: var(--space-2-5);
 		max-width: var(--form-width);
 	}
 
@@ -205,27 +206,10 @@
 		gap: var(--space-4);
 	}
 
-	td {
-		white-space: nowrap;
-	}
-
 	.browser {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-2);
 		font-weight: 500;
-	}
-
-	.badge {
-		margin-inline-start: var(--space-2);
-		padding: var(--space-0-5) var(--space-2);
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-full);
-		color: var(--color-muted);
-		font-size: var(--text-xs);
-		font-weight: 500;
-	}
-
-	.actions {
-		width: 1%;
-		padding-inline-end: var(--space-3);
-		text-align: end;
 	}
 </style>

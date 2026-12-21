@@ -17,19 +17,19 @@
 		display: inline-flex;
 		flex: none;
 		align-items: center;
-		width: 2.75rem;
+		width: var(--space-11);
 		height: var(--space-6);
 		margin: 0;
 		padding: 0;
 		border: 2px solid transparent;
-		border-radius: 999px;
+		border-radius: var(--radius-full);
 		background: var(--color-input);
 		cursor: pointer;
 		transition: background-color var(--duration-default);
 
 		&::before {
 			content: '';
-			width: 1.25rem;
+			width: var(--space-5);
 			height: var(--space-5);
 			border-radius: 50%;
 			background: var(--color-bg);
