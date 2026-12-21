@@ -1,4 +1,4 @@
-# `sysdeck.lib.containers ./folder`: a module that imports every `.nix` file of the folder, but
+# `sysdeck.lib.stacks ./folder`: a module that imports every `.nix` file of the folder, but
 # those sysdeck.json disables, keeps the containers of the Manual ones from starting at boot, and
 # tells the app the folder. sysdeck.json, written by the app, names files of the folder:
 #   { "disabled": [ "file.nix" ], "manual": [ "file.nix" ] }
@@ -46,7 +46,7 @@ in
   _file = "sysdeck containers";
   imports = map (name: dir + "/${name}") imported;
 
-  services.sysdeck.containersDir = dir;
+  services.sysdeck.stacksDir = dir;
   # A group stays off at boot only with both: its containers start at boot on their own too.
   virtualisation.oci-containers.containers = lib.genAttrs (lib.concatMap (d: d.containers) found) (_: {
     autoStart = lib.mkForce false;

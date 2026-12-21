@@ -1,5 +1,5 @@
 # Editing the folder's files and states and rebuilding, as the module sets it up with
-# `sysdeck.lib.containers`: the app runs as the folder's owner and starts the rebuild through
+# `sysdeck.lib.stacks`: the app runs as the folder's owner and starts the rebuild through
 # polkit. The rebuild here only writes a line, or
 # fails when asked to: a real one needs the flake on the machine.
 self:
@@ -17,7 +17,7 @@ in
         self.nixosModules.default
         # On disk at /srv/repo/nix/tests/folder: copied there below, in a git repository whose
         # flake is in a subfolder of it.
-        (self.lib.containers ./folder)
+        (self.lib.stacks ./folder)
       ];
       users.users.alice.isNormalUser = true;
       services.sysdeck = {

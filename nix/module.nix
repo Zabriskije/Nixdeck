@@ -48,10 +48,10 @@ let
     else
       cfg.passwordHashFile;
 
-  manages = cfg.containersDir != null;
+  manages = cfg.stacksDir != null;
   # The user the app runs as: the folder's owner when it edits files there, else one of its own.
   user = if manages then cfg.user else "sysdeck";
-  # The definitions in the configuration's files, but those of `sysdeck.lib.containers` itself
+  # The definitions in the configuration's files, but those of `sysdeck.lib.stacks` itself
   # (Manual).
   definitions = opt: lib.filter (d: d.file != "sysdeck containers") opt.definitionsWithLocations;
   ociDefs = definitions options.virtualisation.oci-containers.containers;
@@ -67,11 +67,11 @@ let
       inFlake = builtins.match "${builtins.storeDir}/[^/]+/(.*)" (toString path);
     in
     if inFlake == null then null else lib.head inFlake;
-  dir = inSource cfg.containersDir;
+  dir = inSource cfg.stacksDir;
   # Compared whole: another copy in the store (nixpkgs') has paths of the same shape.
-  inFolder = file: lib.hasPrefix "${toString cfg.containersDir}/" file;
+  inFolder = file: lib.hasPrefix "${toString cfg.stacksDir}/" file;
   # A file of the folder by its name there, when it is one.
-  folderName = file: if file != null && inFolder file then lib.removePrefix "${toString cfg.containersDir}/" file else null;
+  folderName = file: if file != null && inFolder file then lib.removePrefix "${toString cfg.stacksDir}/" file else null;
   # The file of the folder each container is declared in, the first when more.
   unitFiles = lib.filterAttrs (_: file: file != null) (
     lib.mapAttrs' (
@@ -89,7 +89,7 @@ let
   # state: a container alone, or a group (a target with its containers, all in the file). When
   # not, what stops it, with the names to show.
   imported =
-    file: inFolder file && !(lib.hasInfix "/" (lib.removePrefix "${toString cfg.containersDir}/" file));
+    file: inFolder file && !(lib.hasInfix "/" (lib.removePrefix "${toString cfg.stacksDir}/" file));
   folderFiles = lib.unique (lib.filter imported (map (d: toString d.file) (ociDefs ++ targetDefs)));
   describe =
     file:
@@ -306,13 +306,13 @@ in
       '';
     };
 
-    containersDir = lib.mkOption {
+    stacksDir = lib.mkOption {
       type = lib.types.nullOr lib.types.path;
       default = null;
       internal = true;
       description = ''
         The folder whose containers the app may edit and apply, set by importing
-        `sysdeck.lib.containers ./folder` (the folder inside the flake). It imports every `.nix`
+        `sysdeck.lib.stacks ./folder` (the folder inside the flake). It imports every `.nix`
         file there, and the app edits them, and the state of those it can read. Without
         it, the app only shows and runs the containers. Needs `user` and `flake`.
       '';
@@ -323,7 +323,7 @@ in
       default = null;
       example = "alice";
       description = ''
-        With `sysdeck.lib.containers`: the user the app runs as, the folder's owner, so the files it writes
+        With `sysdeck.lib.stacks`: the user the app runs as, the folder's owner, so the files it writes
         stay theirs. That user can then also start, stop and restart the containers and rebuild
         the system without a password, as the app can.
       '';
@@ -333,7 +333,7 @@ in
       type = lib.types.nullOr lib.types.str;
       default = null;
       example = "/home/alice/nixos";
-      description = "With `sysdeck.lib.containers`: the folder of the flake to rebuild the system from.";
+      description = "With `sysdeck.lib.stacks`: the folder of the flake to rebuild the system from.";
     };
 
     dataDir = lib.mkOption {
@@ -341,7 +341,7 @@ in
       default = "/srv";
       example = "/home/alice/containers";
       description = ''
-        With `sysdeck.lib.containers`: where a Docker Compose file converted in the app puts its
+        With `sysdeck.lib.stacks`: where a Docker Compose file converted in the app puts its
         containers' data. Its relative paths start from `<dataDir>/<project>`, the project being
         the file's `name`, or else the Nix file's.
       '';
@@ -372,7 +372,7 @@ in
       }
       {
         assertion = !manages || (cfg.user != null && cfg.flake != null);
-        message = "services.sysdeck: sysdeck.lib.containers needs services.sysdeck.user and services.sysdeck.flake: the user who owns the folder, and the flake's folder.";
+        message = "services.sysdeck: sysdeck.lib.stacks needs services.sysdeck.user and services.sysdeck.flake: the user who owns the folder, and the flake's folder.";
       }
       {
         assertion = lib.hasPrefix "/" cfg.dataDir;
@@ -384,7 +384,7 @@ in
       }
       {
         assertion = !manages || dir != null;
-        message = "services.sysdeck: the folder given to sysdeck.lib.containers is not inside the flake: pass it as a path from a file of the flake, like ./containers.";
+        message = "services.sysdeck: the folder given to sysdeck.lib.stacks is not inside the flake: pass it as a path from a file of the flake, like ./stacks.";
       }
       {
         assertion = cfg.passwordHash == null || lib.hasPrefix "$argon2id$" cfg.passwordHash;
@@ -480,7 +480,7 @@ in
               ++ lib.optionals manages [
                 "-flake"
                 cfg.flake
-                "-containers-dir"
+                "-stacks-dir"
                 dir
                 "-files"
                 (pkgs.writeText "sysdeck-files.json" (builtins.toJSON files))

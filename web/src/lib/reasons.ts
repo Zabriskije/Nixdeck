@@ -9,7 +9,7 @@ export type CardNotice = { text: string; tone: 'warn' | 'file' | 'info' };
 
 const code = (name: string) => `\`${name}\``;
 
-export const outside = 'Not managed by Sysdeck: declared outside the stack folder.';
+export const outside = 'Not managed by Sysdeck: declared outside the stacks folder.';
 
 export function unmanaged(u: Unmanaged): string {
 	const container = code(u.container ?? '');
@@ -17,12 +17,12 @@ export function unmanaged(u: Unmanaged): string {
 		case 'conditional':
 			return `Uses ${code(u.mk ?? 'mkIf')}: Sysdeck can't tell which containers it declares. Declare them plainly.`;
 		case 'shared':
-			return `${container} is also declared ${u.file ? `in ${code(u.file)}` : 'outside the stack folder'}: rename one, or remove it from a file.`;
+			return `${container} is also declared ${u.file ? `in ${code(u.file)}` : 'outside the stacks folder'}: rename one, or remove it from a file.`;
 		case 'dependsOutside': {
 			const needs = code(u.needs ?? '');
 			return u.file
 				? `${container} needs ${needs}, in ${code(u.file)}: put them in one file, as a group.`
-				: `${container} needs ${needs}, declared outside the stack folder: move ${needs} into this file.`;
+				: `${container} needs ${needs}, declared outside the stacks folder: move ${needs} into this file.`;
 		}
 		case 'groups':
 			return 'Has more than one group (target): split them into files.';
@@ -35,7 +35,7 @@ export function unmanaged(u: Unmanaged): string {
 
 export function neededBy(dependents: Dependent[], deleting = false): string {
 	const names = dependents.map(
-		(d) => `${code(d.name)} (${d.file ? code(d.file) : 'outside the stack folder'})`
+		(d) => `${code(d.name)} (${d.file ? code(d.file) : 'outside the stacks folder'})`
 	);
 	return `Needed by ${names.join(', ')}: ${deleting ? 'deleting it' : 'Disabled'} would break the rebuild.`;
 }

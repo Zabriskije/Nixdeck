@@ -13,7 +13,7 @@ describe('unmanaged', () => {
 			'`web` is also declared in `caddy.nix`: rename one, or remove it from a file.'
 		);
 		expect(unmanaged({ reason: 'shared', container: 'web' })).toBe(
-			'`web` is also declared outside the stack folder: rename one, or remove it from a file.'
+			'`web` is also declared outside the stacks folder: rename one, or remove it from a file.'
 		);
 	});
 
@@ -22,7 +22,7 @@ describe('unmanaged', () => {
 			unmanaged({ reason: 'dependsOutside', container: 'web', needs: 'db', file: 'db.nix' })
 		).toBe('`web` needs `db`, in `db.nix`: put them in one file, as a group.');
 		expect(unmanaged({ reason: 'dependsOutside', container: 'web', needs: 'db' })).toBe(
-			'`web` needs `db`, declared outside the stack folder: move `db` into this file.'
+			'`web` needs `db`, declared outside the stacks folder: move `db` into this file.'
 		);
 	});
 });
@@ -30,7 +30,7 @@ describe('unmanaged', () => {
 describe('neededBy', () => {
 	it('names each container needing the file, with where it is', () => {
 		expect(neededBy([{ name: 'app', file: 'app.nix' }, { name: 'jellyfin' }])).toBe(
-			'Needed by `app` (`app.nix`), `jellyfin` (outside the stack folder): Disabled would break the rebuild.'
+			'Needed by `app` (`app.nix`), `jellyfin` (outside the stacks folder): Disabled would break the rebuild.'
 		);
 	});
 });

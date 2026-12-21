@@ -96,7 +96,7 @@
 				>
 			</Tooltip>
 			<!-- Without a file, still there, so the rows' buttons stay in line. -->
-			<Tooltip text={file ? 'Edit' : 'Not in the stack folder'}>
+			<Tooltip text={file ? 'Edit' : 'Not in the stacks folder'}>
 				<Button
 					variant="ghost"
 					size="small-square"

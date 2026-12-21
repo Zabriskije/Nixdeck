@@ -37,7 +37,7 @@
 		DeleteIcon,
 		NewFileIcon,
 		RebuildIcon,
-		StackFolderIcon,
+		StacksFolderIcon,
 		UndoIcon
 	} from '#lib/icons.ts';
 	import { live } from '#lib/live.svelte.ts';
@@ -279,7 +279,7 @@
 	const pageFacts = $derived.by((): Fact[] => {
 		const facts: Fact[] = [];
 		if (files.folder)
-			facts.push({ icon: StackFolderIcon, value: files.folder.folder, label: 'Stack folder' });
+			facts.push({ icon: StacksFolderIcon, value: files.folder.folder, label: 'Stacks folder' });
 		if (run?.state === 'failed')
 			facts.push({
 				icon: WarnIcon,

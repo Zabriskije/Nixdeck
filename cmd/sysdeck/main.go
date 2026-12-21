@@ -56,9 +56,9 @@ func main() {
 	proxyUsers := flag.String("proxy-users", "", "with -auth proxy, the users let in, comma separated; empty: anyone the proxy lets through")
 	proxyLogout := flag.String("proxy-logout", "", "with -auth proxy, the `URL` of the proxy's page to sign out")
 	trusted := flag.String("trusted-proxies", "127.0.0.1,::1", "the proxies in front, comma separated addresses and networks (172.17.0.0/16): only from them is X-Forwarded-For believed")
-	containersDir := flag.String("containers-dir", "", "`folder` of the containers' Nix files the app may edit and apply, from where the flake's copy in the store starts; empty: none (the NixOS module sets it)")
+	stacksDir := flag.String("stacks-dir", "", "`folder` of the containers' Nix files the app may edit and apply, from where the flake's copy in the store starts; empty: none (the NixOS module sets it)")
 	files := flag.String("files", "", "`file` naming each editable container's Nix file, a JSON object from service to file; the NixOS module writes it")
-	flake := flag.String("flake", "", "`folder` of the flake the system is built from, which -containers-dir and -files are in")
+	flake := flag.String("flake", "", "`folder` of the flake the system is built from, which -stacks-dir and -files are in")
 	dataDir := flag.String("data-dir", "/srv", "`folder` a Compose file converted in the editor puts its data in: its relative paths start from <folder>/<project>; the NixOS module sets it")
 	backend := flag.String("backend", "docker", "the containers' engine, docker or podman, as virtualisation.oci-containers.backend; the NixOS module sets it")
 	stateDir := flag.String("state-dir", "", "`folder` the app keeps its data in, so sign-ins and a password chosen in the browser outlive a restart")
@@ -100,8 +100,8 @@ func main() {
 		slog.Warn("no password set: open http://" + *listen + " and enter code " + gate.Code())
 	}
 
-	if (*containersDir == "") != (*files == "") || (*containersDir == "") != (*flake == "") {
-		slog.Error(meta.Name + " stopped: -containers-dir, -files and -flake go together")
+	if (*stacksDir == "") != (*files == "") || (*stacksDir == "") != (*flake == "") {
+		slog.Error(meta.Name + " stopped: -stacks-dir, -files and -flake go together")
 		os.Exit(1)
 	}
 	if !slices.Contains([]string{"", "stopped", "denied", "failed"}, *demoEngine) || (*demoEngine != "" && !*demo) {
@@ -130,7 +130,7 @@ func main() {
 		listen: *listen, demo: *demo, demoEngine: *demoEngine,
 		units: list(*units), groups: list(*groups), needs: parseNeeds(*needs),
 		images: parseImages(*imageList), built: list(*built), logins: registryLogins, alerts: declared,
-		flake: *flake, containersDir: *containersDir, files: *files, stateDir: *stateDir,
+		flake: *flake, stacksDir: *stacksDir, files: *files, stateDir: *stateDir,
 		compose: compose.Options{DataDir: *dataDir, Backend: *backend},
 	}
 	if err := run(cfg, gate, proxies, proxyAuth); err != nil {
@@ -149,17 +149,17 @@ const (
 
 // config is what the flags say.
 type config struct {
-	listen, demoEngine          string
-	demo                        bool
-	units, groups               []string
-	needs                       map[string][]string
-	images                      map[string]string
-	built                       []string
-	logins                      []containers.Login
-	alerts                      []alerts.Declared
-	flake, containersDir, files string
-	stateDir                    string
-	compose                     compose.Options
+	listen, demoEngine      string
+	demo                    bool
+	units, groups           []string
+	needs                   map[string][]string
+	images                  map[string]string
+	built                   []string
+	logins                  []containers.Login
+	alerts                  []alerts.Declared
+	flake, stacksDir, files string
+	stateDir                string
+	compose                 compose.Options
 }
 
 // parseImages reads -images: unit=image, comma separated.
@@ -259,8 +259,8 @@ func run(cfg config, gate *auth.Gate, proxies server.Proxies, proxyAuth *server.
 		}
 		defer func() { _ = bus.Close() }()
 		units = bus
-		if cfg.containersDir != "" {
-			dir, err := nixos.NewFiles(nixos.SourceRoot(ctx, cfg.flake), cfg.containersDir, cfg.files, nixos.GitCLI{})
+		if cfg.stacksDir != "" {
+			dir, err := nixos.NewFiles(nixos.SourceRoot(ctx, cfg.flake), cfg.stacksDir, cfg.files, nixos.GitCLI{})
 			if err != nil {
 				return err
 			}

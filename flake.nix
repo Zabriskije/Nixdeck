@@ -23,8 +23,8 @@
 
       nixosModules.default = import ./nix/module.nix self;
 
-      # `imports = [ (sysdeck.lib.containers ./folder) ];`: the containers the app may edit.
-      lib.containers = import ./nix/containers.nix;
+      # `imports = [ (sysdeck.lib.stacks ./folder) ];`: the containers the app may edit.
+      lib.stacks = import ./nix/stacks.nix;
 
       # NixOS VM tests: `just test-vm`.
       checks = forSystems linux (pkgs: {

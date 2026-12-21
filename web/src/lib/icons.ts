@@ -60,7 +60,7 @@ export { default as SettingsIcon } from '~icons/lucide/settings';
 export { default as SignInIcon } from '~icons/lucide/log-in';
 export { default as SignOutIcon } from '~icons/lucide/log-out';
 export { default as SortIcon } from '~icons/lucide/arrow-up-down';
-export { default as StackFolderIcon } from '~icons/lucide/folder-root';
+export { default as StacksFolderIcon } from '~icons/lucide/folder-root';
 export { default as StackIcon } from '~icons/lucide/boxes';
 export { default as StartIcon } from '~icons/lucide/play';
 export { default as StopIcon } from '~icons/lucide/square';
