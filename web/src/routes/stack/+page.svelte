@@ -278,7 +278,8 @@
 
 	const pageFacts = $derived.by((): Fact[] => {
 		const facts: Fact[] = [];
-		if (files.folder) facts.push({ icon: StackFolderIcon, value: files.folder.folder });
+		if (files.folder)
+			facts.push({ icon: StackFolderIcon, value: files.folder.folder, label: 'Stack folder' });
 		if (run?.state === 'failed')
 			facts.push({
 				icon: WarnIcon,
@@ -292,24 +293,20 @@
 
 	const fileFacts = $derived.by((): Fact[] => {
 		if (!file) return [];
-		const facts: Fact[] = [{ icon: ContainerFileIcon, value: file.name, label: file.path }];
+		const facts: Fact[] = [{ icon: ContainerFileIcon, value: file.name, label: 'Nix file' }];
 		// What runs it, once built: a group's target, or a container's service.
 		if (file.built && file.group)
 			facts.push({ icon: ContainerMultiIcon, value: `${file.group}.target`, label: 'Group' });
-		else if (file.built && file.units.length === 1) {
-			const unit = file.units[0];
-			facts.push({
-				icon: ContainerIcon,
-				value: unit,
-				label: live.units.get(unit)?.description || 'Service'
-			});
-		} else {
+		else if (file.built && file.units.length === 1)
+			facts.push({ icon: ContainerIcon, value: file.units[0], label: 'Service' });
+		else {
 			const names = file.containers;
 			// One container named as the file is the title already.
 			if (names.length > 1 || (names.length === 1 && names[0] !== fileTitle(file.name)))
 				facts.push({
 					icon: names.length > 1 ? ContainerMultiIcon : ContainerIcon,
-					value: names.join(', ')
+					value: names.join(', '),
+					label: names.length > 1 ? 'Containers' : 'Container'
 				});
 		}
 		return facts;
