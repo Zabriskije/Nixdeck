@@ -14,7 +14,8 @@ const negative = (value) => /(^|[\s(,])-(?!-)|calc\(\s*-/.test(value);
 const rule = (on) => (root, result) => {
 	if (!on || shared(root.source?.input.file ?? '')) return;
 	root.walkDecls((decl) => {
-		const fits = /^text-box/.test(decl.prop) || (/^margin/.test(decl.prop) && negative(decl.value));
+		const fits =
+			decl.prop.startsWith('text-box') || (decl.prop.startsWith('margin') && negative(decl.value));
 		if (!fits) return;
 		stylelint.utils.report({
 			ruleName: name,

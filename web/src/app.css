@@ -281,6 +281,11 @@ hr {
 	white-space: nowrap;
 }
 
+/* A pill is as tall as its line: text in it keeps its leading, trimmed elsewhere or not. */
+.pill-text :is(.trim-text, .trim-text-x) {
+	text-box: normal;
+}
+
 /* A button over a card's top end corner, its icon on the card's padding. The card is the
    positioned one. */
 .card-corner {

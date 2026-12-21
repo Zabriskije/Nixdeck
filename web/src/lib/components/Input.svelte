@@ -50,6 +50,8 @@
 		--pad-end: var(--field-inset);
 		/* How far what is drawn at the end sits from the field's edge. */
 		--end-inset: var(--space-1);
+		/* As tall as what is drawn at the end may be, as far from the top and bottom as from the end. */
+		--end-height: calc(var(--control-height) - 2 * var(--end-inset));
 		position: relative;
 		/* Narrower than a field's own width, when its place is. */
 		min-width: 0;

@@ -207,6 +207,74 @@
 	};
 	const memoryTotal = $derived(live.stats?.system.memoryTotal ?? 0);
 
+	let held = $state<HTMLElement>();
+	/** The name column's whole width, and the frame's sides, measured. */
+	let nameWidth = 0;
+
+	/** Each step on top of those before it: the bars go, CPU and Memory as wide as their header;
+	 *  then the columns, the least telling first; then the actions fold into their menu. */
+	const steps = ['figures', 'disk', 'net', 'memory', 'cpu', 'actions'];
+
+	/** Each column as wide as what it holds, unclipped: the name's, and CPU's and Memory's without
+	 *  their bars. */
+	function measure() {
+		if (!held) return;
+		const table = held.querySelector('table')!;
+		held.dataset.fit = '';
+		held.dataset.measure = '';
+		const width = (e: Element) => e.getBoundingClientRect().width;
+		const head = (col: string) => width(table.querySelector(`th.col-${col}`)!);
+		const figure = (col: string) => {
+			const cells = [...table.querySelectorAll(`td.col-${col}`)];
+			const start = cells.length ? parseFloat(getComputedStyle(cells[0]).paddingInlineStart) : 0;
+			const labels = cells.flatMap((c) => [...c.querySelectorAll('.label')].map(width));
+			return Math.max(head(col), ...labels.map((w) => w + start));
+		};
+		const frame = getComputedStyle(table.parentElement!);
+		const sides = parseFloat(frame.borderLeftWidth) + parseFloat(frame.borderRightWidth);
+		nameWidth = head('name');
+		held.style.setProperty('--name', `${nameWidth + sides}px`);
+		held.style.setProperty('--cpu-figure', `${figure('cpu')}px`);
+		held.style.setProperty('--memory-figure', `${figure('memory')}px`);
+		delete held.dataset.measure;
+		fit();
+	}
+
+	/** As the card narrows, the name stays whole while anything else can give way: the first step
+	 *  that leaves it its width. */
+	function fit() {
+		if (!held || !nameWidth) return;
+		const name = held.querySelector('th.col-name')!;
+		const frame = name.closest('table')!.parentElement!;
+		// Measured in fractions of a pixel, a touch under for rounding.
+		for (let n = 0; n <= steps.length; n++) {
+			held.dataset.fit = steps.slice(0, n).join(' ');
+			const whole = name.getBoundingClientRect().width >= nameWidth - 0.5;
+			if (whole && frame.scrollWidth <= frame.clientWidth) return;
+		}
+	}
+
+	$effect(() => {
+		if (!held) return;
+		const table = held.querySelector('table')!;
+		let frame = 0;
+		const later = () => {
+			cancelAnimationFrame(frame);
+			frame = requestAnimationFrame(measure);
+		};
+		measure();
+		const changed = new MutationObserver(later);
+		changed.observe(table, { childList: true, subtree: true, characterData: true });
+		const resized = new ResizeObserver(fit);
+		resized.observe(held);
+		document.fonts.ready.then(measure);
+		return () => {
+			cancelAnimationFrame(frame);
+			changed.disconnect();
+			resized.disconnect();
+		};
+	});
+
 	function toggleSort(key: Key) {
 		sort = { key, desc: sort?.key === key && !sort.desc };
 	}
@@ -286,7 +354,12 @@
 		{/snippet}
 	</CardHead>
 
-	<div class="held" bind:clientHeight={height} style:min-height={filter ? `${unfiltered}px` : null}>
+	<div
+		class="held"
+		bind:this={held}
+		bind:clientHeight={height}
+		style:min-height={filter ? `${unfiltered}px` : null}
+	>
 		<Table
 			class="containers-table {live.units.size > 10 ? 'dense' : ''}"
 			sortable
@@ -403,8 +476,11 @@
 </Card>
 
 <style>
-	:global(.containers) {
+	/* The table's room, for its columns' widths. */
+	.held {
 		container: containers / inline-size;
+		/* The name's whole width with the frame's sides, set by measure(). */
+		--name: 0rem;
 	}
 
 	/* As tall as its icon: beside the title, the title's letters set the line. */
@@ -426,14 +502,12 @@
 		color: var(--color-muted);
 	}
 
-	/* As the card narrows, the name keeps --name-min: first the meters give up their width, down
-	   to the number alone, then the columns go, the least telling first; then the actions fold
-	   into their menu and the name takes what is left. Each step is where the name would go
-	   below its least. */
+	/* Wide, the meters take what the name leaves, between their least with a bar and --meter; the
+	   steps past that are fit()'s, each as data-fit on .held. */
 	:global(.containers-table) {
-		--name-min: 12rem;
 		--meter: 15rem;
-		--meter-min: 10rem;
+		/* A touch over where a meter's bar goes, so rounding never hides it. */
+		--meter-min: calc(8.5rem + var(--cell-start) + var(--space-0-5));
 		--rate: 8.5rem;
 		--actions: 12.5rem;
 		/* Its columns apart by their start alone, the first a touch in from the edge. */
@@ -454,7 +528,7 @@
 	.col-memory {
 		width: clamp(
 			var(--meter-min),
-			(100cqi - var(--name-min) - 2 * var(--rate) - var(--actions)) / 2,
+			(100cqi - var(--name) - 2 * var(--rate) - var(--actions)) / 2,
 			var(--meter)
 		);
 	}
@@ -468,39 +542,36 @@
 		width: var(--actions);
 	}
 
-	/* name-min + 2 meter-min + 2 rate + actions */
-	@container containers (width < 61.5rem) {
-		.col-disk {
-			display: none;
-		}
+	/* Measured: every column as wide as what it holds. */
+	.held:global([data-measure]) :global(table) {
+		table-layout: auto;
+		width: max-content;
 	}
 
-	/* name-min + 2 meter-min + rate + actions */
-	@container containers (width < 53rem) {
-		.col-net {
-			display: none;
-		}
+	.held:global([data-measure]) :global(:is(th, td)) {
+		width: auto;
 	}
 
-	/* name-min + 2 meter-min + actions */
-	@container containers (width < 44.5rem) {
-		.col-memory {
-			display: none;
-		}
-	}
-
-	/* name-min + meter-min + actions */
-	@container containers (width < 34.5rem) {
+	.held:global([data-fit~='figures']) {
 		.col-cpu {
-			display: none;
+			width: var(--cpu-figure);
+		}
+
+		.col-memory {
+			width: var(--memory-figure);
 		}
 	}
 
-	/* name-min + actions: the menu alone is left, as wide as its button and the cell's padding. */
-	@container containers (width < 24.5rem) {
-		.col-actions {
-			width: var(--space-16);
-		}
+	.held:global([data-fit~='disk']) .col-disk,
+	.held:global([data-fit~='net']) .col-net,
+	.held:global([data-fit~='memory']) .col-memory,
+	.held:global([data-fit~='cpu']) .col-cpu {
+		display: none;
+	}
+
+	/* The menu alone, as wide as its button and the cell's padding. */
+	.held:global([data-fit~='actions']) .col-actions {
+		width: var(--space-16);
 	}
 
 	thead {

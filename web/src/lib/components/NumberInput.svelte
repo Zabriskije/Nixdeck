@@ -152,7 +152,7 @@
 		display: grid;
 		grid-template-rows: 1fr 1fr;
 		gap: var(--space-px);
-		height: calc(var(--control-height) - 2 * var(--end-inset));
+		height: var(--end-height);
 	}
 
 	button {

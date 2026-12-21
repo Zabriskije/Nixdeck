@@ -732,3 +732,70 @@ test('a toast’s link sits after its text, the toast within the window', async 
 	}
 	await server.stop(page, other);
 });
+
+test('the containers’ names stay whole until all else has given way, in its order', async ({
+	page
+}) => {
+	await page.goto('/');
+	await expect(page.getByRole('link', { name: 'caddy', exact: true })).toBeVisible();
+	const steps = ['figures', 'disk', 'net', 'memory', 'cpu', 'actions'];
+	let last = -1;
+	for (let width = 1400; width >= 320; width -= 20) {
+		await page.setViewportSize({ width, height: 800 });
+		await page.evaluate(
+			() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+		);
+		const state = await page.locator('.held').evaluate((held) => {
+			const frame = held.querySelector('table')!.parentElement!;
+			const cut = [...held.querySelectorAll('td.col-name .ellipsis')].some(
+				(a) => a.scrollWidth > a.clientWidth
+			);
+			const bars = [...held.querySelectorAll('.meter .bar > *')].some(
+				(b) => b.getClientRects().length
+			);
+			// Without their bars, CPU and Memory are as wide as their header.
+			const slack = ['cpu', 'memory'].map((col) => {
+				const th = held.querySelector<HTMLElement>(`th.col-${col}`)!;
+				if (!th.getClientRects().length) return 0;
+				const button = th.querySelector('.button')!.getBoundingClientRect().width;
+				return (
+					th.getBoundingClientRect().width - button - parseFloat(getComputedStyle(th).paddingLeft)
+				);
+			});
+			return {
+				fit: held.dataset.fit ? held.dataset.fit.split(' ') : [],
+				cut,
+				bars,
+				slack,
+				over: frame.scrollWidth > frame.clientWidth
+			};
+		});
+		const at = `at ${width}px`;
+		expect(state.over, at).toBe(false);
+		// Each step on top of those before it, never back while narrowing.
+		expect(state.fit, at).toEqual(steps.slice(0, state.fit.length));
+		expect(state.fit.length, at).toBeGreaterThanOrEqual(last);
+		last = state.fit.length;
+		if (state.cut) expect(state.fit.length, at).toBe(steps.length);
+		if (!state.fit.length) expect(state.bars, at).toBe(true);
+		else {
+			expect(state.bars, at).toBe(false);
+			for (const s of state.slack) expect(s, at).toBeLessThan(0.5);
+		}
+	}
+	expect(last).toBe(steps.length);
+});
+
+test('a field’s clear button is as far from its end as from its top and bottom', async ({
+	page
+}) => {
+	await page.goto('/');
+	const field = page.getByRole('textbox');
+	await field.fill('caddy');
+	const clear = page.getByRole('button', { name: 'Clear' });
+	const f = (await field.boundingBox())!;
+	const c = (await clear.boundingBox())!;
+	const end = f.x + f.width - (c.x + c.width);
+	expect(c.y - f.y).toBeCloseTo(end, 1);
+	expect(f.y + f.height - (c.y + c.height)).toBeCloseTo(end, 1);
+});

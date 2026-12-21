@@ -115,6 +115,21 @@ test('a rebuild writes the changes, then shows its output and how it ended', asy
 	await rebuild(own).click();
 	await expect(own.getByText('Rebuilding…', { exact: true }).first()).toBeVisible();
 	await rebuilt(own);
+	// Scrolled past its state, the pill that keeps it in view is as tall as any other pill.
+	await own.locator('.rebuild-lines').evaluate((box) => box.scrollTo(0, box.scrollHeight));
+	const pill = own.locator('.log-pill');
+	await expect(pill).toBeVisible();
+	const tall = await pill.evaluate((p) => {
+		const probe = document.createElement('span');
+		probe.className = 'pill pill-text';
+		probe.style.display = 'inline-flex';
+		probe.textContent = 'Today';
+		document.body.append(probe);
+		const own = probe.getBoundingClientRect().height;
+		probe.remove();
+		return { pill: p.getBoundingClientRect().height, own };
+	});
+	expect(tall.pill).toBeCloseTo(tall.own, 1);
 	await own.getByRole('main').getByRole('button', { name: 'Close' }).click();
 	await expect(own.getByText('Rebuilt', { exact: true })).toHaveCount(0);
 	await expect(changed(own, 'caddy')).toHaveCount(0);

@@ -80,8 +80,8 @@
 	.clear {
 		display: grid;
 		place-items: center;
-		width: var(--space-7);
-		height: var(--space-7);
+		width: var(--end-height);
+		height: var(--end-height);
 		border: 0;
 		border-radius: var(--radius-sm);
 		background: transparent;

@@ -79,7 +79,7 @@
 	}
 
 	/* A row as tall as a small button with room around it. */
-	.frame :global(:where(table)) {
+	.frame {
 		--cell-start: var(--space-4);
 		--cell-end: var(--space-4);
 		--cell-edge: var(--space-5);
