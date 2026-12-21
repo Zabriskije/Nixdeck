@@ -24,7 +24,7 @@ func TestAlerts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := New(builtUI, &fakeUnits{}, nil, nil, nil, nil, Nix{}, nil, al)
+	h := New(builtUI, &fakeUnits{}, nil, nil, nil, nil, nil, Nix{}, nil, al)
 
 	rec := post(t, h, "/api/alerts/channels", `{"name":"Phone","service":"telegram","fields":{"token":"123:abc"}}`)
 	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), `"field":"chats"`) {
@@ -63,7 +63,7 @@ func TestAlerts(t *testing.T) {
 }
 
 func TestAlertsAnswerNotFoundWithoutThem(t *testing.T) {
-	h := New(builtUI, &fakeUnits{}, nil, nil, nil, nil, Nix{}, nil, nil)
+	h := New(builtUI, &fakeUnits{}, nil, nil, nil, nil, nil, Nix{}, nil, nil)
 	if rec := get(t, h, "/api/alerts"); rec.Code != http.StatusNotFound {
 		t.Errorf("GET /api/alerts = %d", rec.Code)
 	}
@@ -75,7 +75,7 @@ func TestMutedContainers(t *testing.T) {
 		t.Fatal(err)
 	}
 	units := &fakeUnits{units: []systemd.Unit{{Name: "caddy.service"}, {Name: "web.service"}, {Name: "app.target"}}}
-	h := New(builtUI, units, nil, nil, nil, nil, Nix{}, nil, al)
+	h := New(builtUI, units, nil, nil, nil, nil, nil, Nix{}, nil, al)
 
 	rec := send(t, h, http.MethodPut, "/api/alerts/muted", `{"units":["web.service","caddy.service"],"muted":true}`)
 	if rec.Code != http.StatusOK || strings.TrimSpace(rec.Body.String()) != `["caddy.service","web.service"]` {
@@ -98,7 +98,7 @@ func TestEventsSendTheMuted(t *testing.T) {
 		t.Fatal(err)
 	}
 	units := &fakeUnits{units: []systemd.Unit{sshd}, watch: make(chan systemd.Change)}
-	h := New(builtUI, units, nil, nil, nil, nil, Nix{}, nil, al)
+	h := New(builtUI, units, nil, nil, nil, nil, nil, Nix{}, nil, al)
 	srv := httptest.NewServer(h)
 	defer srv.Close()
 

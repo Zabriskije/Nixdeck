@@ -46,7 +46,7 @@
 		load();
 	}
 
-	if (session.auth !== 'none') {
+	if (session.password) {
 		load();
 		sessionTimeout().then((t) => (timeout = t));
 	}
@@ -93,6 +93,18 @@
 
 {#if session.auth === 'none'}
 	<p class="description">Authentication is disabled in the NixOS configuration.</p>
+{:else if session.auth === 'proxy'}
+	<Section title="Account">
+		{#snippet actions()}
+			{#if session.logout}
+				<Button onclick={() => session.signOut()} label="Sign out"><SignOutIcon /></Button>
+			{/if}
+		{/snippet}
+		{#snippet description()}
+			<p>Signed in as <code>{session.user}</code> via proxy.</p>
+			<p>Sessions and password are managed there.</p>
+		{/snippet}
+	</Section>
 {:else}
 	<Section title="Active Sessions">
 		{#snippet actions()}

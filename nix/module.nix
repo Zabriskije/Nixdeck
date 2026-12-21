@@ -198,6 +198,7 @@ in
     auth = lib.mkOption {
       type = lib.types.enum [
         "password"
+        "proxy"
         "none"
       ];
       default = "password";
@@ -210,8 +211,38 @@ in
         start, delete `/var/lib/private/sysdeck/password` (`/var/lib/sysdeck/password` when it
         edits the containers' files) and restart the service.
 
-        `none`: no sign-in, for a machine where something in front already asks for one (a VPN,
-        an authenticating proxy). Anyone who reaches the app has full control of the containers.
+        `proxy`: the sign-in of the proxy in front (Authelia, Authentik, oauth2-proxy behind
+        Caddy, Traefik or nginx), who passes on the user in a header (`proxyHeader`). The header
+        is believed only from `trustedProxies`, so the proxy must overwrite it, and nothing else
+        there may reach the app: keep `listen` where only the proxy reaches it.
+
+        `none`: no sign-in, for a machine where something in front already asks for one (a VPN).
+        Anyone who reaches the app has full control of the containers.
+      '';
+    };
+
+    proxyHeader = lib.mkOption {
+      type = lib.types.str;
+      default = "Remote-User";
+      description = "With `auth = \"proxy\"`, the header the proxy names the signed-in user in.";
+    };
+
+    proxyUsers = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ ];
+      example = [ "alice" ];
+      description = ''
+        With `auth = "proxy"`, the users let in. Empty, anyone the proxy lets through.
+      '';
+    };
+
+    proxyLogoutUrl = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      example = "https://auth.example.com/logout";
+      description = ''
+        With `auth = "proxy"`, the proxy's page to sign out, which the app's Sign out opens.
+        Unset, the app shows no Sign out.
       '';
     };
 
@@ -224,8 +255,8 @@ in
       example = [ "172.17.0.0/16" ];
       description = ''
         Addresses and networks of the proxies in front of the app. Only from them does the app
-        believe the visitor's address they pass on (`X-Forwarded-For`), since anyone else could
-        write it. For a proxy in a Docker container, add Docker's network.
+        believe the visitor's address they pass on (`X-Forwarded-For`) and, with
+        `auth = "proxy"`, the user, since anyone else could write them. For a proxy in a Docker container, add Docker's network.
       '';
     };
 
@@ -365,7 +396,15 @@ in
       }
       {
         assertion = cfg.auth == "password" || !declared;
-        message = ''services.sysdeck: auth = "none" takes no passwordHash or passwordHashFile.'';
+        message = "services.sysdeck: auth = \"${cfg.auth}\" takes no passwordHash or passwordHashFile.";
+      }
+      {
+        assertion = cfg.auth != "proxy" || cfg.trustedProxies != [ ];
+        message = ''services.sysdeck: auth = "proxy" needs trustedProxies, the proxies the header is believed from.'';
+      }
+      {
+        assertion = cfg.auth == "proxy" || (cfg.proxyUsers == [ ] && cfg.proxyLogoutUrl == null);
+        message = ''services.sysdeck: proxyUsers and proxyLogoutUrl go with auth = "proxy".'';
       }
     ];
 
@@ -426,6 +465,18 @@ in
                 "-password-file"
                 "%d/password"
               ]
+              ++ lib.optionals (cfg.auth == "proxy") (
+                [
+                  "-proxy-header"
+                  cfg.proxyHeader
+                  "-proxy-users"
+                  (lib.concatStringsSep "," cfg.proxyUsers)
+                ]
+                ++ lib.optionals (cfg.proxyLogoutUrl != null) [
+                  "-proxy-logout"
+                  cfg.proxyLogoutUrl
+                ]
+              )
               ++ lib.optionals manages [
                 "-flake"
                 cfg.flake

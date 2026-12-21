@@ -36,6 +36,9 @@ dev-api:
     args=({{demo}} -state-dir bin/dev)
     if [ "${SYSDECK_DEV_PASSWORD:-}" = none ]; then
         args+=(-auth none)
+    elif [ "${SYSDECK_DEV_PASSWORD:-}" = proxy ]; then
+        # Vite sends the user, as a proxy in front would; its sign-out page is this one again.
+        args+=(-auth proxy -proxy-logout /)
     elif [ -n "${SYSDECK_DEV_PASSWORD:-}" ]; then
         # Hashed again only when it changes: a new hash would sign the browser out.
         if [ "$(cat bin/dev/declared.txt 2>/dev/null)" != "$SYSDECK_DEV_PASSWORD" ]; then

@@ -50,8 +50,11 @@ func main() {
 	logins := flag.String("logins", "", "the registries' logins, comma separated (ghcr.io=user=file,...), the file holding the password or token; the NixOS module sets it")
 	alertChannels := flag.String("alert-channels", "", "the channels alerts go to that the configuration declares, comma separated (phone=file,...), the file holding the Shoutrrr URL; the NixOS module sets it")
 	groups := flag.String("groups", "", "the groups' targets, comma separated, which the app may start, stop and restart; the NixOS module sets it")
-	authMode := flag.String("auth", "password", "`password` to sign in with one, or none: anyone who reaches the app has full control of the containers")
+	authMode := flag.String("auth", "password", "`password` to sign in with one, proxy through the one in front (-proxy-header), or none: anyone who reaches the app has full control of the containers")
 	passwordFile := flag.String("password-file", "", "`file` with the password's hash, as hash-password prints it; empty: chosen in the browser")
+	proxyHeader := flag.String("proxy-header", "Remote-User", "with -auth proxy, the `header` the proxy names the signed-in user in, believed only from -trusted-proxies")
+	proxyUsers := flag.String("proxy-users", "", "with -auth proxy, the users let in, comma separated; empty: anyone the proxy lets through")
+	proxyLogout := flag.String("proxy-logout", "", "with -auth proxy, the `URL` of the proxy's page to sign out")
 	trusted := flag.String("trusted-proxies", "127.0.0.1,::1", "the proxies in front, comma separated addresses and networks (172.17.0.0/16): only from them is X-Forwarded-For believed")
 	containersDir := flag.String("containers-dir", "", "`folder` of the containers' Nix files the app may edit and apply, from where the flake's copy in the store starts; empty: none (the NixOS module sets it)")
 	files := flag.String("files", "", "`file` naming each editable container's Nix file, a JSON object from service to file; the NixOS module writes it")
@@ -76,7 +79,21 @@ func main() {
 		slog.Error(meta.Name+" stopped", "error", err)
 		os.Exit(1)
 	}
+	list := func(s string) []string { return strings.FieldsFunc(s, func(r rune) bool { return r == ',' }) }
+	var proxyAuth *server.ProxyAuth
+	if *authMode == "proxy" {
+		if len(proxies) == 0 || strings.TrimSpace(*proxyHeader) == "" {
+			slog.Error(meta.Name + " stopped: -auth proxy needs -trusted-proxies and -proxy-header")
+			os.Exit(1)
+		}
+		proxyAuth = &server.ProxyAuth{Header: strings.TrimSpace(*proxyHeader), Users: list(*proxyUsers), Logout: *proxyLogout}
+	} else if *proxyUsers != "" || *proxyLogout != "" {
+		slog.Error(meta.Name + " stopped: -proxy-users and -proxy-logout go with -auth proxy")
+		os.Exit(1)
+	}
 	switch {
+	case proxyAuth != nil:
+		slog.Info("signing in through the proxy in front", "header", proxyAuth.Header, "proxies", *trusted)
 	case gate == nil:
 		slog.Warn("authentication disabled: anyone who reaches " + *listen + " has full control of the containers")
 	case gate.Code() != "":
@@ -99,7 +116,6 @@ func main() {
 		slog.Error(meta.Name + " stopped: -data-dir is an absolute path")
 		os.Exit(1)
 	}
-	list := func(s string) []string { return strings.FieldsFunc(s, func(r rune) bool { return r == ',' }) }
 	registryLogins, err := parseLogins(*logins)
 	if err != nil {
 		slog.Error(meta.Name+" stopped", "error", err)
@@ -117,7 +133,7 @@ func main() {
 		flake: *flake, containersDir: *containersDir, files: *files, stateDir: *stateDir,
 		compose: compose.Options{DataDir: *dataDir, Backend: *backend},
 	}
-	if err := run(cfg, gate, proxies); err != nil {
+	if err := run(cfg, gate, proxies, proxyAuth); err != nil {
 		slog.Error(meta.Name+" stopped", "error", err)
 		os.Exit(1)
 	}
@@ -215,7 +231,7 @@ func parseNeeds(s string) map[string][]string {
 	return needs
 }
 
-func run(cfg config, gate *auth.Gate, proxies server.Proxies) error {
+func run(cfg config, gate *auth.Gate, proxies server.Proxies, proxyAuth *server.ProxyAuth) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
@@ -293,7 +309,7 @@ func run(cfg config, gate *auth.Gate, proxies server.Proxies) error {
 
 	srv := &http.Server{
 		Addr:              cfg.listen,
-		Handler:           server.New(ui.Files(), units, stats, logs, gate, proxies, nix, imgs, al),
+		Handler:           server.New(ui.Files(), units, stats, logs, gate, proxies, proxyAuth, nix, imgs, al),
 		ReadHeaderTimeout: 10 * time.Second,
 		// Requests end with the app, so the live streams close and Shutdown need not wait them out.
 		BaseContext: func(net.Listener) context.Context { return ctx },

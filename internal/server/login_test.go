@@ -31,7 +31,7 @@ func newGate(t *testing.T) *auth.Gate {
 
 func gated(t *testing.T) http.Handler {
 	t.Helper()
-	return New(builtUI, &fakeUnits{}, nil, nil, newGate(t), nil, Nix{}, nil, nil)
+	return New(builtUI, &fakeUnits{}, nil, nil, newGate(t), nil, nil, Nix{}, nil, nil)
 }
 
 func request(h http.Handler, method, target, body string, cookies ...*http.Cookie) *httptest.ResponseRecorder {
@@ -193,7 +193,7 @@ func TestCookieIsSecureBehindHTTPS(t *testing.T) {
 }
 
 func TestNoLogin(t *testing.T) {
-	h := New(builtUI, &fakeUnits{}, nil, nil, nil, nil, Nix{}, nil, nil)
+	h := New(builtUI, &fakeUnits{}, nil, nil, nil, nil, nil, Nix{}, nil, nil)
 	if rec := request(h, http.MethodGet, "/api/session", ""); !strings.Contains(rec.Body.String(), `{"auth":"none","setup":false,"signedIn":true}`) {
 		t.Errorf("session: %s", rec.Body.String())
 	}
@@ -211,7 +211,7 @@ func TestChooseThePasswordInTheBrowser(t *testing.T) {
 		t.Fatal(err)
 	}
 	gate.FailDelay = 0
-	h := New(builtUI, &fakeUnits{}, nil, nil, gate, nil, Nix{}, nil, nil)
+	h := New(builtUI, &fakeUnits{}, nil, nil, gate, nil, nil, Nix{}, nil, nil)
 
 	if rec := request(h, http.MethodGet, "/api/session", ""); !strings.Contains(rec.Body.String(), `{"auth":"browser","setup":true,"signedIn":false}`) {
 		t.Errorf("session: %s", rec.Body.String())
@@ -269,7 +269,7 @@ func TestDeclaredPasswordStays(t *testing.T) {
 
 func TestEventsSayAnotherSignIn(t *testing.T) {
 	units := &fakeUnits{units: []systemd.Unit{sshd}, watch: make(chan systemd.Change)}
-	h := New(builtUI, units, nil, nil, newGate(t), nil, Nix{}, nil, nil)
+	h := New(builtUI, units, nil, nil, newGate(t), nil, nil, Nix{}, nil, nil)
 	work := signIn(t, h, "Mozilla/5.0 (Windows NT 10.0) Firefox/140.0")
 	srv := httptest.NewServer(h)
 	defer srv.Close()
@@ -291,5 +291,53 @@ func TestEventsSayAnotherSignIn(t *testing.T) {
 	event, data := readEvent(t, stream)
 	if event != "signIn" || !strings.Contains(data, `"browser":"Safari on macOS"`) || strings.Contains(data, "token") {
 		t.Fatalf("got %s %s, want the other sign-in", event, data)
+	}
+}
+
+func TestProxySignsIn(t *testing.T) {
+	proxies, err := ParseProxies("127.0.0.1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	proxy := &ProxyAuth{Header: "Remote-User", Users: []string{"jago"}, Logout: "https://auth.example/logout"}
+	h := New(builtUI, &fakeUnits{}, nil, nil, nil, proxies, proxy, Nix{}, nil, nil)
+	ask := func(path, remote, user string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		req.RemoteAddr = remote
+		if user != "" {
+			req.Header.Set("Remote-User", user)
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec
+	}
+
+	for _, c := range []struct {
+		remote, user string
+		want         int
+	}{
+		{"127.0.0.1:5000", "jago", http.StatusOK},
+		{"127.0.0.1:5000", "", http.StatusUnauthorized},
+		// Not one of the users let in.
+		{"127.0.0.1:5000", "eve", http.StatusUnauthorized},
+		// Not from the proxy: anyone could write the header.
+		{"203.0.113.9:5000", "jago", http.StatusUnauthorized},
+	} {
+		if rec := ask("/api/units", c.remote, c.user); rec.Code != c.want {
+			t.Errorf("%s as %q: %d, want %d", c.remote, c.user, rec.Code, c.want)
+		}
+	}
+
+	if body := ask("/api/session", "127.0.0.1:5000", "jago").Body.String(); !strings.Contains(body, `{"auth":"proxy","setup":false,"signedIn":true,"user":"jago","logout":"https://auth.example/logout"}`) {
+		t.Errorf("session: %s", body)
+	}
+	if body := ask("/api/session", "203.0.113.9:5000", "jago").Body.String(); !strings.Contains(body, `"signedIn":false`) {
+		t.Errorf("session past the proxy: %s", body)
+	}
+	if rec := ask("/api/sessions", "127.0.0.1:5000", "jago"); rec.Code != http.StatusNotFound {
+		t.Errorf("the app's own sessions: %d", rec.Code)
+	}
+	if rec := ask("/", "127.0.0.1:5000", "jago"); !strings.Contains(rec.Body.String(), `"user":"jago"`) {
+		t.Error("the page does not carry the proxy's user")
 	}
 }

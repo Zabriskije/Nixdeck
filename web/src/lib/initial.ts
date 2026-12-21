@@ -6,7 +6,7 @@ import type { Point, Sample, SystemInfo, Unit, Updates } from './api.ts';
 import type { Auth } from './session.svelte.ts';
 
 type Initial = {
-	session: { auth: Auth; setup: boolean; signedIn: boolean };
+	session: { auth: Auth; setup: boolean; signedIn: boolean; user?: string; logout?: string };
 	units?: Unit[];
 	system?: SystemInfo;
 	history?: Point[];

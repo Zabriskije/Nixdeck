@@ -3,8 +3,11 @@
 
 import { take } from './initial.ts';
 
-/** none: no sign-in; declared: a password the configuration sets; browser: one chosen here. */
-export type Auth = 'none' | 'declared' | 'browser';
+/**
+ * none: no sign-in; declared: a password the configuration sets; browser: one chosen here; proxy:
+ * the sign-in of the proxy in front.
+ */
+export type Auth = 'none' | 'declared' | 'browser' | 'proxy';
 
 /** Posts body as JSON and resolves with null when it worked, or with what went wrong. */
 async function post(path: string, body: object, refused: Record<number, string>) {
@@ -24,35 +27,69 @@ async function post(path: string, body: object, refused: Record<number, string>)
 	}
 }
 
+// What the API says to a password where there is none: the page is older than the configuration.
+const noPassword = 'no password here';
+
 class Session {
 	auth = $state<Auth>('none');
 	/** No password chosen yet: the first visit chooses one. */
 	setup = $state(false);
 	/** Null until the server answers. */
 	signedIn = $state<boolean | null>(null);
+	/** Through the proxy: who signed in, and its page to sign out, when it has one. */
+	user = $state('');
+	logout = $state('');
+
+	/** The app signs in with its own password, and keeps the browsers' sessions. */
+	get password() {
+		return this.auth === 'declared' || this.auth === 'browser';
+	}
 
 	/** Asks the server; while it does not answer, asks again every few seconds. */
 	async check() {
 		try {
-			const body: { auth: Auth; setup: boolean; signedIn: boolean } =
-				take('session') ?? (await (await fetch('/api/session')).json());
+			const body: {
+				auth: Auth;
+				setup: boolean;
+				signedIn: boolean;
+				user?: string;
+				logout?: string;
+			} = take('session') ?? (await (await fetch('/api/session')).json());
 			this.auth = body.auth;
 			this.setup = body.setup;
 			this.signedIn = body.signedIn;
+			this.user = body.user ?? '';
+			this.logout = body.logout ?? '';
 		} catch {
 			setTimeout(() => this.check(), 3000);
 		}
 	}
 
 	async signIn(password: string) {
-		const error = await post('/api/login', { password }, { 401: 'Wrong password.' });
+		const error = await post(
+			'/api/login',
+			{ password },
+			{ 401: 'Wrong password.', 404: noPassword }
+		);
+		if (error === noPassword) return this.recheck();
 		if (!error) this.signedIn = true;
 		return error;
 	}
 
+	/** The way to sign in changed since the page loaded: shows the one there is now. */
+	async recheck() {
+		await this.check();
+		return null;
+	}
+
 	/** Chooses the first password, with the code from the log, and signs in. */
 	async setUp(code: string, password: string) {
-		const error = await post('/api/setup', { code, password }, { 401: 'Wrong code.' });
+		const error = await post(
+			'/api/setup',
+			{ code, password },
+			{ 401: 'Wrong code.', 404: noPassword }
+		);
+		if (error === noPassword) return this.recheck();
 		if (!error) {
 			this.setup = false;
 			this.signedIn = true;
@@ -66,6 +103,10 @@ class Session {
 	}
 
 	async signOut() {
+		if (this.auth === 'proxy') {
+			if (this.logout) location.assign(this.logout);
+			return;
+		}
 		await fetch('/api/logout', { method: 'POST' }).catch(() => {});
 		this.signedIn = false;
 	}

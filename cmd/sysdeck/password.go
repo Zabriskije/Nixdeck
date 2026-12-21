@@ -51,18 +51,18 @@ func hashPassword() error {
 	return nil
 }
 
-// loadGate returns the gate for mode: none for no sign-in, else the password from file, or the
-// one chosen in the browser when file is empty.
+// loadGate returns the gate for mode: none for no password (no sign-in, or the proxy's), else
+// the password from file, or the one chosen in the browser when file is empty.
 func loadGate(mode, file, stateDir string) (*auth.Gate, error) {
 	switch mode {
-	case "none":
+	case "none", "proxy":
 		if file != "" {
-			return nil, errors.New("-auth none takes no -password-file")
+			return nil, fmt.Errorf("-auth %s takes no -password-file", mode)
 		}
 		return nil, nil
 	case "password":
 	default:
-		return nil, fmt.Errorf("-auth %q: password or none", mode)
+		return nil, fmt.Errorf("-auth %q: password, proxy or none", mode)
 	}
 	if file == "" {
 		return auth.NewGate(nil, stateDir)

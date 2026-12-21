@@ -22,11 +22,11 @@ import (
 // New returns the handler for the whole app: the services from units, their numbers from stats
 // (nil: not measured), their logs from logs (nil: none), their files and the rebuild from nix
 // (zero: none), the alerts' settings from al (nil: none), the front end from ui. The API asks for
-// a sign-in through gate (nil: it asks for none).
-func New(ui fs.FS, units systemd.Manager, stats Stats, logs journal.Reader, gate *auth.Gate, proxies Proxies, nix Nix, imgs Images, al Alerts) http.Handler {
+// a sign-in through gate, or through the proxy in front with proxy (both nil: it asks for none).
+func New(ui fs.FS, units systemd.Manager, stats Stats, logs journal.Reader, gate *auth.Gate, proxies Proxies, proxy *ProxyAuth, nix Nix, imgs Images, al Alerts) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", health)
-	mux.HandleFunc("GET /api/session", session(gate))
+	mux.HandleFunc("GET /api/session", session(gate, proxy))
 	mux.HandleFunc("POST /api/login", login(gate, proxies))
 	mux.HandleFunc("POST /api/logout", logout(gate))
 	mux.HandleFunc("POST /api/setup", setup(gate, proxies))
@@ -64,8 +64,8 @@ func New(ui fs.FS, units systemd.Manager, stats Stats, logs journal.Reader, gate
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not found"})
 	})
-	mux.Handle("/", frontEnd(ui, gate, units, stats, imgs, al))
-	return http.NewCrossOriginProtection().Handler(guard(gate, proxies, mux))
+	mux.Handle("/", frontEnd(ui, gate, proxy, units, stats, imgs, al))
+	return http.NewCrossOriginProtection().Handler(guard(gate, proxy, proxies, mux))
 }
 
 func health(w http.ResponseWriter, r *http.Request) {
@@ -75,7 +75,7 @@ func health(w http.ResponseWriter, r *http.Request) {
 // frontEnd serves the files the web build made. A path that names no file gets index.html, so
 // the front end's router decides what shows; assets under _app/immutable carry their hash in the
 // name and are cached for good.
-func frontEnd(ui fs.FS, gate *auth.Gate, units systemd.Manager, stats Stats, imgs Images, al Alerts) http.Handler {
+func frontEnd(ui fs.FS, gate *auth.Gate, proxy *ProxyAuth, units systemd.Manager, stats Stats, imgs Images, al Alerts) http.Handler {
 	files := http.FileServerFS(ui)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		page, err := fs.ReadFile(ui, "index.html")
@@ -85,7 +85,7 @@ func frontEnd(ui fs.FS, gate *auth.Gate, units systemd.Manager, stats Stats, img
 		}
 		name := strings.TrimPrefix(path.Clean(r.URL.Path), "/")
 		if info, err := fs.Stat(ui, name); name == "" || name == "index.html" || err != nil || info.IsDir() {
-			servePage(w, r, page, gate, units, stats, imgs, al)
+			servePage(w, r, page, gate, proxy, units, stats, imgs, al)
 			return
 		}
 		if strings.HasPrefix(name, "_app/immutable/") {
@@ -112,8 +112,8 @@ type initial struct {
 }
 
 // servePage sends index.html with initial in it. It holds this browser's data, so no cache keeps it.
-func servePage(w http.ResponseWriter, r *http.Request, page []byte, gate *auth.Gate, units systemd.Manager, stats Stats, imgs Images, al Alerts) {
-	data := initial{Session: stateOf(gate, r)}
+func servePage(w http.ResponseWriter, r *http.Request, page []byte, gate *auth.Gate, proxy *ProxyAuth, units systemd.Manager, stats Stats, imgs Images, al Alerts) {
+	data := initial{Session: stateOf(gate, proxy, r)}
 	if data.Session.SignedIn {
 		ctx := r.Context()
 		if list, err := units.Units(ctx); err == nil {

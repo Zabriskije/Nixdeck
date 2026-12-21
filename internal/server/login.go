@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -33,14 +34,48 @@ func current(r *http.Request) (auth.Session, bool) {
 	return s, ok
 }
 
-// guard finds the request's session and lets an /api/ request through only with one; gate nil
-// asks for none.
-func guard(gate *auth.Gate, proxies Proxies, next http.Handler) http.Handler {
-	if gate == nil {
+// ProxyAuth signs in whoever the proxy in front names, in place of a password.
+type ProxyAuth struct {
+	// Header names the user, as the proxy sets it after its own sign-in (Remote-User).
+	Header string
+	// Users are those let in; none, anyone the proxy lets through.
+	Users []string
+	// Logout is the proxy's page to sign out; empty, it has none.
+	Logout string
+}
+
+type proxyUserKey struct{}
+
+// proxyUser is who the proxy said made the request, as guard found it.
+func proxyUser(r *http.Request) (string, bool) {
+	u, ok := r.Context().Value(proxyUserKey{}).(string)
+	return u, ok
+}
+
+// user is who the proxy says made r: only when r came straight from a trusted proxy, since
+// anyone else could write the header.
+func (a *ProxyAuth) user(r *http.Request, proxies Proxies) (string, bool) {
+	u := strings.TrimSpace(r.Header.Get(a.Header))
+	if u == "" || !proxies.fromProxy(r) {
+		return "", false
+	}
+	return u, len(a.Users) == 0 || slices.Contains(a.Users, u)
+}
+
+// guard finds who made the request, by its session or through the proxy, and lets an /api/
+// request through only when it finds someone; gate and proxy both nil ask for no one.
+func guard(gate *auth.Gate, proxy *ProxyAuth, proxies Proxies, next http.Handler) http.Handler {
+	if gate == nil && proxy == nil {
 		return next
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if c, err := r.Cookie(cookieName); err == nil {
+		in := false
+		if proxy != nil {
+			if u, ok := proxy.user(r, proxies); ok {
+				r = r.WithContext(context.WithValue(r.Context(), proxyUserKey{}, u))
+				in = true
+			}
+		} else if c, err := r.Cookie(cookieName); err == nil {
 			if s, renewed, ok := gate.Check(c.Value, proxies.ClientIP(r)); ok {
 				if renewed {
 					setCookie(w, r, c.Value, gate.CookieExpires(s.LastSeen))
@@ -48,9 +83,10 @@ func guard(gate *auth.Gate, proxies Proxies, next http.Handler) http.Handler {
 				ctx, release := gate.Hold(r.Context(), s.ID)
 				defer release()
 				r = r.WithContext(context.WithValue(ctx, sessionKey{}, s))
+				in = true
 			}
 		}
-		if _, ok := current(r); !ok && strings.HasPrefix(r.URL.Path, "/api/") && !open[r.URL.Path] {
+		if !in && strings.HasPrefix(r.URL.Path, "/api/") && !open[r.URL.Path] {
 			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "sign in first"})
 			return
 		}
@@ -61,19 +97,26 @@ func guard(gate *auth.Gate, proxies Proxies, next http.Handler) http.Handler {
 // sessionState tells the front end what to show: how one signs in here, whether a password is
 // still to be chosen, and whether this browser is signed in.
 type sessionState struct {
-	// none, declared (by the configuration) or browser (chosen there).
+	// none, declared (by the configuration), browser (chosen there) or proxy (the one in front).
 	Auth     string `json:"auth"`
 	Setup    bool   `json:"setup"`
 	SignedIn bool   `json:"signedIn"`
+	// Through the proxy: who signed in, and where to sign out, when it says.
+	User   string `json:"user,omitempty"`
+	Logout string `json:"logout,omitempty"`
 }
 
-func session(gate *auth.Gate) http.HandlerFunc {
+func session(gate *auth.Gate, proxy *ProxyAuth) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, http.StatusOK, stateOf(gate, r))
+		writeJSON(w, http.StatusOK, stateOf(gate, proxy, r))
 	}
 }
 
-func stateOf(gate *auth.Gate, r *http.Request) sessionState {
+func stateOf(gate *auth.Gate, proxy *ProxyAuth, r *http.Request) sessionState {
+	if proxy != nil {
+		u, in := proxyUser(r)
+		return sessionState{Auth: "proxy", SignedIn: in, User: u, Logout: proxy.Logout}
+	}
 	if gate == nil {
 		return sessionState{Auth: "none", SignedIn: true}
 	}

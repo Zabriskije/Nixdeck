@@ -1,6 +1,7 @@
 // Signing in and out, each test in browsers of its own: the shared session stays signed in.
 import { TEST_PASSWORD } from './data.ts';
 import { expect, test, type Open } from './fixtures.ts';
+import { startServer } from './server.ts';
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
@@ -56,4 +57,24 @@ test('a browser signed out from another goes back to the sign-in', async ({ open
 	// The page left open finds out on its next request.
 	await away.reload();
 	await expect(away.getByPlaceholder('Password')).toBeVisible();
+});
+
+test('a proxy in front signs in, and only it', async ({ open }, info) => {
+	const server = await startServer(info.parallelIndex, ['-auth', 'proxy', '-proxy-logout', '/']);
+	const past = await open({ baseURL: server.origin });
+	await past.goto('/');
+	await expect(past.getByText('Not signed in: open Sysdeck via proxy.')).toBeVisible();
+
+	const through = await open({
+		baseURL: server.origin,
+		extraHTTPHeaders: { 'Remote-User': 'e2e' }
+	});
+	await through.goto('/settings/account');
+	await expect(through.getByText('Signed in as e2e via proxy.')).toBeVisible();
+	await expect(through.getByRole('button', { name: 'Sign out' })).toBeVisible();
+	await expect(through.getByRole('heading', { name: 'Active Sessions' })).toHaveCount(0);
+	await through.goto('/settings/alerts');
+	await expect(through.getByText('Update failed')).toBeVisible();
+	await expect(through.getByText('New sign-in')).toHaveCount(0);
+	await server.stop(past, through);
 });

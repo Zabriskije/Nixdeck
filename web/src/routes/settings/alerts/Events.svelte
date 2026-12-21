@@ -2,6 +2,7 @@
      kept as it changes. -->
 <script lang="ts">
 	import { setAlertEvents, type AlertEvents, type Threshold } from '#lib/api.ts';
+	import { session } from '#lib/session.svelte.ts';
 	import NumberInput from '#lib/components/NumberInput.svelte';
 	import Switch from '#lib/components/Switch.svelte';
 	import SettingList from '#lib/components/SettingList.svelte';
@@ -31,12 +32,13 @@
 	}
 	const errorOf = (which: string) => (failed === which ? error : null);
 
+	// A sign-in is seen only with the app's own password.
 	const toggles: [keyof AlertEvents, string][] = [
 		['failed', 'Container failed'],
 		['unhealthy', 'Health check failed'],
 		['updateFound', 'Update found'],
 		['updateFailed', 'Update failed'],
-		['signIn', 'New sign-in']
+		...(session.password ? [['signIn', 'New sign-in'] as [keyof AlertEvents, string]] : [])
 	];
 	type Key = 'cpu' | 'memory' | 'temp' | 'disk';
 	// Each threshold's unit and highest value: the temperature's is its sensor's limit, and it

@@ -7,6 +7,9 @@ import { readFileSync } from 'node:fs';
 // The Go server's address in development (cmd/sysdeck, `-listen`).
 const api = 'http://127.0.0.1:9898';
 
+// With SYSDECK_DEV_PASSWORD=proxy (.env), Vite stands in for a proxy that signs in in front.
+const proxyUser = process.env.SYSDECK_DEV_PASSWORD === 'proxy' ? 'dev' : undefined;
+
 // The app's name is written once, in Go (internal/meta); the front end reads it from there.
 const name = /const Name = "([^"]+)"/.exec(readFileSync('../internal/meta/meta.go', 'utf8'))?.[1];
 if (!name) throw new Error('internal/meta/meta.go: no Name constant');
@@ -49,7 +52,13 @@ export default defineConfig({
 	server: {
 		// The Host kept as the browser sent it: over plain http to another device's address the
 		// browser sends no Sec-Fetch-Site, and the API's cross-origin check compares Origin to Host.
-		proxy: { '/api': { target: api, changeOrigin: false } }
+		proxy: {
+			'/api': {
+				target: api,
+				changeOrigin: false,
+				headers: proxyUser ? { 'Remote-User': proxyUser } : {}
+			}
+		}
 	},
 	test: {
 		expect: { requireAssertions: true },

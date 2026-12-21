@@ -8,6 +8,7 @@
 	import { updateToasts } from '#lib/updates.ts';
 	import Login from './Login.svelte';
 	import Navbar from './Navbar.svelte';
+	import ProxyLogin from './ProxyLogin.svelte';
 	import Setup from './Setup.svelte';
 
 	let { children }: { children: Snippet } = $props();
@@ -28,7 +29,7 @@
 	</div>
 	<Toasts />
 {:else if session.signedIn === false}
-	{#if session.setup}<Setup />{:else}<Login />{/if}
+	{#if session.auth === 'proxy'}<ProxyLogin />{:else if session.setup}<Setup />{:else}<Login />{/if}
 {/if}
 
 <style>

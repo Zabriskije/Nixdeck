@@ -1,5 +1,5 @@
 # The ways to sign in that the other tests do not use: a password chosen in the browser, with the
-# code from the log, and none at all.
+# code from the log, the proxy's in front, and none at all.
 self:
 { pkgs, ... }:
 let
@@ -17,12 +17,23 @@ in
     imports = [ common ];
     services.sysdeck.auth = "none";
   };
+  # Reached from its own address too, which is no proxy: the header is not believed from there.
+  nodes.proxied = {
+    imports = [ common ];
+    services.sysdeck = {
+      auth = "proxy";
+      listen = "0.0.0.0:9898";
+      trustedProxies = [ "127.0.0.1" ];
+      proxyUsers = [ "alice" ];
+      proxyLogoutUrl = "https://auth.example/logout";
+    };
+  };
 
   testScript = ''
     import json
 
     start_all()
-    for m in (chosen, nologin):
+    for m in (chosen, nologin, proxied):
         m.wait_for_unit("sysdeck.service")
         m.wait_for_open_port(9898)
 
@@ -46,6 +57,20 @@ in
         assert code(nologin, f"{api}/units") == "200"
         assert session(nologin) == {"auth": "none", "setup": False, "signedIn": True}
         nologin.succeed("journalctl -u sysdeck -o cat | grep -q 'authentication disabled'")
+
+    with subtest("believes the proxy in front, and only it"):
+        assert code(proxied, f"-H 'Remote-User: alice' {api}/units") == "200"
+        assert code(proxied, f"{api}/units") == "401"
+        assert code(proxied, f"-H 'Remote-User: bob' {api}/units") == "401"
+        assert code(proxied, "-H 'Remote-User: alice' http://proxied:9898/api/units") == "401"
+        state = json.loads(proxied.succeed(f"curl -sf -H 'Remote-User: alice' {api}/session"))
+        assert state == {
+            "auth": "proxy",
+            "setup": False,
+            "signedIn": True,
+            "user": "alice",
+            "logout": "https://auth.example/logout",
+        }, state
 
     with subtest("has the password chosen with the code from the log"):
         assert session(chosen) == {"auth": "browser", "setup": True, "signedIn": False}
