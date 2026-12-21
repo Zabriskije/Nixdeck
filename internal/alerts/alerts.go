@@ -68,17 +68,19 @@ type Events struct {
 	Failed    bool `json:"failed"`
 	Unhealthy bool `json:"unhealthy"`
 	// UpdateFound: a newer image is found for a container. UpdateFailed: taking one fails.
-	UpdateFound  bool      `json:"updateFound"`
-	UpdateFailed bool      `json:"updateFailed"`
-	CPU          Threshold `json:"cpu"`
-	Memory       Threshold `json:"memory"`
-	Temp         Threshold `json:"temp"`
-	Disk         Threshold `json:"disk"`
+	UpdateFound  bool `json:"updateFound"`
+	UpdateFailed bool `json:"updateFailed"`
+	// SignIn: a browser signs in with the password.
+	SignIn bool      `json:"signIn"`
+	CPU    Threshold `json:"cpu"`
+	Memory Threshold `json:"memory"`
+	Temp   Threshold `json:"temp"`
+	Disk   Threshold `json:"disk"`
 }
 
 // DefaultEvents are those at first: what breaks, and nothing about the numbers.
 var DefaultEvents = Events{
-	Failed: true, Unhealthy: true, UpdateFailed: true,
+	Failed: true, Unhealthy: true, UpdateFailed: true, SignIn: true,
 	CPU:    Threshold{Above: 90, Minutes: 5},
 	Memory: Threshold{Above: 90, Minutes: 5},
 	Temp:   Threshold{Above: 80, Minutes: 5},

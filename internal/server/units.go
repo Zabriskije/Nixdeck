@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/zabriskije/sysdeck/internal/auth"
 	"github.com/zabriskije/sysdeck/internal/images"
 	"github.com/zabriskije/sysdeck/internal/metrics"
 	"github.com/zabriskije/sysdeck/internal/systemd"
@@ -92,10 +93,11 @@ const keepAlive = 25 * time.Second
 //   - stats: the latest numbers (metrics.Reading), then each new reading;
 //   - updates: the images' updates (images.Updates), then on each change, when imgs is not nil;
 //   - muted: the containers' services whose alerts are off, then on each change, when al is not
-//     nil.
+//     nil;
+//   - signIn: another browser signed in (signIn), when gate is not nil.
 //
 // When the stream ends the browser's EventSource reconnects and starts again from a snapshot.
-func events(units systemd.Manager, stats Stats, imgs Images, al Alerts) http.HandlerFunc {
+func events(units systemd.Manager, stats Stats, imgs Images, al Alerts, gate *auth.Gate) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		// Watch before listing, so a change between the two is not lost.
@@ -136,6 +138,11 @@ func events(units systemd.Manager, stats Stats, imgs Images, al Alerts) http.Han
 		if al != nil {
 			muted = al.WatchMuted(ctx)
 		}
+		var signIns <-chan auth.Session
+		if gate != nil {
+			signIns = gate.WatchSignIns(ctx)
+		}
+		own, _ := current(r)
 		tick := time.NewTicker(keepAlive)
 		defer tick.Stop()
 		for {
@@ -158,6 +165,13 @@ func events(units systemd.Manager, stats Stats, imgs Images, al Alerts) http.Han
 				if !send("muted", m) {
 					return
 				}
+			case s := <-signIns:
+				if s.ID == own.ID {
+					continue
+				}
+				if !send("signIn", signInView{ID: s.ID, Browser: s.Browser, IP: s.IP}) {
+					return
+				}
 			case c, ok := <-changes:
 				if !ok {
 					return
@@ -174,6 +188,13 @@ func events(units systemd.Manager, stats Stats, imgs Images, al Alerts) http.Han
 			}
 		}
 	}
+}
+
+// signInView is a new session as another browser's page shows it: no token.
+type signInView struct {
+	ID      string `json:"id"`
+	Browser string `json:"browser"`
+	IP      string `json:"ip"`
 }
 
 // gzipped is a writer that compresses into w, when the browser takes it: then the caller closes

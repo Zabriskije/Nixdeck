@@ -17,6 +17,8 @@ import (
 	"sync"
 	"time"
 	"unicode/utf8"
+
+	"github.com/zabriskije/sysdeck/internal/watch"
 )
 
 // PasswordFile is the file in the state folder that keeps the hash of a password chosen in the
@@ -99,6 +101,8 @@ type Gate struct {
 	written time.Time
 	// held is the requests in progress, by session.
 	held map[string]*holding
+	// signIns has each session a password opens.
+	signIns watch.Feed[Session]
 }
 
 // holding is a session's requests in progress, and what ends them with the session.
@@ -213,8 +217,18 @@ func (g *Gate) SignIn(password, userAgent, ip string) (token string, s Session, 
 		return "", Session{}, ErrWrongPassword
 	}
 	g.mu.Lock()
-	defer g.mu.Unlock()
-	return g.open(userAgent, ip)
+	token, s, err = g.open(userAgent, ip)
+	g.mu.Unlock()
+	if err == nil {
+		g.signIns.Publish(s)
+	}
+	return token, s, err
+}
+
+// WatchSignIns hands over each session the password opens from now on, until ctx ends; not the
+// first, which chooses the password.
+func (g *Gate) WatchSignIns(ctx context.Context) <-chan Session {
+	return g.signIns.Watch(ctx)
 }
 
 // Choose sets the first password, with the one-time code, and signs the browser in.

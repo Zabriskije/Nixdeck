@@ -39,3 +39,21 @@ func TestLatest(t *testing.T) {
 		time.Sleep(time.Millisecond)
 	}
 }
+
+func TestFeed(t *testing.T) {
+	var f Feed[int]
+	f.Publish(1)
+	w := f.Watch(t.Context())
+	f.Publish(2)
+	f.Publish(3)
+	for _, want := range []int{2, 3} {
+		if v := <-w; v != want {
+			t.Fatalf("got %d, want %d", v, want)
+		}
+	}
+	select {
+	case v := <-w:
+		t.Fatalf("got %d, want nothing more", v)
+	default:
+	}
+}

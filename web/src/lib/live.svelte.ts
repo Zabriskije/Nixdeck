@@ -5,8 +5,10 @@ import { SvelteMap } from 'svelte/reactivity';
 import type { Point, Sample, Unit, Updates } from './api.ts';
 import { extend } from './history.ts';
 import { take } from './initial.ts';
+import { SignInIcon } from './icons.ts';
 import { muted } from './muted.svelte.ts';
 import { session } from './session.svelte.ts';
+import { toasts } from './toasts.svelte.ts';
 
 class Live {
 	units = new SvelteMap<string, Unit>();
@@ -64,6 +66,17 @@ class Live {
 		});
 		source.addEventListener('muted', (e) => {
 			muted.set(JSON.parse(e.data));
+		});
+		// Another browser signed in: shown until closed, as it may not be the user.
+		source.addEventListener('signIn', (e) => {
+			const s: { id: string; browser: string; ip: string } = JSON.parse(e.data);
+			toasts.say({
+				key: `sign-in:${s.id}`,
+				kind: 'warn',
+				icon: SignInIcon,
+				text: `New sign-in from ${s.ip} (${s.browser}).`,
+				link: { href: '/settings/account', text: 'Sessions' }
+			});
 		});
 		source.addEventListener('stats', (e) => {
 			const s: Sample = JSON.parse(e.data);

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/zabriskije/sysdeck/internal/auth"
 	"github.com/zabriskije/sysdeck/internal/images"
 	"github.com/zabriskije/sysdeck/internal/metrics"
 	"github.com/zabriskije/sysdeck/internal/systemd"
@@ -22,6 +23,9 @@ type Sources struct {
 	}
 	Updates interface {
 		Watch(ctx context.Context) <-chan images.Updates
+	}
+	SignIns interface {
+		WatchSignIns(ctx context.Context) <-chan auth.Session
 	}
 }
 
@@ -71,6 +75,10 @@ func Watch(ctx context.Context, a *Alerts, src Sources) {
 	if src.Updates != nil {
 		updates = src.Updates.Watch(ctx)
 	}
+	var signIns <-chan auth.Session
+	if src.SignIns != nil {
+		signIns = src.SignIns.WatchSignIns(ctx)
+	}
 	for {
 		select {
 		case <-ctx.Done():
@@ -79,6 +87,8 @@ func Watch(ctx context.Context, a *Alerts, src Sources) {
 			w.onReading(r)
 		case u := <-updates:
 			w.onUpdates(u)
+		case s := <-signIns:
+			w.onSignIn(s)
 		}
 	}
 }
@@ -264,4 +274,12 @@ func (w *watcher) onUpdates(u images.Updates) {
 	if len(found) > 0 && e.UpdateFound {
 		w.send("update-found:"+strings.Join(found, ","), fmt.Sprintf("Updates found: %s.", strings.Join(found, ", ")), false)
 	}
+}
+
+// onSignIn alerts on each sign-in: each its own key, so none waits out another's cooldown.
+func (w *watcher) onSignIn(s auth.Session) {
+	if !w.a.Events().SignIn {
+		return
+	}
+	w.send("sign-in:"+s.ID, fmt.Sprintf("New sign-in from %s (%s).", s.IP, s.Browser), false)
 }

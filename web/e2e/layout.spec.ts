@@ -1,6 +1,9 @@
 // Where things sit and how big they are, measured: never a comparison of screenshots.
 import type { Locator, Page } from '@playwright/test';
+import path from 'node:path';
+import { TEST_DIR, TEST_PASSWORD } from './data.ts';
 import { expect, holdBack, owned, row, test } from './fixtures.ts';
+import { startServer } from './server.ts';
 
 const pages: [string, (page: Page) => Locator][] = [
 	['/', (page) => page.getByRole('link', { name: 'caddy', exact: true })],
@@ -559,4 +562,49 @@ test('a dialog sits above the middle, and fills a short window before it scrolls
 		};
 	});
 	expect(link).toEqual({ line: 'underline', color: true });
+});
+
+test('a toast’s link sits after its text, the toast within the window', async ({ open }, info) => {
+	// Another browser's sign-in toasts every page signed in: on a server of its own.
+	const server = await startServer(info.parallelIndex, [
+		'-password-file',
+		path.join(TEST_DIR, 'declared')
+	]);
+	const signIn = async () => {
+		const page = await open({ baseURL: server.origin, storageState: { cookies: [], origins: [] } });
+		await page.goto('/');
+		await page.getByPlaceholder('Password').fill(TEST_PASSWORD);
+		await page.getByRole('button', { name: 'Sign in' }).click();
+		await expect(page.getByRole('heading', { name: 'Containers' })).toBeVisible();
+		return page;
+	};
+	const page = await signIn();
+	const other = await signIn();
+	const toast = page.getByRole('status').filter({ hasText: /New sign-in from/ });
+	await expect(toast).toBeVisible();
+	const box = (await toast.boundingBox())!;
+	const width = page.viewportSize()!.width;
+	expect(box.x).toBeGreaterThanOrEqual(0);
+	expect(box.x + box.width).toBeLessThanOrEqual(width);
+	const { lineEnd, start, link } = await toast.locator('.text').evaluate((el) => {
+		const anchor = el.querySelector('a')!;
+		// The text alone: from the start to the link.
+		const range = document.createRange();
+		range.setStart(el, 0);
+		range.setEndBefore(anchor);
+		const rects = [...range.getClientRects()].filter((r) => r.width > 0);
+		const a = anchor.getBoundingClientRect();
+		return {
+			lineEnd: rects.at(-1)!,
+			start: el.getBoundingClientRect().x,
+			link: { x: a.x, y: a.y, height: a.height }
+		};
+	});
+	// After the text: on its last line, or at the start of the next when it does not fit there.
+	if (link.y < lineEnd.y + lineEnd.height - 1) {
+		expect(link.x).toBeGreaterThan(lineEnd.x + lineEnd.width - 1);
+	} else {
+		expect(link.x).toBeCloseTo(start, 0);
+	}
+	await server.stop(page, other);
 });

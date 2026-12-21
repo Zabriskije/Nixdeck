@@ -52,3 +52,26 @@ test('changing it signs in with the new one only', async ({ page, open }) => {
 	await other.getByRole('button', { name: 'Sign in' }).click();
 	await expect(other.getByRole('heading', { name: 'Containers' })).toBeVisible();
 });
+
+test('another browser’s sign-in shows in the signed-in ones, not in its own', async ({
+	page,
+	open
+}) => {
+	await page.goto(origin);
+	await page.getByPlaceholder('Password').fill('second-password-2');
+	await page.getByRole('button', { name: 'Sign in' }).click();
+	await expect(page.getByRole('heading', { name: 'Containers' })).toBeVisible();
+
+	const other = await open();
+	await other.goto(origin);
+	await other.getByPlaceholder('Password').fill('second-password-2');
+	await other.getByRole('button', { name: 'Sign in' }).click();
+	await expect(other.getByRole('heading', { name: 'Containers' })).toBeVisible();
+
+	const toast = page.getByRole('status').filter({ hasText: /New sign-in from/ });
+	await expect(toast).toBeVisible();
+	await toast.getByRole('link', { name: 'Sessions' }).click();
+	await expect(page).toHaveURL(/\/settings\/account$/);
+	await expect(toast).toBeHidden();
+	await expect(other.getByText(/New sign-in from/)).toBeHidden();
+});

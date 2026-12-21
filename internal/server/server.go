@@ -37,7 +37,7 @@ func New(ui fs.FS, units systemd.Manager, stats Stats, logs journal.Reader, gate
 	mux.HandleFunc("DELETE /api/sessions/{id}", endSession(gate))
 	mux.HandleFunc("GET /api/system", system(stats))
 	mux.HandleFunc("GET /api/units", listUnits(units))
-	mux.HandleFunc("GET /api/events", events(units, stats, imgs, al))
+	mux.HandleFunc("GET /api/events", events(units, stats, imgs, al, gate))
 	mux.HandleFunc("POST /api/units/{name}/{action}", act(units))
 	mux.HandleFunc("POST /api/units/{name}/update", updateImage(imgs))
 	mux.HandleFunc("POST /api/updates/check", checkUpdates(imgs))

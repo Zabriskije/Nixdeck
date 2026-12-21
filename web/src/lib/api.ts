@@ -476,6 +476,7 @@ export type AlertEvents = {
 	unhealthy: boolean;
 	updateFound: boolean;
 	updateFailed: boolean;
+	signIn: boolean;
 	cpu: Threshold;
 	memory: Threshold;
 	temp: Threshold;

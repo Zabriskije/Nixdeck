@@ -1,13 +1,17 @@
 package server
 
 import (
+	"bufio"
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/zabriskije/sysdeck/internal/auth"
+	"github.com/zabriskije/sysdeck/internal/systemd"
 )
 
 // newGate asks for the password hunter22.
@@ -260,5 +264,32 @@ func TestDeclaredPasswordStays(t *testing.T) {
 	}
 	if rec := request(h, http.MethodPost, "/api/setup", `{"code":"x","password":"swordfish"}`); rec.Code != http.StatusConflict {
 		t.Errorf("setup: %d", rec.Code)
+	}
+}
+
+func TestEventsSayAnotherSignIn(t *testing.T) {
+	units := &fakeUnits{units: []systemd.Unit{sshd}, watch: make(chan systemd.Change)}
+	h := New(builtUI, units, nil, nil, newGate(t), nil, Nix{}, nil, nil)
+	work := signIn(t, h, "Mozilla/5.0 (Windows NT 10.0) Firefox/140.0")
+	srv := httptest.NewServer(h)
+	defer srv.Close()
+
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL+"/api/events", nil)
+	req.AddCookie(work)
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = res.Body.Close() }()
+	stream := bufio.NewReader(res.Body)
+	if event, _ := readEvent(t, stream); event != "snapshot" {
+		t.Fatalf("got %s, want snapshot", event)
+	}
+	signIn(t, h, "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Version/18.0 Safari/605.1.15")
+	event, data := readEvent(t, stream)
+	if event != "signIn" || !strings.Contains(data, `"browser":"Safari on macOS"`) || strings.Contains(data, "token") {
+		t.Fatalf("got %s %s, want the other sign-in", event, data)
 	}
 }

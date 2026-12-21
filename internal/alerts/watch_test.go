@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/zabriskije/sysdeck/internal/auth"
 	"github.com/zabriskije/sysdeck/internal/containers"
 	"github.com/zabriskije/sysdeck/internal/images"
 	"github.com/zabriskije/sysdeck/internal/metrics"
@@ -197,6 +198,23 @@ func TestMutedContainerDoesNotAlert(t *testing.T) {
 	got := texts(out)
 	want := []string{"other failed.", "other runs again.", "Updates found: other."}
 	if len(got) != len(want) || got[0] != want[0] || got[1] != want[1] || got[2] != want[2] {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+}
+
+func TestSignInAlertsEachTime(t *testing.T) {
+	w, out, _ := testWatcher(t, DefaultEvents)
+	w.onSignIn(auth.Session{ID: "a", Browser: "Firefox on macOS", IP: "192.168.1.20"})
+	w.onSignIn(auth.Session{ID: "b", Browser: "Safari on iOS", IP: "192.168.1.21"})
+	off := DefaultEvents
+	off.SignIn = false
+	if err := w.a.SetEvents(off); err != nil {
+		t.Fatal(err)
+	}
+	w.onSignIn(auth.Session{ID: "c", Browser: "Chrome on Linux", IP: "192.168.1.22"})
+	got := texts(out)
+	want := []string{"New sign-in from 192.168.1.20 (Firefox on macOS).", "New sign-in from 192.168.1.21 (Safari on iOS)."}
+	if len(got) != len(want) || got[0] != want[0] || got[1] != want[1] {
 		t.Fatalf("got %q, want %q", got, want)
 	}
 }

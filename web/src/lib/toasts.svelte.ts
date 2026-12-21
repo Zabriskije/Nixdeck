@@ -10,6 +10,8 @@ export type Toast = {
 	/** The icon of what it is about, else the alert's. Names between backticks show as code. */
 	icon?: IconComponent;
 	text: string;
+	/** A page to go to about it, after the text. */
+	link?: { href: string; text: string };
 };
 
 /** The most shown at once: a new one pushes out the oldest. */

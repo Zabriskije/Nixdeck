@@ -284,7 +284,12 @@ func run(cfg config, gate *auth.Gate, proxies server.Proxies) error {
 	if err != nil {
 		return fmt.Errorf("%s: %w", alertsFile, err)
 	}
-	go alerts.Watch(ctx, al, alerts.Sources{Stats: stats, Updates: imgs})
+	sources := alerts.Sources{Stats: stats, Updates: imgs}
+	// A nil gate in the interface would not read as none.
+	if gate != nil {
+		sources.SignIns = gate
+	}
+	go alerts.Watch(ctx, al, sources)
 
 	srv := &http.Server{
 		Addr:              cfg.listen,
