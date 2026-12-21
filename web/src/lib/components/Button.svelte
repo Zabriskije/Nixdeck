@@ -95,19 +95,15 @@
 		/* Held down while pressed, and while what it opens is open. */
 		&:active,
 		&:global(:has(+ :popover-open)) {
-			background: color-mix(in srgb, var(--color-accent) 70%, transparent);
+			background: var(--color-hover);
 		}
 		@media (hover: hover) {
 			&:hover {
-				background: color-mix(in srgb, var(--color-accent) 70%, transparent);
+				background: var(--color-hover);
 			}
 		}
-		&:focus-visible {
-			outline: 2px solid var(--color-ring);
-			outline-offset: 2px;
-		}
 		&:disabled {
-			opacity: 0.5;
+			opacity: var(--opacity-dim);
 			pointer-events: none;
 		}
 	}
@@ -118,11 +114,11 @@
 
 		&:active,
 		&:global(:has(+ :popover-open)) {
-			background: color-mix(in srgb, var(--color-accent) 50%, var(--color-bg));
+			background: var(--color-hover-framed);
 		}
 		@media (hover: hover) {
 			&:hover {
-				background: color-mix(in srgb, var(--color-accent) 50%, var(--color-bg));
+				background: var(--color-hover-framed);
 			}
 		}
 	}

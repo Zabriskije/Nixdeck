@@ -172,12 +172,12 @@
 
 		@media (hover: hover) {
 			&:hover:not(:disabled) {
-				background: color-mix(in srgb, var(--color-accent) 70%, transparent);
+				background: var(--color-hover);
 				color: var(--color-text);
 			}
 		}
 		&:disabled {
-			opacity: 0.4;
+			opacity: var(--opacity-dim);
 		}
 	}
 </style>

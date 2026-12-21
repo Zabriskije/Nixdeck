@@ -10,7 +10,7 @@
 	import GroupCount from './GroupCount.svelte';
 	import UnitDot from './UnitDot.svelte';
 
-	let { file, size, count = true }: { file: FolderFile; size?: string; count?: boolean } = $props();
+	let { file, count = true }: { file: FolderFile; count?: boolean } = $props();
 
 	const units = $derived([...live.units.values()].filter((u) => file.units.includes(u.name)));
 	const order = ['crit', 'warn', 'idle', 'good'] as const;
@@ -26,17 +26,17 @@
 </script>
 
 {#if units.length === 1}
-	<UnitDot unit={units[0]} {size} />
+	<UnitDot unit={units[0]} />
 {:else if units.length}
 	<Tooltip text="{running} of {units.length} running{unhealthy ? `, ${unhealthy} unhealthy` : ''}">
 		<span class="dot">
-			<StatusDot state={worst} {size} />
+			<StatusDot state={worst} />
 			{#if count}<GroupCount {file} />{/if}
 		</span>
 	</Tooltip>
 {:else}
 	<Tooltip text={file.state === 'disabled' ? 'Not in the system' : 'Not in the system yet'}>
-		<span class="dot"><StatusDot state="idle" {size} hollow /></span>
+		<span class="dot"><StatusDot state="idle" hollow /></span>
 	</Tooltip>
 {/if}
 

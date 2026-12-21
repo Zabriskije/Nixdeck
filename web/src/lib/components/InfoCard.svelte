@@ -193,9 +193,14 @@
 	}
 
 	.heading {
+		--mark-dot: var(--space-2-5);
+		--mark-icon: var(--icon-size);
+		--mark-text: var(--text-sm);
+		--mark-gap: var(--space-2-5);
+
 		display: flex;
 		align-items: center;
-		gap: var(--space-2-5);
+		gap: var(--mark-gap);
 		/* The title ends at its small letters, so what sits beside it centers on them: this gives
 		   its capitals their room back, where they were. */
 		padding-top: calc(1cap - 1ex);
@@ -268,8 +273,6 @@
 				color: var(--color-text);
 			}
 			&:focus-visible {
-				outline: 2px solid var(--color-ring);
-				outline-offset: 2px;
 				border-radius: var(--radius-sm);
 			}
 		}

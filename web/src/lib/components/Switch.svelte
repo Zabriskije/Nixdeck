@@ -31,7 +31,7 @@
 			content: '';
 			width: var(--space-5);
 			height: var(--space-5);
-			border-radius: 50%;
+			border-radius: var(--radius-full);
 			background: var(--color-bg);
 			box-shadow: var(--shadow-lg);
 			transition: translate var(--duration-default);
@@ -39,16 +39,11 @@
 		&:checked {
 			background: var(--color-primary);
 			&::before {
-				translate: 1.25rem;
+				translate: var(--space-5);
 			}
 		}
-		&:focus-visible {
-			outline: 2px solid var(--color-ring);
-			outline-offset: 2px;
-		}
 		&:disabled {
-			cursor: default;
-			opacity: 0.5;
+			opacity: var(--opacity-dim);
 		}
 	}
 </style>

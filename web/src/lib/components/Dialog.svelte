@@ -88,7 +88,7 @@
 	<form onsubmit={confirm}>
 		<header>
 			<h2 {id}><CodeText text={title} /></h2>
-			{#if text}<p><CodeText {text} /></p>{/if}
+			{#if text}<p class="description"><CodeText {text} /></p>{/if}
 		</header>
 		{#if children}<div class="form">{@render children()}</div>{/if}
 		<div class="buttons">
@@ -144,12 +144,6 @@
 		font-size: var(--text-lg);
 		font-weight: 600;
 		line-height: var(--leading-lg);
-	}
-
-	p {
-		color: var(--color-muted);
-		font-size: var(--text-sm);
-		line-height: var(--leading-sm);
 	}
 
 	.buttons {

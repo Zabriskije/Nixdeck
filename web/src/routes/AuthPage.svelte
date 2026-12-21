@@ -20,10 +20,10 @@
 <div class="theme"><ThemeButton /></div>
 
 <main>
-	<div class="box stack">
+	<div class="box stack form-column">
 		<header>
 			<h1 class="wordmark">{meta.name}</h1>
-			{#if lead}<p>{lead}</p>{/if}
+			{#if lead}<p class="description">{lead}</p>{/if}
 		</header>
 		<!-- The fields say what is wrong themselves, not the browser. -->
 		<form class="form" novalidate {onsubmit}>
@@ -49,7 +49,6 @@
 	.box {
 		gap: var(--space-5);
 		width: 100%;
-		max-width: var(--form-width);
 		margin: 0 auto;
 		padding: 0 var(--space-4);
 	}
@@ -61,18 +60,7 @@
 	}
 
 	h1 {
-		margin: 0;
 		font-size: var(--text-2xl);
 		line-height: var(--leading-2xl);
-	}
-
-	header p {
-		color: var(--color-muted);
-		font-size: var(--text-sm);
-		line-height: var(--leading-sm);
-	}
-
-	form :global(.icon) {
-		font-size: var(--icon-size);
 	}
 </style>

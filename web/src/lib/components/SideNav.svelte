@@ -89,12 +89,15 @@
 		gap: var(--space-4);
 	}
 
+	/* What goes above the list (a button) as wide as it wants; the list as wide as the card. */
 	:global(.side-list) {
 		align-self: start;
+		align-items: start;
 	}
 
 	nav {
 		display: grid;
+		align-self: stretch;
 		/* No wider than the list's column: a long item ends in an ellipsis. */
 		grid-template-columns: minmax(0, 1fr);
 		gap: var(--space-0-5);

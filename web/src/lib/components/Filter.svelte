@@ -89,11 +89,11 @@
 		font-size: var(--icon-size);
 
 		&:active {
-			background: color-mix(in srgb, var(--color-accent) 70%, transparent);
+			background: var(--color-hover);
 		}
 		@media (hover: hover) {
 			&:hover {
-				background: color-mix(in srgb, var(--color-accent) 70%, transparent);
+				background: var(--color-hover);
 			}
 		}
 	}

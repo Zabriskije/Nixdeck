@@ -115,7 +115,7 @@
 				{#each list ?? [] as s (s.id)}
 					<tr>
 						<td>
-							<span class="browser"
+							<span class="name"
 								>{s.browser}{#if s.current}<span class="pill pill-text">This browser</span
 									>{/if}</span
 							>
@@ -154,7 +154,7 @@
 		{/snippet}
 
 		{#if session.auth !== 'declared'}
-			<form class="change form" novalidate onsubmit={change}>
+			<form class="form form-column" novalidate onsubmit={change}>
 				<div class="field">
 					<label class="sr-only" for="current-password">Current password</label>
 					<Input
@@ -171,7 +171,7 @@
 					{#if changeError}<p class="field-error">{changeError}</p>{/if}
 				</div>
 				<NewPassword bind:value={password} bind:again />
-				<div class="submit">
+				<div class="form-submit">
 					<Button
 						type="submit"
 						disabled={changing || current === '' || !newPasswordReady(password, again)}
@@ -194,22 +194,3 @@
 		{/if}
 	</Section>
 {/if}
-
-<style>
-	.change {
-		max-width: var(--form-width);
-	}
-
-	.submit {
-		display: flex;
-		align-items: center;
-		gap: var(--space-4);
-	}
-
-	.browser {
-		display: inline-flex;
-		align-items: center;
-		gap: var(--space-2);
-		font-weight: 500;
-	}
-</style>

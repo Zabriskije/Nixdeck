@@ -23,7 +23,9 @@
 </section>
 
 <style>
+	/* Positioned, for what sits over a corner (.card-corner). */
 	.card {
+		position: relative;
 		border: 1px solid var(--color-divider);
 		border-radius: var(--radius);
 		background: var(--color-card);

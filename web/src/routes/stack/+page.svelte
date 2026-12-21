@@ -309,7 +309,7 @@
 	<FileDot file={f} count={!f.group} />
 	{@const m = mark(f.name)}
 	<Tooltip text={m && pendingText(m)}
-		><span class="name ellipsis {m ? `pending-${m}` : ''}">{fileTitle(f.name)}</span></Tooltip
+		><span class="ellipsis {m ? `pending-${m}` : ''}">{fileTitle(f.name)}</span></Tooltip
 	>{#if m}<span class="sr-only">{pendingText(m)}</span>{/if}
 	{#if f.group}<GroupMark file={f} />{/if}
 	<StatePill state={f.state} />
@@ -342,7 +342,7 @@
 	{#if !files.ready}
 		<Spinner placeholder />
 	{:else if !files.folder}
-		<p class="none">{meta.name} has no containers' folder.</p>
+		<p class="description">{meta.name} has no containers' folder.</p>
 	{:else}
 		<SideNav
 			label="Files"
@@ -356,7 +356,7 @@
 			line={fileChoice}
 		>
 			{#snippet head()}
-				<Button variant="outline" class="new-file" onclick={() => (naming = true)}>
+				<Button variant="outline" onclick={() => (naming = true)}>
 					<NewFileIcon />
 					<span>New file</span>
 				</Button>
@@ -370,7 +370,7 @@
 			{/snippet}
 
 			{#if file}
-				<div class="file">
+				<div class="cards">
 					<InfoCard
 						title={fileTitle(file.name)}
 						facts={fileFacts}
@@ -379,8 +379,8 @@
 						wrap
 						pending={mark(file.name)}
 					>
-						{#snippet lead()}<FileDot {file} size="0.625rem" count={!file.group} />{/snippet}
-						{#snippet after()}{#if file.group}<GroupMark {file} size="0.625rem" />{/if}<StatePill
+						{#snippet lead()}<FileDot {file} count={!file.group} />{/snippet}
+						{#snippet after()}{#if file.group}<GroupMark {file} />{/if}<StatePill
 								state={file.state}
 							/>{/snippet}
 						{#snippet end()}
@@ -401,18 +401,17 @@
 										aria-label="Delete the file"><DeleteIcon /></Button
 									>
 								</Tooltip>
-								<div class="state">
-									<span id="state-label" class="sr-only">State</span>
-									<Select
-										labelledby="state-label"
-										value={chosen(file)}
-										options={states(file)}
-										disabled={deleted(file.name) ||
-											created(file.name) ||
-											(file.built && !!file.unmanaged)}
-										onchange={(state) => setState(file, state)}
-									/>
-								</div>
+								<span id="state-label" class="sr-only">State</span>
+								<Select
+									fit
+									labelledby="state-label"
+									value={chosen(file)}
+									options={states(file)}
+									disabled={deleted(file.name) ||
+										created(file.name) ||
+										(file.built && !!file.unmanaged)}
+									onchange={(state) => setState(file, state)}
+								/>
 							</Tools>
 						{/snippet}
 					</InfoCard>
@@ -493,35 +492,3 @@
 		file &&
 		change(file.name, { text: undefined, base: undefined, state: undefined, deleted: true })}
 />
-
-<style>
-	.none {
-		color: var(--color-muted);
-	}
-
-	.name {
-		min-width: 0;
-	}
-
-	/* Above the files, as wide as its label. */
-	:global(.new-file) {
-		align-self: start;
-	}
-
-	.file {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-4);
-	}
-
-	/* As wide as its longest choice. */
-	.state {
-		--state-width: 9rem;
-
-		width: var(--state-width);
-	}
-
-	:global(.edit-file) {
-		position: relative;
-	}
-</style>

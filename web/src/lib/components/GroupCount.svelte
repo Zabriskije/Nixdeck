@@ -17,7 +17,8 @@
 <style>
 	.count {
 		color: var(--color-muted);
-		font-size: var(--count-size, var(--text-xs));
+		font-size: var(--mark-text);
 		font-weight: 500;
+		line-height: 1;
 	}
 </style>

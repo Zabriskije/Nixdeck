@@ -154,15 +154,12 @@
 				...healthNotices(live.stats?.health, names)
 			]}
 		>
-			{#snippet after()}{#if group}<GroupMark file={group.file} size="0.625rem" />{:else}<Unmanaged
+			{#snippet after()}{#if group}<GroupMark file={group.file} />{:else}<Unmanaged
 						name={unit.name}
-						size="0.625rem"
 					/>{/if}<UpdateMark units={names} name={title ?? ''} />{/snippet}
-			{#snippet lead()}{#if group}<FileDot
-						file={group.file}
-						size="0.625rem"
-						count={false}
-					/>{:else}<UnitDot {unit} size="0.625rem" />{/if}{/snippet}
+			{#snippet lead()}{#if group}<FileDot file={group.file} count={false} />{:else}<UnitDot
+						{unit}
+					/>{/if}{/snippet}
 			{#snippet end()}<UnitActions {unit} fold />{/snippet}
 		</InfoCard>
 		{#if stats.length}<UsageCard label="Usage" {stats} {times} />{/if}

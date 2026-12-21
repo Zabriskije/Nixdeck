@@ -326,7 +326,7 @@ test('a file’s controls go below its title only when it would be cut, the choi
 				below: box('.end').top >= box('.main').bottom - 1,
 				over: box('.tools').right > c.getBoundingClientRect().right + 0.5,
 				squeezed: buttons.some((w) => w < buttons[0]),
-				choiceOnTop: box('.state').bottom <= box('.tools .button').top + 0.5
+				choiceOnTop: box('.trigger').bottom <= box('.tools .button').top + 0.5
 			};
 		});
 	};
@@ -354,7 +354,7 @@ test('a long file name ends in an ellipsis in the list and breaks in a dialog', 
 		.fill(long);
 	await page.getByRole('button', { name: 'Create' }).click();
 	const list = page.locator('.side-list');
-	const name = list.locator('.name', { hasText: long });
+	const name = list.locator('.ellipsis', { hasText: long });
 	await expect(name).toBeVisible();
 	expect(await list.evaluate((l) => l.scrollWidth - l.clientWidth)).toBe(0);
 	expect(await name.evaluate((n) => n.scrollWidth > n.clientWidth)).toBe(true);
@@ -551,13 +551,14 @@ test('the alerts’ events are evenly spaced, and a number’s steppers as far f
 		probe.remove();
 		return w;
 	});
-	// As much room after the three digits, to the arrow drawn, as before them.
+	// As much room after the three digits, to the arrow drawn, as before them: the field's inset.
+	const inset = await field.evaluate((e) => parseFloat(getComputedStyle(e).paddingInlineStart));
 	const arrow = (await page
 		.getByRole('button', { name: 'Increase' })
 		.nth(1)
 		.locator('path')
 		.boundingBox())!;
-	expect(arrow.x - (f.x + 1 + 16 + digits)).toBeCloseTo(16, 0);
+	expect(arrow.x - (f.x + 1 + inset + digits)).toBeCloseTo(inset, 0);
 	// Three digits show whole, not cut short.
 	expect(
 		await field.evaluate((e: HTMLInputElement) => {

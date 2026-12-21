@@ -78,11 +78,14 @@
 	style:anchor-name="--select-{uid}"
 >
 	{#if option && value !== null}<span class="option">{@render option(value)}</span>{:else if fit}
-		<!-- Every label in one place, only the chosen one seen: the widest sets the width. -->
+		<!-- Every label in one place, only the chosen one seen: the widest sets the width. The others
+		     are drawn by CSS, so the button's text is the chosen one's alone. -->
 		<span class="labels"
-			>{#each options as [v, text] (v)}<span aria-hidden={v !== value} class:hidden={v !== value}
-					>{text}</span
-				>{/each}{#if value === null}<span>{label}</span>{/if}</span
+			><span>{label}</span>{#each options as [v, text] (v)}{#if v !== value}<span
+						class="hidden"
+						aria-hidden="true"
+						data-label={text}
+					></span>{/if}{/each}</span
 		>
 	{:else}<span class="ellipsis">{label}</span>{/if}
 	<Caret />
@@ -124,7 +127,7 @@
 		gap: var(--space-2);
 		width: 100%;
 		height: var(--control-height);
-		padding: var(--space-2) var(--space-3);
+		padding: var(--space-2) var(--field-inset);
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-md);
 		background: var(--color-bg);
@@ -133,13 +136,8 @@
 		line-height: var(--leading-sm);
 		text-align: start;
 
-		&:focus-visible {
-			outline: 2px solid var(--color-ring);
-			outline-offset: 2px;
-		}
 		&:disabled {
-			cursor: default;
-			opacity: 0.5;
+			opacity: var(--opacity-dim);
 		}
 		&.fit {
 			width: max-content;
@@ -167,6 +165,10 @@
 		}
 		.hidden {
 			visibility: hidden;
+
+			&::before {
+				content: attr(data-label);
+			}
 		}
 	}
 

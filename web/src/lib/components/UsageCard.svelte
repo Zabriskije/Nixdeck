@@ -32,12 +32,14 @@
 	// As many stats a row as fit at their narrowest, in rows as even as they can be, the shorter
 	// ones first: five go 5, then 2 + 3, then 1 + 2 + 2, then one a row.
 	const narrowest = 12; // rem
-	const gap = 1.25; // rem, between the stats in a row: --space-5
 	const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
 	let width = $state(0);
+	let grid = $state<HTMLElement>();
+	// Between the stats in a row, as the style says.
+	const gap = $derived(grid ? parseFloat(getComputedStyle(grid).columnGap) : 0);
 	const layout = $derived.by(() => {
 		const n = stats.length;
-		const fit = Math.max(1, Math.floor((width / rem + gap) / (narrowest + gap)));
+		const fit = Math.max(1, Math.floor((width + gap) / (narrowest * rem + gap)));
 		const rows = Math.ceil(n / fit);
 		const short = Math.floor(n / rows);
 		const long = n % rows; // rows holding one more, placed last
@@ -52,7 +54,7 @@
 </script>
 
 <Card aria-label={label}>
-	<div class="stats" bind:clientWidth={width} style:--columns={layout.columns}>
+	<div class="stats" bind:this={grid} bind:clientWidth={width} style:--columns={layout.columns}>
 		{#each stats as stat, i (stat.label)}
 			<div
 				class="stat"
@@ -119,7 +121,7 @@
 		font-size: var(--text-xl);
 		font-weight: 600;
 		line-height: var(--leading-xl);
-		letter-spacing: -0.02em;
+		letter-spacing: var(--tracking-tight);
 	}
 
 	.detail {

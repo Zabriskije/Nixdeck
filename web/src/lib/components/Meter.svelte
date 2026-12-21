@@ -31,7 +31,7 @@
 		gap: var(--space-4);
 		width: 100%;
 		min-width: 0;
-		letter-spacing: -0.025em;
+		letter-spacing: var(--tracking-tight);
 	}
 
 	.label {

@@ -46,8 +46,8 @@
 
 <style>
 	.input {
-		--pad-start: var(--space-4);
-		--pad-end: var(--space-4);
+		--pad-start: var(--field-inset);
+		--pad-end: var(--field-inset);
 		/* How far what is drawn at the end sits from the field's edge. */
 		--end-inset: var(--space-1);
 		position: relative;
@@ -71,12 +71,8 @@
 		&::placeholder {
 			color: var(--color-muted);
 		}
-		&:focus-visible {
-			outline: 2px solid var(--color-ring);
-			outline-offset: 2px;
-		}
 		&:disabled {
-			opacity: 0.5;
+			opacity: var(--opacity-dim);
 		}
 		&[aria-invalid] {
 			border-color: var(--color-crit);
@@ -117,7 +113,7 @@
 	}
 
 	.with-icon {
-		--pad-start: var(--space-9);
+		--pad-start: calc(var(--field-inset) + var(--icon-size) + var(--space-2));
 	}
 	/* --end-room: what the end's content needs after the text, one small button by default. */
 	.with-end {
@@ -132,7 +128,7 @@
 		translate: 0 -50%;
 	}
 	.start {
-		left: var(--space-3);
+		left: var(--field-inset);
 		color: var(--color-muted);
 		font-size: var(--icon-size);
 		pointer-events: none;

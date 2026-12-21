@@ -514,7 +514,7 @@
 		transition: opacity var(--duration-default);
 
 		&.idle {
-			opacity: 0.5;
+			opacity: var(--opacity-dim);
 		}
 	}
 
