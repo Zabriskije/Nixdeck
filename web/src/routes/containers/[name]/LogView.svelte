@@ -172,7 +172,7 @@
 
 {#snippet dayPill()}{today}{/snippet}
 
-<Card class="log-view" style="--from-width: {fromWidth}ch">
+<Card class="log-view" padding="none" style="--from-width: {fromWidth}ch">
 	<CardHead title="Live Logs" class="log-head">
 		{#snippet tools()}
 			<span id="log-since" class="sr-only">Since</span>
@@ -239,13 +239,12 @@
 
 <style>
 	:global(.log-view) {
-		padding: var(--card-padding) 0 0;
 		overflow: hidden;
 	}
 
 	/* The card has no padding, so the lines below reach its edges. */
 	:global(.log-head) {
-		padding: 0 var(--card-padding);
+		padding: var(--card-padding) var(--card-padding) 0;
 	}
 
 	.since {
@@ -259,19 +258,20 @@
 
 	:global(.log-lines-view) {
 		position: relative;
+		/* stylelint-disable-next-line declaration-property-unit-disallowed-list -- the view's size, not a space */
 		height: min(36rem, 65vh);
-		padding-top: 0.5rem;
+		padding-top: var(--space-2);
 	}
 
 	.line {
 		display: grid;
 		grid-template-columns: auto 1fr;
-		gap: 1.25rem;
+		gap: var(--space-5);
 
 		&:has(.from) {
 			grid-template-columns: auto var(--from-width) 1fr;
 		}
-		padding: 0.0625rem var(--card-padding);
+		padding: var(--space-px) var(--card-padding);
 		cursor: pointer;
 
 		/* The box's padding below is the card's: this one would add to it. */
@@ -298,18 +298,18 @@
 	.day {
 		display: flex;
 		align-items: center;
-		gap: 0.75rem;
-		margin-top: 0.5rem;
-		padding: 0.375rem var(--card-padding);
+		gap: var(--space-3);
+		margin-top: var(--space-2);
+		padding: var(--space-1-5) var(--card-padding);
 		color: var(--color-muted);
 		font-family: var(--font-sans);
-		font-size: 0.75rem;
+		font-size: var(--text-xs);
 		font-weight: 500;
 
 		&::after {
 			content: '';
 			flex: 1;
-			height: 1px;
+			height: var(--space-px);
 			background: var(--color-divider);
 		}
 
@@ -323,10 +323,10 @@
 		display: flex;
 		justify-content: center;
 		/* As far from the top as the card's edge, after the list's own 0.5rem. */
-		padding: calc(var(--card-padding) - 0.5rem) 0 0.875rem;
+		padding: calc(var(--card-padding) - var(--space-2)) 0 var(--space-4);
 		color: var(--color-muted);
 		font-family: var(--font-sans);
-		font-size: 0.75rem;
+		font-size: var(--text-xs);
 	}
 
 	.time {
@@ -374,7 +374,7 @@
 		height: 100%;
 		color: var(--color-muted);
 		font-family: var(--font-sans);
-		font-size: 0.875rem;
+		font-size: var(--text-sm);
 	}
 
 	.frame :global(.latest) {

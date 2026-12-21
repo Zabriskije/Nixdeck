@@ -106,14 +106,14 @@ it in view; once it ends, it can be closed. -->
 	.state {
 		display: inline-flex;
 		align-items: center;
-		gap: 0.5rem;
+		gap: var(--space-2);
 		font-weight: 500;
 
 		&.head {
 			display: flex;
-			margin-bottom: 1.125rem;
+			margin-bottom: var(--space-4);
 			font-family: var(--font-sans);
-			font-size: 1rem;
+			font-size: var(--text-base);
 			line-height: 1.5;
 		}
 

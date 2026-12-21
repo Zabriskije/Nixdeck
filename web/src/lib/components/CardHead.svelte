@@ -40,8 +40,8 @@
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 0.75rem 2rem;
-		margin-bottom: 1rem;
+		gap: var(--space-3) var(--space-8);
+		margin-bottom: var(--space-4);
 	}
 
 	.flush {
@@ -54,14 +54,14 @@
 		align-items: center;
 		min-width: 0;
 		margin-inline-end: auto;
-		font-size: 1.5rem;
+		font-size: var(--text-2xl);
 		font-weight: 600;
 		line-height: 1;
 		letter-spacing: -0.025em;
 	}
 
 	.part {
-		font-size: 1.125rem;
+		font-size: var(--text-lg);
 		font-weight: 500;
 		letter-spacing: normal;
 	}

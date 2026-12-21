@@ -5,11 +5,17 @@
 	let {
 		children,
 		class: className = '',
+		padding = 'normal',
 		...rest
-	}: HTMLAttributes<HTMLElement> & { children: Snippet } = $props();
+	}: HTMLAttributes<HTMLElement> & {
+		children: Snippet;
+		/** The room between its edge and what it holds: the card's, a list's (items with their own
+		 * room), or none, for what reaches its edges and spaces itself (logs, an editor). */
+		padding?: 'normal' | 'compact' | 'none';
+	} = $props();
 </script>
 
-<section class="card {className}" {...rest}>
+<section class="card {padding} {className}" {...rest}>
 	{@render children()}
 </section>
 
@@ -19,5 +25,13 @@
 		border-radius: var(--radius);
 		background: var(--color-card);
 		box-shadow: var(--shadow-xs);
+	}
+
+	.normal {
+		padding: var(--card-padding);
+	}
+
+	.compact {
+		padding: var(--space-2);
 	}
 </style>

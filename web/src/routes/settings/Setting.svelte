@@ -26,38 +26,32 @@
 		<label for="setting-{id}">{label}</label>
 		{#if control !== 'before'}{@render children(`setting-${id}`)}{/if}
 	</div>
-	{#if error}<p class="error">Could not save it: {error}.</p>{/if}
+	{#if error}<p class="error-text">Could not save it: {error}.</p>{/if}
 </div>
 
 <style>
 	.setting {
 		display: flex;
 		flex-direction: column;
-		gap: 0.5rem;
-		max-width: 21.5em;
+		gap: var(--space-2);
+		max-width: var(--form-width);
 	}
 
 	.line {
 		display: flex;
 		flex-direction: column;
-		gap: 0.5rem;
+		gap: var(--space-2);
 
 		&.before,
 		&.after {
 			flex-direction: row;
 			align-items: center;
-			gap: 0.75rem;
+			gap: var(--space-3);
 		}
 	}
 
 	label {
-		font-size: 0.875rem;
+		font-size: var(--text-sm);
 		font-weight: 500;
-	}
-
-	.error {
-		color: var(--color-crit);
-		font-size: 0.875rem;
-		line-height: 1.625;
 	}
 </style>

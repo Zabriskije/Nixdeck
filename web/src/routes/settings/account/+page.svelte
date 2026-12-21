@@ -8,7 +8,6 @@
 		type Timeout
 	} from '#lib/api.ts';
 	import Button from '#lib/components/Button.svelte';
-	import CardHead from '#lib/components/CardHead.svelte';
 	import Input from '#lib/components/Input.svelte';
 	import NewPassword, { newPasswordReady } from '#lib/components/NewPassword.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
@@ -19,6 +18,7 @@
 	import { LockIcon, SignOutIcon } from '#lib/icons.ts';
 	import { now } from '#lib/now.svelte.ts';
 	import { session } from '#lib/session.svelte.ts';
+	import Section from '../Section.svelte';
 	import Setting from '../Setting.svelte';
 
 	let list = $state<SessionView[] | null>(null);
@@ -89,17 +89,19 @@
 	}
 </script>
 
+{#snippet noSessions()}{#if list}No browsers signed in.{:else}<Spinner />{/if}{/snippet}
+
 {#if session.auth === 'none'}
-	<p>Authentication is disabled in the NixOS configuration.</p>
+	<p class="description">Authentication is disabled in the NixOS configuration.</p>
 {:else}
-	<section>
-		<CardHead title="Active Sessions" level={4}>
+	<Section title="Active Sessions">
+		{#snippet actions()}
 			<Button onclick={() => session.signOut()} label="Sign out"><SignOutIcon /></Button>
-		</CardHead>
+		{/snippet}
 
-		{#if failed}<p class="error">Could not sign it out: {failed}.</p>{/if}
+		{#if failed}<p class="error-text">Could not sign it out: {failed}.</p>{/if}
 
-		<Table class="sessions">
+		<Table class="sessions" empty={list?.length ? undefined : noSessions}>
 			<thead>
 				<tr>
 					<th>Browser</th>
@@ -132,28 +134,24 @@
 							</Tooltip>
 						</td>
 					</tr>
-				{:else}
-					<tr>
-						<td colspan="5" class="empty">
-							{#if list}No browsers signed in.{:else}<Spinner />{/if}
-						</td>
-					</tr>
 				{/each}
 			</tbody>
 		</Table>
-	</section>
+	</Section>
 
 	<hr />
 
-	<section>
-		<h4>Password</h4>
-		{#if session.auth === 'declared'}
-			<p>The password is managed in the NixOS configuration.</p>
-			<p class="small">
-				To change it, run <code>sysdeck hash-password</code> and update the configuration.
-			</p>
-		{:else}
-			<p>Changing it signs out all other browsers.</p>
+	<Section title="Password">
+		{#snippet description()}
+			{#if session.auth === 'declared'}
+				<p>The password is managed in the NixOS configuration.</p>
+				<p>To change it, run <code>sysdeck hash-password</code> and update the configuration.</p>
+			{:else}
+				<p>Changing it signs out all other browsers.</p>
+			{/if}
+		{/snippet}
+
+		{#if session.auth !== 'declared'}
 			<form class="change stack" novalidate onsubmit={change}>
 				<div class="field">
 					<label class="sr-only" for="current-password">Current password</label>
@@ -179,65 +177,35 @@
 					>
 						{#if changing}<Spinner />{/if}
 					</Button>
-					{#if changed}<span class="small">Password changed.</span>{/if}
+					{#if changed}<span class="description">Password changed.</span>{/if}
 				</div>
 			</form>
 		{/if}
 
 		<!-- Drawn once it is known, so it does not show empty first. -->
-		{#if timeout}<div class="timeout">
-				<Setting label="Require password" error={timeoutError}>
-					{#snippet children(id)}
-						<Select {id} fit bind:value={timeout} options={timeouts} onchange={saveTimeout} />
-					{/snippet}
-				</Setting>
-			</div>{/if}
-	</section>
+		{#if timeout}
+			<Setting label="Require password" error={timeoutError}>
+				{#snippet children(id)}
+					<Select {id} fit bind:value={timeout} options={timeouts} onchange={saveTimeout} />
+				{/snippet}
+			</Setting>
+		{/if}
+	</Section>
 {/if}
 
 <style>
-	p {
-		color: var(--color-muted);
-		font-size: 0.875rem;
-		line-height: 1.625;
-	}
-
-	.small {
-		font-size: 0.75rem;
-	}
-
 	.change {
-		gap: 0.625rem;
-		max-width: 21.5em;
-		margin-top: 1rem;
+		gap: var(--space-2-5);
+		max-width: var(--form-width);
 	}
 
 	.submit {
 		display: flex;
 		align-items: center;
-		gap: 1rem;
-	}
-
-	.timeout {
-		margin-top: 1.5rem;
-	}
-
-	.error {
-		margin-bottom: 1rem;
-		color: var(--color-crit);
-	}
-
-	th,
-	td {
-		padding: 0 1rem;
-
-		&:first-child {
-			padding-inline-start: 1.25rem;
-		}
+		gap: var(--space-4);
 	}
 
 	td {
-		height: 3.25rem;
 		white-space: nowrap;
 	}
 
@@ -246,24 +214,18 @@
 	}
 
 	.badge {
-		margin-inline-start: 0.5rem;
-		padding: 0.125rem 0.5rem;
+		margin-inline-start: var(--space-2);
+		padding: var(--space-0-5) var(--space-2);
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-full);
 		color: var(--color-muted);
-		font-size: 0.75rem;
+		font-size: var(--text-xs);
 		font-weight: 500;
 	}
 
 	.actions {
 		width: 1%;
-		padding-inline-end: 0.75rem;
+		padding-inline-end: var(--space-3);
 		text-align: end;
-	}
-
-	.empty {
-		height: 6rem;
-		color: var(--color-muted);
-		text-align: center;
 	}
 </style>

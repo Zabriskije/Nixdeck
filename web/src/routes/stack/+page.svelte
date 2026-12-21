@@ -337,7 +337,7 @@
 			>
 		{/snippet}
 	</InfoCard>
-	{#if problem}<p class="problem">{problem}</p>{/if}
+	{#if problem}<p class="error-text">{problem}</p>{/if}
 
 	{#if !files.ready}
 		<Spinner placeholder />
@@ -416,7 +416,7 @@
 							</Tools>
 						{/snippet}
 					</InfoCard>
-					<Card class="edit-file">
+					<Card class="edit-file" padding="none">
 						{#if !(file.name in saved) && !created(file.name)}
 							<Spinner placeholder />
 						{:else}
@@ -466,17 +466,20 @@
 	ready={!!newName.trim() && !nameProblem}
 	onconfirm={create}
 >
-	<Input
-		bind:value={newName}
-		placeholder="glance"
-		aria-label="Name"
-		invalid={!!nameProblem}
-		autocomplete="off"
-		spellcheck="false"
-	/>
-	<p class="hint" class:wrong={nameProblem}>
-		{#if nameProblem}<CodeText text={nameProblem} />{:else}&nbsp;{/if}
-	</p>
+	<div class="field">
+		<Input
+			bind:value={newName}
+			placeholder="glance"
+			aria-label="Name"
+			invalid={!!nameProblem}
+			autocomplete="off"
+			spellcheck="false"
+		/>
+		<!-- Kept when empty, so the dialog does not grow as a problem shows. -->
+		<p class="field-error">
+			{#if nameProblem}<CodeText text={nameProblem} />{:else}&nbsp;{/if}
+		</p>
+	</div>
 </Dialog>
 
 <Dialog
@@ -492,11 +495,6 @@
 />
 
 <style>
-	.problem {
-		color: var(--color-crit);
-		font-size: 0.875rem;
-	}
-
 	.none {
 		color: var(--color-muted);
 	}
@@ -507,23 +505,13 @@
 
 	/* Above the files, apart from them, as wide as its label. */
 	:global(.new-file) {
-		margin-bottom: 0.5rem;
-	}
-
-	.hint {
-		margin-top: 0.5rem;
-		color: var(--color-muted);
-		font-size: 0.8125rem;
-
-		&.wrong {
-			color: var(--color-crit);
-		}
+		margin-bottom: var(--space-2);
 	}
 
 	.file {
 		display: flex;
 		flex-direction: column;
-		gap: 1rem;
+		gap: var(--space-4);
 	}
 
 	.state {

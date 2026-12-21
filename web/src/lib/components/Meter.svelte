@@ -28,7 +28,7 @@
 		container-type: inline-size;
 		display: flex;
 		align-items: center;
-		gap: 1rem;
+		gap: var(--space-4);
 		width: 100%;
 		min-width: 0;
 		letter-spacing: -0.025em;

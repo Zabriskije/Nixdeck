@@ -10,7 +10,6 @@
 		type Threshold
 	} from '#lib/api.ts';
 	import Button from '#lib/components/Button.svelte';
-	import CardHead from '#lib/components/CardHead.svelte';
 	import Dialog from '#lib/components/Dialog.svelte';
 	import Menu from '#lib/components/Menu.svelte';
 	import MenuItem from '#lib/components/MenuItem.svelte';
@@ -29,6 +28,7 @@
 		TestIcon
 	} from '#lib/icons.ts';
 	import { toasts } from '#lib/toasts.svelte.ts';
+	import Section from '../Section.svelte';
 	import Setting from '../Setting.svelte';
 	import ChannelDialog from './ChannelDialog.svelte';
 
@@ -157,12 +157,12 @@
 {#if !loaded}
 	<Spinner placeholder />
 {:else if !settings}
-	<p class="error">Could not load the settings: the server did not answer.</p>
+	<p class="error-text">Could not load the settings: the server did not answer.</p>
 {:else}
-	<section>
-		<CardHead title="Channels" level={4}>
+	<Section title="Channels">
+		{#snippet actions()}
 			<Button onclick={() => edit(null)} label="Add channel"><AddIcon /></Button>
-		</CardHead>
+		{/snippet}
 
 		<Table class="channels" empty={settings.channels.length ? undefined : noChannels}>
 			<thead>
@@ -215,12 +215,11 @@
 				{/each}
 			</tbody>
 		</Table>
-	</section>
+	</Section>
 
 	<hr />
 
-	<section>
-		<h4>Events</h4>
+	<Section title="Events">
 		<div class="events-box">
 			<div class="events">
 				{#each thresholds as [key, label, unit, most] (key)}
@@ -243,7 +242,7 @@
 				{/each}
 			</div>
 		</div>
-	</section>
+	</Section>
 
 	{#if dialogOpen}
 		<ChannelDialog
@@ -264,16 +263,6 @@
 {/if}
 
 <style>
-	p {
-		color: var(--color-muted);
-		font-size: 0.875rem;
-		line-height: 1.625;
-	}
-
-	.error {
-		color: var(--color-crit);
-	}
-
 	/* One grid, every row as tall as a field: the thresholds' fields in columns, under one
 	   another, and a switch alone across them, its row as tall. */
 	.events {
@@ -281,7 +270,7 @@
 		grid-template-columns: repeat(3, max-content);
 		grid-auto-rows: minmax(var(--control-height), auto);
 		align-items: center;
-		gap: 0.5rem 1.5rem;
+		gap: var(--space-2) var(--space-6);
 	}
 
 	.toggle {
@@ -307,7 +296,7 @@
 		.threshold {
 			display: flex;
 			flex-wrap: wrap;
-			gap: 0.5rem 1.5rem;
+			gap: var(--space-2) var(--space-6);
 
 			/* Alone on its line (a setting's widest is less), centered in a field's height. */
 			& > :global(:first-child) {
@@ -319,17 +308,7 @@
 		}
 	}
 
-	th,
 	td {
-		padding: 0 1rem;
-
-		&:first-child {
-			padding-inline-start: 1.25rem;
-		}
-	}
-
-	td {
-		height: 3.25rem;
 		white-space: nowrap;
 	}
 
@@ -340,9 +319,9 @@
 
 	.row-error {
 		color: var(--color-crit);
-		font-size: 0.75rem;
+		font-size: var(--text-xs);
 		font-weight: 400;
-		line-height: 1.4;
+		line-height: var(--leading-xs);
 		overflow-wrap: anywhere;
 	}
 
@@ -352,7 +331,7 @@
 
 	.actions {
 		width: 1%;
-		padding-inline-end: 0.75rem;
+		padding-inline-end: var(--space-3);
 		text-align: end;
 
 		& > :global(*) {
@@ -366,6 +345,6 @@
 		align-items: center;
 		width: 2.25rem;
 		color: var(--color-muted);
-		font-size: 1rem;
+		font-size: var(--icon-size);
 	}
 </style>

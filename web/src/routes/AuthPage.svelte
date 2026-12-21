@@ -35,23 +35,23 @@
 <style>
 	.theme {
 		position: absolute;
-		top: 0.75rem;
-		right: 0.75rem;
+		top: var(--space-3);
+		right: var(--space-3);
 	}
 
 	main {
 		display: grid;
 		align-items: center;
 		min-height: 100svh;
-		padding: 3rem 0;
+		padding: var(--space-12) 0;
 	}
 
 	.box {
-		gap: 1.25rem;
+		gap: var(--space-5);
 		width: 100%;
 		max-width: 21.5em;
 		margin: 0 auto;
-		padding: 0 1rem;
+		padding: 0 var(--space-4);
 	}
 
 	header {
@@ -60,22 +60,22 @@
 
 	h1 {
 		margin: 0;
-		font-size: 1.75rem;
+		font-size: var(--text-2xl);
 		font-weight: 700;
 		letter-spacing: -0.03em;
 	}
 
 	header p {
-		margin: 0.75rem 0 0;
+		margin: var(--space-3) 0 0;
 		color: var(--color-muted);
-		font-size: 0.875rem;
+		font-size: var(--text-sm);
 	}
 
 	form {
-		gap: 0.625rem;
+		gap: var(--space-2-5);
 
 		:global(.icon) {
-			font-size: 1rem;
+			font-size: var(--icon-size);
 		}
 	}
 </style>

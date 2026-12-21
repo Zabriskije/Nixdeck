@@ -121,15 +121,15 @@
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		gap: 0.5rem;
+		gap: var(--space-2);
 		width: 100%;
 		height: var(--control-height);
-		padding: 0.5rem 0.75rem;
+		padding: var(--space-2) var(--space-3);
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-md);
 		background: var(--color-bg);
 		color: var(--color-text);
-		font-size: 0.875rem;
+		font-size: var(--text-sm);
 		text-align: start;
 
 		&:focus-visible {
@@ -146,7 +146,7 @@
 		}
 		:global(.icon) {
 			flex: none;
-			font-size: 1rem;
+			font-size: var(--icon-size);
 		}
 		:global(.caret) {
 			color: var(--color-muted);
@@ -158,7 +158,7 @@
 		min-width: 0;
 		/* An item in the list keeps 0.25rem more around its text than the trigger (the list's
 		   padding and --item-inset, against the trigger's padding), so its longest fits on a line. */
-		padding-inline-end: 0.25rem;
+		padding-inline-end: var(--space-1);
 
 		> * {
 			grid-area: 1 / 1;
@@ -174,21 +174,21 @@
 		top: anchor(bottom);
 		left: anchor(left);
 		width: anchor-size(width);
-		margin-top: 0.25rem;
+		margin-top: var(--space-1);
 		position-try-fallbacks: flip-block;
 	}
 
 	.item {
-		gap: 0.5rem;
-		padding: 0.375rem var(--item-inset);
-		font-size: 0.875rem;
+		gap: var(--space-2);
+		padding: var(--space-1-5) var(--item-inset);
+		font-size: var(--text-sm);
 	}
 
 	.option {
 		display: flex;
 		flex: 1;
 		align-items: center;
-		gap: 0.5rem;
+		gap: var(--space-2);
 		min-width: 0;
 	}
 
@@ -199,7 +199,7 @@
 		margin-inline-start: auto;
 
 		:global(.icon) {
-			font-size: 1rem;
+			font-size: var(--icon-size);
 		}
 	}
 </style>

@@ -401,20 +401,19 @@
 <style>
 	:global(.containers) {
 		container: containers / inline-size;
-		padding: var(--card-padding);
 	}
 
 	.running {
 		display: inline-flex;
 		align-items: center;
 		height: var(--control-height);
-		gap: 0.375rem;
+		gap: var(--space-1-5);
 		color: var(--color-muted);
-		font-size: 0.875rem;
+		font-size: var(--text-sm);
 		font-weight: 500;
 
 		:global(.icon) {
-			font-size: 1rem;
+			font-size: var(--icon-size);
 		}
 	}
 
@@ -497,27 +496,27 @@
 
 	th {
 		/* The sort button's own 0.75rem makes the header text start where the cells' does. */
-		padding: 0 0.375rem 0 1.25rem;
+		padding: 0 var(--space-1-5) 0 var(--space-5);
 
 		&:first-child {
-			padding-inline-start: 0.375rem;
+			padding-inline-start: var(--space-1-5);
 		}
 	}
 
 	th :global(.sort) {
-		height: 2.25rem;
-		padding: 0 0.75rem;
+		height: var(--space-9);
+		padding: 0 var(--space-3);
 		gap: 0;
 		transition-duration: var(--duration-fast);
 
 		:global(.icon) {
-			font-size: 1rem;
+			font-size: var(--icon-size);
 		}
 		:global(.icon:first-child) {
-			margin-inline-end: 0.5rem;
+			margin-inline-end: var(--space-2);
 		}
 		:global(.icon:last-child) {
-			margin-inline-start: 0.5rem;
+			margin-inline-start: var(--space-2);
 		}
 	}
 
@@ -537,17 +536,18 @@
 	}
 
 	td {
-		padding: 0 0 0 2rem;
+		padding: 0 0 0 var(--space-8);
 
 		&:first-child {
-			padding-inline-start: 1.125rem;
+			/* Under the header's text, after the sort button's padding. */
+			padding-inline-start: calc(var(--space-1-5) + var(--space-3));
 		}
 	}
 
 	.name {
 		display: flex;
 		align-items: center;
-		gap: 0.5rem;
+		gap: var(--space-2);
 		font-weight: 500;
 		white-space: nowrap;
 	}
@@ -580,7 +580,7 @@
 	}
 
 	.actions-cell {
-		padding-inline: 1rem 0.75rem;
+		padding-inline: var(--space-4) var(--space-3);
 		cursor: default;
 	}
 

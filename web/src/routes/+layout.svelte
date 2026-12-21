@@ -35,6 +35,6 @@
 	.container {
 		max-width: var(--container);
 		margin: 0 auto;
-		padding: 0 1rem;
+		padding: 0 var(--space-4);
 	}
 </style>

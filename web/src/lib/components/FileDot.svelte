@@ -44,6 +44,6 @@
 	.dot {
 		display: inline-flex;
 		align-items: center;
-		gap: 0.375rem;
+		gap: var(--space-1-5);
 	}
 </style>

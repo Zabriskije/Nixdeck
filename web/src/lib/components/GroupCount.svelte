@@ -17,7 +17,7 @@
 <style>
 	.count {
 		color: var(--color-muted);
-		font-size: var(--count-size, 0.75rem);
+		font-size: var(--count-size, var(--text-xs));
 		font-weight: 500;
 	}
 </style>

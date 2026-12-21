@@ -105,7 +105,7 @@
 	dialog {
 		inset-block: 40% auto;
 		translate: 0 -40%;
-		max-height: calc(100dvh - 2rem);
+		max-height: calc(100dvh - var(--space-8));
 		width: min(24rem, calc(100vw - 2rem));
 		padding: var(--card-padding);
 		border: 1px solid var(--color-border);
@@ -127,30 +127,30 @@
 	}
 
 	h2 {
-		font-size: 1.125rem;
+		font-size: var(--text-lg);
 		font-weight: 600;
 	}
 
 	p {
-		margin-top: 0.5rem;
+		margin-top: var(--space-2);
 		color: var(--color-muted);
-		font-size: 0.875rem;
+		font-size: var(--text-sm);
 	}
 
 	.fields {
-		margin-top: 1rem;
+		margin-top: var(--space-4);
 	}
 
 	.buttons {
 		display: flex;
 		justify-content: end;
-		gap: 0.5rem;
-		margin-top: 1.5rem;
+		gap: var(--space-2);
+		margin-top: var(--space-6);
 	}
 
 	.extra {
 		display: flex;
-		gap: 0.5rem;
+		gap: var(--space-2);
 		margin-inline-end: auto;
 	}
 </style>

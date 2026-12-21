@@ -3,6 +3,7 @@
 	import Input from '#lib/components/Input.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
 	import Switch from '#lib/components/Switch.svelte';
+	import Section from '../Section.svelte';
 	import Setting from '../Setting.svelte';
 
 	let schedule = $state<Schedule | null>(null);
@@ -58,56 +59,35 @@
 {#if !loaded}
 	<Spinner placeholder />
 {:else if !schedule}
-	<p class="error">Could not load the settings: the server did not answer.</p>
+	<p class="error-text">Could not load the settings: the server did not answer.</p>
 {:else}
-	<section>
-		<h4>Updates</h4>
-		<p>Updates every container once a day, at the time of the machine.</p>
-		<div class="settings">
-			<Setting
-				label="Delete the old image after updating"
-				control="before"
-				error={errorOf('replaced')}
-			>
-				{#snippet children(id)}
-					<Switch
-						{id}
-						checked={schedule?.removeReplaced ?? false}
-						disabled={!schedule}
-						onchange={(e) => save('replaced', { removeReplaced: e.currentTarget.checked })}
-					/>
-				{/snippet}
-			</Setting>
-			{@render daily('update', 'Update automatically')}
-		</div>
-	</section>
+	<Section title="Updates">
+		{#snippet description()}<p>
+				Updates every container once a day, at the time of the machine.
+			</p>{/snippet}
+		<Setting
+			label="Delete the old image after updating"
+			control="before"
+			error={errorOf('replaced')}
+		>
+			{#snippet children(id)}
+				<Switch
+					{id}
+					checked={schedule?.removeReplaced ?? false}
+					disabled={!schedule}
+					onchange={(e) => save('replaced', { removeReplaced: e.currentTarget.checked })}
+				/>
+			{/snippet}
+		</Setting>
+		{@render daily('update', 'Update automatically')}
+	</Section>
 
 	<hr />
 
-	<section>
-		<h4>Clean up</h4>
-		<p>Deletes the images no container uses, once a day. Waits for running updates to finish.</p>
-		<div class="settings">
-			{@render daily('prune', 'Clean up automatically')}
-		</div>
-	</section>
+	<Section title="Clean up">
+		{#snippet description()}
+			<p>Deletes the images no container uses, once a day. Waits for running updates to finish.</p>
+		{/snippet}
+		{@render daily('prune', 'Clean up automatically')}
+	</Section>
 {/if}
-
-<style>
-	p {
-		color: var(--color-muted);
-		font-size: 0.875rem;
-		line-height: 1.625;
-	}
-
-	.error {
-		color: var(--color-crit);
-	}
-
-	.settings {
-		display: flex;
-		flex-direction: column;
-		gap: 1.5rem;
-		margin-top: 1.5rem;
-	}
-</style>

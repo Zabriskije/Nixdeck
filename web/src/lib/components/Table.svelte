@@ -17,7 +17,7 @@
 	<table class={className}>
 		{@render children()}
 	</table>
-	{#if empty}<div class="empty">{@render empty()}</div>{/if}
+	{#if empty}<div class="empty-state">{@render empty()}</div>{/if}
 </div>
 
 <style>
@@ -29,19 +29,10 @@
 		border-radius: var(--radius-md);
 	}
 
-	.empty {
-		display: grid;
-		place-items: center;
-		height: 9.25rem;
-		padding-inline: var(--card-padding);
-		font-size: 0.875rem;
-		text-align: center;
-	}
-
 	table {
 		width: 100%;
 		border-collapse: collapse;
-		font-size: 0.875rem;
+		font-size: var(--text-sm);
 	}
 
 	table :global {
@@ -51,7 +42,7 @@
 		}
 
 		th {
-			height: 3rem;
+			height: var(--space-12);
 			color: var(--color-muted);
 			font-weight: 500;
 			text-align: start;
@@ -74,5 +65,19 @@
 		td {
 			vertical-align: middle;
 		}
+	}
+
+	/* The cells' room, a table of its own may change it: as tall as a small button with room
+	   around it. */
+	.frame :global(:where(th, td)) {
+		padding: 0 var(--space-4);
+
+		&:first-child {
+			padding-inline-start: var(--space-5);
+		}
+	}
+
+	.frame :global(:where(td)) {
+		height: calc(var(--control-height-sm) + 2 * var(--space-2));
 	}
 </style>

@@ -99,7 +99,7 @@
 		</div>
 
 		{#if service?.note || service?.docs}
-			<p class="note">
+			<p class="description note">
 				{#if service.note}<CodeText text={service.note} />{/if}
 				{#if service.docs}<a href={service.docs} target="_blank" rel="noreferrer">Setup guide</a
 					>{/if}
@@ -141,8 +141,8 @@
 			</div>
 		{/each}
 
-		{#if problem && !problem.field}<p class="problem">{stopped}: {problem.error}</p>{/if}
-		{#if tested}<p class="sent">Sent: check that it arrived.</p>{/if}
+		{#if problem && !problem.field}<p class="error-text">{stopped}: {problem.error}</p>{/if}
+		{#if tested}<p class="description">Sent: check that it arrived.</p>{/if}
 	</div>
 
 	{#snippet extra()}
@@ -155,13 +155,13 @@
 <style>
 	.fields {
 		display: grid;
-		gap: 1rem;
+		gap: var(--space-4);
 	}
 
 	label {
 		display: flex;
 		justify-content: space-between;
-		font-size: 0.875rem;
+		font-size: var(--text-sm);
 		font-weight: 500;
 	}
 
@@ -171,25 +171,10 @@
 	}
 
 	.note {
-		margin: 0;
-		color: var(--color-muted);
-		font-size: 0.875rem;
-		line-height: 1.625;
-
 		/* On a line of its own, under the note. */
 		a {
 			display: block;
 			width: fit-content;
 		}
-	}
-
-	.problem {
-		color: var(--color-crit);
-		font-size: 0.875rem;
-	}
-
-	.sent {
-		color: var(--color-muted);
-		font-size: 0.875rem;
 	}
 </style>

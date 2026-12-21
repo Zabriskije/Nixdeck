@@ -36,12 +36,12 @@
 
 <style>
 	.item {
-		gap: 0.625rem;
-		padding: 0.375rem var(--item-inset);
+		gap: var(--space-2-5);
+		padding: var(--space-1-5) var(--item-inset);
 		font-size: 0.95em;
 
 		:global(.icon) {
-			font-size: 1rem;
+			font-size: var(--icon-size);
 		}
 	}
 </style>

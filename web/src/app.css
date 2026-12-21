@@ -72,15 +72,63 @@
 	--color-code-bracket-2: light-dark(oklch(58.536% 0.163 143.14), oklch(70.213% 0.181 328.71));
 	--color-code-bracket-3: light-dark(oklch(42.393% 0.105 45.57), oklch(68.402% 0.176 247.45));
 
+	/* The only lengths for space (padding, margin, gap) and fixed sizes: a step is a quarter rem,
+	   and the name says how many. A length off the scale is a border (1px, 2px) or a width set by
+	   what it holds. */
+	--space-px: 1px;
+	--space-0-5: 0.125rem;
+	--space-1: 0.25rem;
+	--space-1-5: 0.375rem;
+	--space-2: 0.5rem;
+	--space-2-5: 0.625rem;
+	--space-3: 0.75rem;
+	--space-4: 1rem;
+	--space-5: 1.25rem;
+	--space-6: 1.5rem;
+	--space-7: 1.75rem;
+	--space-8: 2rem;
+	--space-9: 2.25rem;
+	--space-10: 2.5rem;
+	--space-11: 2.75rem;
+	--space-12: 3rem;
+	--space-16: 4rem;
+	--space-32: 8rem;
+
+	/* The only text sizes, each with its line height. 2xs is a key's mark; mono, code's text, a
+	   step under sm as its letters are wider. */
+	--text-2xs: 0.625rem;
+	--text-xs: 0.75rem;
+	--leading-xs: 1rem;
+	--text-sm: 0.875rem;
+	--leading-sm: 1.25rem;
+	--text-base: 1rem;
+	--leading-base: 1.5rem;
+	--text-lg: 1.125rem;
+	--leading-lg: 1.75rem;
+	--text-xl: 1.25rem;
+	--leading-xl: 1.75rem;
+	--text-2xl: 1.5rem;
+	--leading-2xl: 2rem;
+	--text-mono: 0.8125rem;
+	--leading-mono: var(--leading-sm);
+
+	/* An icon's size: in a button, a field or a menu; beside small text; in the nav. */
+	--icon-size: var(--space-4);
+	--icon-size-sm: var(--text-sm);
+	--icon-size-nav: 1.2rem;
+
 	--radius: 0.72rem;
-	/* How tall a field or a button is. */
-	--control-height: 2.5rem;
+	/* How tall a field or a button is: the default, and the small one for a dense row. */
+	--control-height: var(--space-10);
+	--control-height-sm: var(--space-9);
 	--radius-md: calc(var(--radius) - 0.125rem);
 	--radius-sm: calc(var(--radius) - 0.375rem);
 	/* Round all along: a dot, a pill. */
 	--radius-full: 999px;
 	/* The space between a card's edge and what it holds. */
-	--card-padding: 1.5rem;
+	--card-padding: var(--space-6);
+	/* How wide a form's column of fields is. */
+	--form-width: 21.5em;
 	--shadow-xs: 0 1px 2px 0 oklch(0% 0 0 / 0.05);
 	--shadow-md: 0 4px 6px -1px oklch(0% 0 0 / 0.1), 0 2px 4px -2px oklch(0% 0 0 / 0.1);
 	--shadow-lg: 0 10px 15px -3px oklch(0% 0 0 / 0.1), 0 4px 6px -4px oklch(0% 0 0 / 0.1);
@@ -158,7 +206,7 @@ hr {
 .separator {
 	flex-shrink: 0;
 	width: 1px;
-	height: 1rem;
+	height: var(--space-4);
 	background: var(--color-divider);
 }
 
@@ -179,11 +227,11 @@ hr {
 
 /* A pill's words: a day, a state. */
 .pill-text {
-	padding: 0.125rem 0.5rem;
+	padding: var(--space-0-5) var(--space-2);
 	color: var(--color-muted);
-	font-size: 0.75rem;
+	font-size: var(--text-xs);
 	font-weight: 500;
-	line-height: 1.125rem;
+	line-height: var(--leading-xs);
 	white-space: nowrap;
 }
 
@@ -191,8 +239,8 @@ hr {
    positioned one. */
 .card-corner {
 	position: absolute;
-	top: calc(var(--card-padding) - 0.375rem);
-	inset-inline-end: calc(var(--card-padding) - 0.375rem);
+	top: calc(var(--card-padding) - var(--space-1-5));
+	inset-inline-end: calc(var(--card-padding) - var(--space-1-5));
 	z-index: 1;
 }
 
@@ -201,7 +249,7 @@ hr {
 .sr-only {
 	position: absolute;
 	width: 1px;
-	height: 1px;
+	height: var(--space-px);
 	overflow: hidden;
 	clip-path: inset(50%);
 	white-space: nowrap;
@@ -248,15 +296,15 @@ code {
 /* A form field with what goes under it. */
 .field {
 	display: grid;
-	gap: 0.25rem;
+	gap: var(--space-1);
 }
 
 /* What is wrong with the field just above. */
 .field-error,
 .field-hint {
 	margin: 0;
-	padding: 0 0.25rem;
-	font-size: 0.75rem;
+	padding: 0 var(--space-1);
+	font-size: var(--text-xs);
 }
 
 .field-error {
@@ -265,6 +313,31 @@ code {
 
 .field-hint {
 	color: var(--color-muted);
+}
+
+/* Text that says more about what is around it. */
+.description {
+	color: var(--color-muted);
+	font-size: var(--text-sm);
+	line-height: var(--leading-sm);
+}
+
+/* What went wrong, said in place. */
+.error-text {
+	color: var(--color-crit);
+	font-size: var(--text-sm);
+	line-height: var(--leading-sm);
+}
+
+/* What shows in place of a list with nothing in it, or of a thing not found. */
+.empty-state {
+	display: grid;
+	place-items: center;
+	min-height: var(--space-32);
+	padding-inline: var(--card-padding);
+	color: var(--color-muted);
+	font-size: var(--text-sm);
+	text-align: center;
 }
 
 /* One column of blocks, as wide as the column even when what one holds is wider: that one
@@ -278,11 +351,11 @@ code {
 .page {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
-	gap: 1rem;
-	margin-bottom: 1rem;
+	gap: var(--space-4);
+	margin-bottom: var(--space-4);
 
 	@media (width >= 48rem) {
-		margin-bottom: 8rem;
+		margin-bottom: var(--space-32);
 	}
 }
 
@@ -295,10 +368,10 @@ code {
    groups. */
 .popover {
 	/* Where a choice's text starts. */
-	--item-inset: 0.625rem;
+	--item-inset: var(--space-2-5);
 
 	margin: 0;
-	padding: 0.25rem;
+	padding: var(--space-1);
 	border: 1px solid var(--color-border);
 	border-radius: var(--radius-md);
 	background: var(--color-popover);
@@ -308,7 +381,7 @@ code {
 
 .popover hr {
 	/* Edge to edge, past the box's padding. */
-	margin: 0.25rem -0.25rem;
+	margin: var(--space-1) calc(-1 * var(--space-1));
 }
 
 .popover-item {
@@ -339,7 +412,7 @@ code {
 }
 
 .popover-item + .popover-item {
-	margin-top: 0.125rem;
+	margin-top: var(--space-0-5);
 }
 
 p {

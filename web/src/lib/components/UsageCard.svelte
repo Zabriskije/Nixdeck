@@ -51,7 +51,7 @@
 	});
 </script>
 
-<Card class="usage-card" aria-label={label}>
+<Card aria-label={label}>
 	<div
 		class="stats"
 		bind:clientWidth={width}
@@ -76,23 +76,19 @@
 </Card>
 
 <style>
-	:global(.usage-card) {
-		padding: var(--card-padding);
-	}
-
 	/* Each stat spans four rows of the same grid, so the charts line up even where a detail is
 	   missing. */
 	.stats {
 		display: grid;
 		grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
-		gap: 1.5rem var(--gap);
+		gap: var(--space-6) var(--gap);
 	}
 
 	.stat {
 		display: grid;
 		grid-row: span 4;
 		grid-template-rows: subgrid;
-		row-gap: 0.375rem;
+		row-gap: var(--space-1-5);
 		padding-inline-start: var(--gap);
 		border-inline-start: 1px solid var(--color-divider);
 
@@ -104,27 +100,27 @@
 
 	.label {
 		display: flex;
-		margin-bottom: 0.1875rem;
+		margin-bottom: var(--space-1);
 		align-items: center;
-		gap: 0.375rem;
+		gap: var(--space-1-5);
 		color: var(--color-muted);
-		font-size: 0.8125rem;
+		font-size: var(--text-sm);
 
 		:global(.icon) {
-			font-size: 0.875rem;
+			font-size: var(--icon-size-sm);
 		}
 	}
 
 	.value {
-		font-size: 1.375rem;
+		font-size: var(--text-xl);
 		font-weight: 600;
-		line-height: 1.75rem;
+		line-height: var(--leading-xl);
 		letter-spacing: -0.02em;
 	}
 
 	.detail {
-		min-height: 1rem;
+		min-height: var(--space-4);
 		color: var(--color-muted);
-		font-size: 0.75rem;
+		font-size: var(--text-xs);
 	}
 </style>

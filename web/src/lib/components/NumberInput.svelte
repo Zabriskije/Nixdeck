@@ -151,7 +151,7 @@
 	.steps {
 		display: grid;
 		grid-template-rows: 1fr 1fr;
-		gap: 1px;
+		gap: var(--space-px);
 		height: calc(var(--control-height) - 2 * var(--end-inset));
 	}
 

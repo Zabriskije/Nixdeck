@@ -168,7 +168,7 @@
 		{#if stats.length}<UsageCard label="Usage" {stats} {times} />{/if}
 		{#key unit.name}<LogView unit={unit.name} />{/key}
 	{:else}
-		<Card class="missing">
+		<Card class="empty-state">
 			{#if live.ready}
 				<p>No container named “{page.params.name}”.</p>
 			{:else}
@@ -177,13 +177,3 @@
 		</Card>
 	{/if}
 </main>
-
-<style>
-	main :global(.missing) {
-		display: grid;
-		place-items: center;
-		height: 9.25rem;
-		color: var(--color-muted);
-		font-size: 0.875rem;
-	}
-</style>

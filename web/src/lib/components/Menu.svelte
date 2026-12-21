@@ -27,7 +27,7 @@
 		align-items: center;
 		justify-content: center;
 		width: 2.25rem;
-		height: 2.25rem;
+		height: var(--space-9);
 		padding: 0;
 		border: 1px solid transparent;
 		border-radius: var(--radius-md);
@@ -36,7 +36,7 @@
 
 		/* As a button's. */
 		& > :global(.icon) {
-			font-size: 1rem;
+			font-size: var(--icon-size);
 		}
 
 		&:active,
@@ -58,7 +58,7 @@
 		inset: auto;
 		top: anchor(bottom);
 		right: anchor(right);
-		margin-top: 0.25rem;
+		margin-top: var(--space-1);
 		min-width: 9.5rem;
 		position-try-fallbacks: flip-block;
 	}

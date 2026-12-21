@@ -63,17 +63,17 @@
 		overflow: auto;
 		color: var(--color-code-text);
 		font-family: var(--font-mono);
-		font-size: 0.8125rem;
-		line-height: 1.25rem;
+		font-size: var(--text-mono);
+		line-height: var(--leading-mono);
 	}
 
 	.log-pill {
 		display: inline-flex;
 		position: absolute;
-		top: 0.5rem;
-		inset-inline-start: calc(var(--card-padding) - 0.5rem - 1px);
+		top: var(--space-2);
+		inset-inline-start: calc(var(--card-padding) - var(--space-2) - var(--space-px));
 		z-index: 1;
 		align-items: center;
-		gap: 0.375rem;
+		gap: var(--space-1-5);
 	}
 </style>

@@ -108,8 +108,8 @@
 	.navbar {
 		display: flex;
 		align-items: center;
-		height: 4rem;
-		margin: 1rem 0;
+		height: var(--space-16);
+		margin: var(--space-4) 0;
 		padding: 0 var(--card-padding);
 		border: 1px solid var(--color-divider);
 		border-radius: var(--radius-md);
@@ -117,10 +117,10 @@
 	}
 
 	.logo {
-		margin-inline-end: 0.75rem;
-		padding: 0.5rem 0.5rem 0.5rem 0;
+		margin-inline-end: var(--space-3);
+		padding: var(--space-2) var(--space-2) var(--space-2) 0;
 		color: var(--color-text);
-		font-size: 1.3rem;
+		font-size: var(--text-xl);
 		font-weight: 700;
 		letter-spacing: -0.03em;
 		text-decoration: none;
@@ -129,13 +129,13 @@
 	.end {
 		display: flex;
 		align-items: center;
-		gap: 0.5rem;
+		gap: var(--space-2);
 		margin-inline-start: auto;
 	}
 
 	.glyph {
 		display: inline-flex;
-		font-size: 1.2rem;
+		font-size: var(--icon-size-nav);
 	}
 
 	.theme,
@@ -145,14 +145,14 @@
 
 	.floating {
 		position: fixed;
-		top: 1rem;
+		top: var(--space-4);
 		left: 50%;
 		translate: -50%;
 		z-index: 10;
 		display: flex;
 		align-items: center;
-		gap: 0.25rem;
-		padding: 0.25rem;
+		gap: var(--space-1);
+		padding: var(--space-1);
 		box-shadow: var(--shadow-md);
 		--button-radius: var(--radius-full);
 	}

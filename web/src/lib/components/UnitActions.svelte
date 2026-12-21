@@ -132,7 +132,7 @@
 		display: flex;
 		justify-content: end;
 		align-items: center;
-		gap: 0.25rem;
+		gap: var(--space-1);
 	}
 
 	.buttons {
@@ -140,7 +140,7 @@
 	}
 
 	.separator {
-		margin-inline: 0.25rem;
+		margin-inline: var(--space-1);
 	}
 
 	.menu {

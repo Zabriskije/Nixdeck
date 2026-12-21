@@ -41,9 +41,9 @@
 <style>
 	/* Across the page, 0.5rem off its edges: the toasts narrow with it. Clicks pass between them. */
 	.toasts {
-		inset: 0.5rem 0.5rem auto;
+		inset: var(--space-2) var(--space-2) auto;
 		width: auto;
-		max-height: calc(100dvh - 1rem);
+		max-height: calc(100dvh - var(--space-4));
 		margin: 0;
 		padding: 0;
 		border: 0;
@@ -52,7 +52,7 @@
 		pointer-events: none;
 		flex-direction: column;
 		align-items: center;
-		gap: 0.5rem;
+		gap: var(--space-2);
 
 		&:popover-open {
 			display: flex;
@@ -62,22 +62,22 @@
 	.toast {
 		display: flex;
 		align-items: start;
-		gap: 0.5rem;
+		gap: var(--space-2);
 		flex-shrink: 0;
 		width: max-content;
 		max-width: min(50rem, 100%);
 		pointer-events: auto;
-		padding: 0.75rem 0.25rem 0.75rem 0.75rem;
-		font-size: 0.875rem;
-		line-height: 1.25rem;
+		padding: var(--space-3) var(--space-1) var(--space-3) var(--space-3);
+		font-size: var(--text-sm);
+		line-height: var(--leading-sm);
 	}
 
 	/* On the first line, whatever the text's length. */
 	.icon-line {
 		display: flex;
 		align-items: center;
-		height: 1.25rem;
-		font-size: 1rem;
+		height: var(--space-5);
+		font-size: var(--icon-size);
 
 		&.error {
 			color: var(--color-crit);
@@ -96,7 +96,7 @@
 
 	/* Its square kept, on the first line: past the toast's padding above and below. */
 	.toast :global(.close) {
-		margin-block: -0.5rem;
+		margin-block: calc(-1 * var(--space-2));
 		color: var(--color-muted);
 	}
 </style>

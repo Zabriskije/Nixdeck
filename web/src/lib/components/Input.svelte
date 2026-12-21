@@ -59,7 +59,7 @@
 	input {
 		width: 100%;
 		height: var(--control-height);
-		padding: 0.5rem var(--pad-end) 0.5rem var(--pad-start);
+		padding: var(--space-2) var(--pad-end) var(--space-2) var(--pad-start);
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-md);
 		background: var(--color-bg);
@@ -131,9 +131,9 @@
 		translate: 0 -50%;
 	}
 	.start {
-		left: 0.75rem;
+		left: var(--space-3);
 		color: var(--color-muted);
-		font-size: 1rem;
+		font-size: var(--icon-size);
 		pointer-events: none;
 	}
 	.end {

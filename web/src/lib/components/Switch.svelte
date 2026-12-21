@@ -18,7 +18,7 @@
 		flex: none;
 		align-items: center;
 		width: 2.75rem;
-		height: 1.5rem;
+		height: var(--space-6);
 		margin: 0;
 		padding: 0;
 		border: 2px solid transparent;
@@ -30,7 +30,7 @@
 		&::before {
 			content: '';
 			width: 1.25rem;
-			height: 1.25rem;
+			height: var(--space-5);
 			border-radius: 50%;
 			background: var(--color-bg);
 			box-shadow: var(--shadow-lg);

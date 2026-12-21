@@ -75,17 +75,17 @@
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		gap: 0.5rem;
+		gap: var(--space-2);
 		height: var(--control-height);
 		max-width: 100%;
-		padding: 0.5rem 1rem;
+		padding: var(--space-2) var(--space-4);
 		border: 1px solid transparent;
 		/* Rounder where the button sits in something round. */
 		border-radius: var(--button-radius, var(--radius-md));
 		background: transparent;
-		font-size: 0.875rem;
+		font-size: var(--text-sm);
 		font-weight: 500;
-		line-height: 1.25rem;
+		line-height: var(--leading-sm);
 		white-space: nowrap;
 		color: inherit;
 		text-decoration: none;
@@ -146,8 +146,8 @@
 
 	.small-square {
 		flex-shrink: 0;
-		width: 2.25rem;
-		height: 2.25rem;
+		width: var(--control-height-sm);
+		height: var(--control-height-sm);
 		padding: 0;
 	}
 
@@ -162,6 +162,6 @@
 	}
 
 	.button > :global(.icon) {
-		font-size: 1rem;
+		font-size: var(--icon-size);
 	}
 </style>
