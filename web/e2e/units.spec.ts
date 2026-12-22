@@ -19,7 +19,7 @@ test('a container that refuses to restart says so in a toast, until it is closed
 }) => {
 	await page.goto('/');
 	await button(row(page, 'immich'), 'Restart').click();
-	const toast = page.getByRole('alert').filter({ hasText: 'Restart failed' });
+	const toast = page.getByRole('alert').filter({ hasText: 'Could not restart' });
 	await expect(toast).toContainText('immich');
 	await toast.getByRole('button', { name: 'Close' }).click();
 	await expect(toast).toHaveCount(0);

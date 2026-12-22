@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { because, noAnswer } from '#lib/errors.ts';
 	import { setUpdatesSchedule, updatesSchedule, type Daily, type Schedule } from '#lib/api.ts';
 	import Input from '#lib/components/Input.svelte';
 	import SettingList from '#lib/components/SettingList.svelte';
@@ -69,7 +70,7 @@
 {#if !loaded}
 	<Spinner placeholder />
 {:else if !schedule}
-	<p class="error-text">Could not load the settings: the server did not answer.</p>
+	<p class="error-text">{because('Could not load the settings', noAnswer)}</p>
 {:else}
 	<Section title="Updates">
 		{#snippet description()}<p>

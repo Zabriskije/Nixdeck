@@ -127,7 +127,7 @@ func (e *BadNameError) Error() string {
 // ExistsError: a new file's name is a file of the folder already.
 type ExistsError struct{ File string }
 
-func (e *ExistsError) Error() string { return e.File + " is in the containers' folder already" }
+func (e *ExistsError) Error() string { return "`" + e.File + "` already exists in the stacks folder" }
 
 var (
 	// ErrUnknownState: not Autostart, Manual or Disabled.
@@ -137,7 +137,9 @@ var (
 // NotInFolderError: the name is not a file of the folder.
 type NotInFolderError struct{ File string }
 
-func (e *NotInFolderError) Error() string { return e.File + " is not in the containers' folder" }
+func (e *NotInFolderError) Error() string {
+	return "`" + e.File + "` is no longer in the stacks folder"
+}
 
 func (e *NotInFolderError) Unwrap() error { return ErrNotManaged }
 
@@ -164,7 +166,11 @@ type DependentsError struct {
 }
 
 func (e *DependentsError) Error() string {
-	return e.File + " is needed by " + strings.Join(e.Names, ", ")
+	verb := " needs `"
+	if len(e.Names) > 1 {
+		verb = " need `"
+	}
+	return "`" + strings.Join(e.Names, "`, `") + "`" + verb + e.File + "`"
 }
 
 // StatesFile is the name of the states' file in the folder, which the NixOS module reads.

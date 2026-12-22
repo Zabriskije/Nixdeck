@@ -63,7 +63,9 @@ test('a proxy in front signs in, and only it', async ({ open }, info) => {
 	const server = await startServer(info.parallelIndex, ['-auth', 'proxy', '-proxy-logout', '/']);
 	const past = await open({ baseURL: server.origin });
 	await past.goto('/');
-	await expect(past.getByText('Not signed in: open Sysdeck via proxy.')).toBeVisible();
+	await expect(
+		past.getByText("Not signed in: open Sysdeck through your proxy's address.")
+	).toBeVisible();
 
 	const through = await open({
 		baseURL: server.origin,

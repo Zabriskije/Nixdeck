@@ -13,7 +13,7 @@ test('an engine not answering is said on the home and its containers’ pages, a
 		'stopped'
 	]);
 	const own = await open({ baseURL: server.origin });
-	const said = "Docker is not running: the containers' usage is missing.";
+	const said = "Docker is not running, so the containers' usage is missing.";
 
 	await own.goto('/');
 	await expect(own.locator('.info-card .notice')).toHaveText(said);

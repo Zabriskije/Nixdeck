@@ -68,20 +68,20 @@ func leaves(s *Settings) []leaf {
 	event("updateFound", &e.UpdateFound)
 	event("updateFailed", &e.UpdateFailed)
 	event("signIn", &e.SignIn)
-	threshold := func(name string, t *alerts.Threshold, most int) {
+	threshold := func(name string, t *alerts.Threshold) {
 		event(name+".on", &t.On)
-		out = append(out, leaf{path: "alerts.events." + name + ".above", ptr: &t.Above, most: most})
+		out = append(out, leaf{path: "alerts.events." + name + ".above", ptr: &t.Above, most: alerts.MaxAbove})
 	}
 	minutes := func(name string, t *alerts.Threshold) {
 		out = append(out, leaf{path: "alerts.events." + name + ".minutes", ptr: &t.Minutes, most: alerts.MaxMinutes})
 	}
-	threshold("cpu", &e.CPU, alerts.MaxPercent)
+	threshold("cpu", &e.CPU)
 	minutes("cpu", &e.CPU)
-	threshold("memory", &e.Memory, alerts.MaxPercent)
+	threshold("memory", &e.Memory)
 	minutes("memory", &e.Memory)
-	threshold("temp", &e.Temp, alerts.MaxTemp)
+	threshold("temp", &e.Temp)
 	minutes("temp", &e.Temp)
-	threshold("disk", &e.Disk, alerts.MaxPercent)
+	threshold("disk", &e.Disk)
 	return out
 }
 
@@ -105,7 +105,7 @@ func (l leaf) read(n *yaml.Node) *Problem {
 	case *string:
 		at, err := time.Parse("15:04", n.Value)
 		if n.Kind != yaml.ScalarNode || err != nil {
-			return problem(n, "`%s` must be a time, as `04:30`", l.path)
+			return problem(n, "`%s` must be a time, like `04:30`", l.path)
 		}
 		*p = at.Format("15:04")
 	}
@@ -313,7 +313,7 @@ func unitsOf(name string, units []string) []string {
 }
 
 func (r *reader) muted(n *yaml.Node) *Problem {
-	wrong := problem(n, "`alerts.muted` must be a list of containers, as `[jellyfin, caddy]`")
+	wrong := problem(n, "`alerts.muted` must be a list of containers, like `[jellyfin, caddy]`")
 	if n.Kind != yaml.SequenceNode {
 		return wrong
 	}

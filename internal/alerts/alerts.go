@@ -147,22 +147,21 @@ var DefaultEvents = Events{
 }
 
 // ErrEvents is a threshold out of its range.
-var ErrEvents = errors.New("a threshold is from 1 to 100% (the temperature to 150 °C), for 1 to 999 minutes")
+var ErrEvents = errors.New("use 1 to 100 for CPU, memory, temperature and disk, and 1 to 999 for minutes")
 
 // The highest a threshold may be, and how long it may wait. The page keeps the temperature under
-// its sensor's limit, which the app does not know when the events change: this is past any.
+// its sensor's limit too, which the app does not know when the events change.
 const (
-	MaxPercent = 100
-	MaxTemp    = 150
+	MaxAbove   = 100
 	MaxMinutes = 999
 )
 
 func (e Events) valid() bool {
-	in := func(t Threshold, most int) bool {
-		return t.Above >= 1 && t.Above <= most && t.Minutes >= 1 && t.Minutes <= MaxMinutes
+	in := func(t Threshold) bool {
+		return t.Above >= 1 && t.Above <= MaxAbove && t.Minutes >= 1 && t.Minutes <= MaxMinutes
 	}
-	return in(e.CPU, MaxPercent) && in(e.Memory, MaxPercent) && in(e.Temp, MaxTemp) &&
-		e.Disk.Above >= 1 && e.Disk.Above <= MaxPercent && e.Disk.Minutes == 0
+	return in(e.CPU) && in(e.Memory) && in(e.Temp) &&
+		e.Disk.Above >= 1 && e.Disk.Above <= MaxAbove && e.Disk.Minutes == 0
 }
 
 // ErrNoChannel: there is no channel with that ID, or it is declared and may not change.
@@ -370,12 +369,12 @@ func (a *Alerts) named(name, id string) error {
 	}
 	for _, d := range a.declared {
 		if strings.EqualFold(d.Name, name) {
-			return &FieldError{Field: "name", Msg: "A channel of the configuration has this name."}
+			return &FieldError{Field: "name", Msg: "A channel in the NixOS configuration already has this name."}
 		}
 	}
 	for _, c := range a.channels() {
 		if c.ID != id && strings.EqualFold(c.Name, name) {
-			return &FieldError{Field: "name", Msg: "Another channel has this name."}
+			return &FieldError{Field: "name", Msg: "Another channel already has this name."}
 		}
 	}
 	return nil
@@ -457,7 +456,7 @@ func (a *Alerts) Test(ctx context.Context, id string, draft *Channel) error {
 		err = t.err
 	}
 	if err == nil {
-		err = a.send(ctx, t.url, Message{Title: "Test", Text: "Alerts reach this channel."})
+		err = a.send(ctx, t.url, Message{Title: "Test", Text: "IT'S ALIVE!"})
 	}
 	if draft == nil {
 		a.record(id, t.of, err)

@@ -204,7 +204,7 @@
 	const total = $derived(live.units.size + files.disabled.length);
 	const why = {
 		engine: 'No usage: Docker or Podman did not answer',
-		unknown: 'No usage: Docker and Podman do not know this container'
+		unknown: 'No usage: Docker and Podman cannot find this container'
 	};
 	const memoryTotal = $derived(live.stats?.system.memoryTotal ?? 0);
 

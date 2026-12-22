@@ -204,17 +204,13 @@ func TestEventsAreChecked(t *testing.T) {
 		func(e *Events) { e.Temp.Above = 151 },
 		func(e *Events) { e.CPU.Minutes = 1000 },
 		func(e *Events) { e.Disk.Minutes = 5 },
+		func(e *Events) { e.Temp.Above = 101 },
 	} {
 		e = DefaultEvents
 		bad(&e)
 		if err := a.SetEvents(e); !errors.Is(err, ErrEvents) {
 			t.Errorf("%+v: got %v", e, err)
 		}
-	}
-	e = DefaultEvents
-	e.Temp.Above = 120
-	if err := a.SetEvents(e); err != nil {
-		t.Errorf("a temperature above 100: %v", err)
 	}
 	e = DefaultEvents
 	e.UpdateFound = true

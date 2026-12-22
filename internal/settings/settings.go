@@ -67,9 +67,9 @@ type InvalidError struct{ Problem Problem }
 func (e *InvalidError) Error() string {
 	where := "`" + FileName + "`"
 	if e.Problem.Line > 0 {
-		where += fmt.Sprintf(", line %d", e.Problem.Line)
+		where = fmt.Sprintf("line %d of %s", e.Problem.Line, where)
 	}
-	return "fix " + where + " first: " + e.Problem.Text
+	return "Fix " + where + " first: " + e.Problem.Text
 }
 
 // content is the file as it was read.

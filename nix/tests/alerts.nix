@@ -68,7 +68,7 @@ in
         assert code == "200", code
         machine.wait_until_succeeds("test -s /var/lib/hook/bodies")
         body = json.loads(machine.succeed("head -1 /var/lib/hook/bodies"))
-        assert body["message"] == "Alerts reach this channel.", body
+        assert body["message"] == "IT'S ALIVE!", body
 
     with subtest("refuses to change it"):
         code = machine.succeed(

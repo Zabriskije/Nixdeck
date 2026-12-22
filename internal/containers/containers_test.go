@@ -218,11 +218,11 @@ func TestProblemsSayWhyAnEngineDidNotAnswer(t *testing.T) {
 
 func TestReasonIsTheEnginesOwnWords(t *testing.T) {
 	for want, err := range map[string]error{
-		"unable to delete: read-only file system":  &httpError{status: 500, message: "unable to delete:\n read-only file system", text: "/run/docker.sock: 500"},
-		"Docker or Podman answered with error 500": &httpError{status: 500, text: "/run/docker.sock: 500"},
-		"Docker or Podman did not answer":          os.ErrDeadlineExceeded,
+		"unable to delete: read-only file system": &httpError{status: 500, message: "unable to delete:\n read-only file system", text: "/run/docker.sock: 500"},
+		"Podman answered with error 500":          &httpError{status: 500, text: "/run/docker.sock: 500"},
+		"Podman did not answer":                   os.ErrDeadlineExceeded,
 	} {
-		if got := Reason(err); got != want {
+		if got := Reason("podman", err); got != want {
 			t.Errorf("Reason(%v) = %q, want %q", err, got, want)
 		}
 	}

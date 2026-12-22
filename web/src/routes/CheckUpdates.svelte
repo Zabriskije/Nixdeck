@@ -1,5 +1,6 @@
 <!-- Checks every container's image for a newer one now, beside the automatic checks. -->
 <script lang="ts">
+	import { because } from '#lib/errors.ts';
 	import { checkUpdates } from '#lib/api.ts';
 	import Button from '#lib/components/Button.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
@@ -26,7 +27,7 @@
 			key: 'check',
 			kind: 'error',
 			icon: CheckUpdatesIcon,
-			text: `Could not check for updates: ${refused}`
+			text: because('Could not check for updates', refused)
 		});
 	}
 </script>

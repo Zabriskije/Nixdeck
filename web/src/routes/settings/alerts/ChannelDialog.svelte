@@ -1,6 +1,7 @@
 <!-- Adds a channel, or changes one: its service, its name (the service's, until written) and the
      service's fields, with a test before it is kept. -->
 <script lang="ts">
+	import { because } from '#lib/errors.ts';
 	import {
 		saveChannel,
 		testChannel,
@@ -146,7 +147,7 @@
 	{/each}
 
 	{#if problem && !problem.field}<p class="error-text">
-			<CodeText text={`${stopped}: ${problem.error}`} />
+			<CodeText text={because(stopped, problem.error)} />
 		</p>{/if}
 	{#if tested}<p class="description">Sent: check that it arrived.</p>{/if}
 

@@ -11,6 +11,7 @@ import (
 
 	"github.com/zabriskije/sysdeck/internal/compose"
 	"github.com/zabriskije/sysdeck/internal/journal"
+	"github.com/zabriskije/sysdeck/internal/meta"
 	"github.com/zabriskije/sysdeck/internal/nixos"
 	"github.com/zabriskije/sysdeck/internal/systemd"
 )
@@ -164,7 +165,7 @@ func readFolderFile(n Nix) http.HandlerFunc {
 			writeJSON(w, http.StatusNotFound, map[string]string{"error": err.Error(), "file": name})
 		default:
 			slog.Error("read a file of the folder", "file", name, "error", err)
-			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "could not read the file"})
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Check `journalctl -u sysdeck`"})
 		}
 	}
 }
@@ -187,7 +188,7 @@ func startRebuild(n Nix) http.HandlerFunc {
 		}
 		last, err := n.Rebuild.Last(r.Context())
 		if err == nil && last.State == systemd.Running {
-			writeJSON(w, http.StatusConflict, map[string]string{"error": "a rebuild is already running"})
+			writeJSON(w, http.StatusConflict, map[string]string{"error": "another rebuild is running. Wait for it to finish"})
 			return
 		}
 		if !applied(w, n.Folder.Apply(r.Context(), changes)) {
@@ -199,12 +200,12 @@ func startRebuild(n Nix) http.HandlerFunc {
 			slog.Info("rebuild started", "files", len(changes.Files), "states", len(changes.States), "created", len(changes.Create), "deleted", len(changes.Delete))
 			writeJSON(w, http.StatusOK, toRun(started))
 		case errors.Is(err, nixos.ErrRunning):
-			writeJSON(w, http.StatusConflict, map[string]string{"error": "a rebuild is already running"})
+			writeJSON(w, http.StatusConflict, map[string]string{"error": "another rebuild is running. Wait for it to finish"})
 		case errors.Is(err, systemd.ErrDenied):
-			writeJSON(w, http.StatusForbidden, map[string]string{"error": "not allowed to rebuild"})
+			writeJSON(w, http.StatusForbidden, map[string]string{"error": meta.Name + " is not allowed to. Check the NixOS module's configuration"})
 		default:
 			slog.Error("start the rebuild", "error", err)
-			writeJSON(w, http.StatusBadGateway, map[string]string{"error": "systemd did not start the rebuild"})
+			writeJSON(w, http.StatusBadGateway, map[string]string{"error": "systemd did not start it. Check `journalctl -u sysdeck-rebuild`"})
 		}
 	}
 }
@@ -236,7 +237,7 @@ func applied(w http.ResponseWriter, err error) bool {
 		writeJSON(w, http.StatusConflict, map[string]any{"error": err.Error(), "file": dependents.File, "dependents": dependents.Names})
 	default:
 		slog.Error("write the changes", "error", err)
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "could not write the changes"})
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "could not save the changes, so the rebuild did not start. Check `journalctl -u sysdeck`"})
 	}
 	return false
 }

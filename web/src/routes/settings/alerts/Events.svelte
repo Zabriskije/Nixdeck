@@ -42,12 +42,12 @@
 		...(session.password ? [['signIn', 'New sign-in'] as [keyof AlertEvents, string]] : [])
 	];
 	type Key = 'cpu' | 'memory' | 'temp' | 'disk';
-	// Each threshold's unit and highest value: the temperature's is its sensor's limit, and it
-	// shows only with a sensor to read.
+	// Each threshold's unit and highest value: the temperature's is its sensor's limit, up to 100, and
+	// it shows only with a sensor to read.
 	const thresholds = $derived<[Key, string, string, number][]>([
 		['cpu', 'CPU above', '%', 100],
 		['memory', 'Memory above', '%', 100],
-		['temp', 'Temperature above', '°C', Math.floor(tempLimit ?? 100)],
+		['temp', 'Temperature above', '°C', Math.min(100, Math.floor(tempLimit ?? 100))],
 		['disk', 'Disk space above', '%', 100]
 	]);
 </script>

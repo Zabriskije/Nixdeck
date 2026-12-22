@@ -93,12 +93,12 @@ docker run -d --network shared busybox`)
 
 func TestRunRefused(t *testing.T) {
 	for _, c := range []struct{ in, want string }{
-		{"docker run -P --ip=1.2.3.4 --no-thing -x alpine", "not supported: `-P`, `--ip`, `--no-thing`, `-x`. Remove them"},
-		{"docker run --ip 1.2.3.4 -x alpine", "not supported: `--ip`. Remove it"},
-		{"docker run --pod web alpine", "not supported: `--pod`. Remove it"},
+		{"docker run -P --ip=1.2.3.4 --no-thing -x alpine", "`-P`, `--ip`, `--no-thing`, `-x` are not supported: remove them"},
+		{"docker run --ip 1.2.3.4 -x alpine", "`--ip` is not supported: remove it"},
+		{"docker run --pod web alpine", "`--pod` is not supported: remove it"},
 		{"docker run -e TOKEN alpine", "`TOKEN` takes its value from the shell"},
 		{"docker run -e TOKEN=$TOKEN alpine", "`TOKEN`"},
-		{"docker run -d", "without an image"},
+		{"docker run -d", "has no image"},
 		{"docker run -p", "`-p` needs a value"},
 		{"mkdir -p data\ndocker run alpine", "only `docker run` commands can be converted: remove `mkdir -p data`"},
 		{"docker exec web ls\ndocker run alpine", "remove `docker exec web ls`"},

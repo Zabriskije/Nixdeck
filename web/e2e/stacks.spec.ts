@@ -86,7 +86,7 @@ test('a Compose file or a docker run becomes Nix, one step to undo, or says why 
 	await page.keyboard.press('ControlOrMeta+A');
 	await page.keyboard.insertText('services:\n  web:\n    build: .\n');
 	await convert.click();
-	await expect(page.getByText('Could not convert: not supported: build in web')).toBeVisible();
+	await expect(page.getByText('Could not convert: build in web is not supported')).toBeVisible();
 	await expect(editor(page)).toContainText('build: .');
 
 	await editor(page).click();
@@ -177,7 +177,7 @@ test('Disabled on a file others need says so, and keeps from rebuilding', async 
 	await expect(rebuild(page)).toBeEnabled();
 	await pickState(page, 'Disabled');
 	await expect(
-		page.getByRole('paragraph').getByText('Disabled would break the rebuild')
+		page.getByRole('paragraph').getByText('disabling it would break the rebuild')
 	).toBeVisible();
 	await expect(rebuild(page)).toBeDisabled();
 });
@@ -208,7 +208,7 @@ test('deleting a file asks first, waits for the rebuild, and keeps it if others 
 	await expect(editor(own)).toContainText('virtualisation.oci-containers');
 	await own.getByRole('button', { name: 'Delete the file' }).click();
 	const dialog = own.getByRole('dialog', { name: 'Delete glance?' });
-	await expect(dialog).toContainText('with it glance');
+	await expect(dialog).toContainText('deletes the file and glance');
 	await dialog.getByRole('button', { name: 'Delete' }).click();
 	await expect(marked(own, 'glance', 'Deleted')).toBeVisible();
 	await expect(editor(own)).toHaveAttribute('aria-readonly', 'true');
@@ -236,10 +236,10 @@ test('a new file asks its name, waits for the rebuild, and may be discarded befo
 		return dialog;
 	};
 	let dialog = await name('caddy');
-	await expect(dialog).toContainText('caddy.nix is in the folder already.');
+	await expect(dialog).toContainText('caddy.nix already exists.');
 	await expect(dialog.getByRole('button', { name: 'Create' })).toBeDisabled();
 	await dialog.getByRole('textbox', { name: 'Name' }).fill('1app');
-	await expect(dialog).toContainText('A letter, then letters, digits');
+	await expect(dialog).toContainText('Start with a letter');
 	await dialog.getByRole('textbox', { name: 'Name' }).fill('my-app');
 	await dialog.getByRole('textbox', { name: 'Name' }).press('Enter');
 	await expect(own).toHaveURL(/file=my-app\.nix/);

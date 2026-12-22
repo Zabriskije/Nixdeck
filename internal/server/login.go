@@ -154,7 +154,7 @@ func writeAuthError(w http.ResponseWriter, err error, what string) {
 		}
 	}
 	slog.Error(what+" not saved", "error", err)
-	writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "the " + what + " could not be saved"})
+	writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Check `journalctl -u sysdeck`"})
 }
 
 // readJSON decodes a small JSON body into v, answering 400 when it cannot.
@@ -326,9 +326,9 @@ func endSession(gate *auth.Gate) http.HandlerFunc {
 		switch {
 		case err != nil:
 			slog.Error("sign-out not saved", "error", err)
-			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "the sign-out could not be saved"})
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Check `journalctl -u sysdeck`"})
 		case !found:
-			writeJSON(w, http.StatusNotFound, map[string]string{"error": "no such session"})
+			writeJSON(w, http.StatusNotFound, map[string]string{"error": "it is already signed out"})
 		default:
 			if me, _ := current(r); me.ID == id {
 				setCookie(w, r, "", time.Time{})

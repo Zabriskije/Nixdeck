@@ -1,5 +1,6 @@
 // What is wrong with the settings' file, as toasts: names between backticks, shown as code.
 import type { SettingsState } from './api.ts';
+import { because } from './errors.ts';
 import { AlertsOnIcon } from './icons.ts';
 import type { Toast } from './toasts.svelte.ts';
 
@@ -33,6 +34,6 @@ export function failedToast(c: { id: string; name: string }, error: string): Toa
 	return {
 		key: `alert-failed:${c.id}`,
 		kind: 'error',
-		text: `\`${c.name}\`: Alert failed: ${error}`
+		text: because(`Could not send an alert to \`${c.name}\``, error)
 	};
 }

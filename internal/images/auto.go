@@ -25,7 +25,7 @@ type Schedule struct {
 var DefaultSchedule = Schedule{RemoveReplaced: true, Update: Daily{At: "04:00"}, Prune: Daily{At: "05:00"}}
 
 // ErrSchedule is a schedule with a time that is not one.
-var ErrSchedule = errors.New("the time is not one, as 04:30")
+var ErrSchedule = errors.New("the time must be written as `04:30`")
 
 func (s Schedule) valid() bool {
 	for _, at := range []string{s.Update.At, s.Prune.At} {

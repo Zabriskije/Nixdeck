@@ -17,6 +17,7 @@ import (
 	"github.com/zabriskije/sysdeck/internal/alerts"
 	"github.com/zabriskije/sysdeck/internal/auth"
 	"github.com/zabriskije/sysdeck/internal/images"
+	"github.com/zabriskije/sysdeck/internal/meta"
 	"github.com/zabriskije/sysdeck/internal/metrics"
 	"github.com/zabriskije/sysdeck/internal/settings"
 	"github.com/zabriskije/sysdeck/internal/systemd"
@@ -74,12 +75,12 @@ func act(units systemd.Manager) http.HandlerFunc {
 		case err == nil:
 			writeJSON(w, http.StatusAccepted, map[string]string{"status": "queued"})
 		case errors.Is(err, systemd.ErrDenied):
-			writeJSON(w, http.StatusForbidden, map[string]string{"error": "not allowed on this machine"})
+			writeJSON(w, http.StatusForbidden, map[string]string{"error": meta.Name + " is not allowed to. Check the NixOS module's configuration"})
 		case errors.Is(err, systemd.ErrNoUnit):
-			writeJSON(w, http.StatusNotFound, map[string]string{"error": "no such service"})
+			writeJSON(w, http.StatusNotFound, map[string]string{"error": "its service no longer exists. Reload the page"})
 		default:
 			slog.Error("act on a service", "error", err)
-			writeJSON(w, http.StatusBadGateway, map[string]string{"error": "systemd refused"})
+			writeJSON(w, http.StatusBadGateway, map[string]string{"error": "systemd refused. Check its logs"})
 		}
 	}
 }

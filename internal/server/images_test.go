@@ -78,7 +78,7 @@ func TestUpdatesSchedule(t *testing.T) {
 		t.Fatal(err)
 	}
 	rec := request(h, http.MethodPut, "/api/updates/schedule", `{"removeReplaced":true,"update":{"on":true,"at":"03:30"},"prune":{"on":true,"at":"06:00"}}`)
-	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "`settings.yaml`, line 2") {
+	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "Fix line 2 of `settings.yaml` first") {
 		t.Errorf("not valid: %d %s, want 409 with the line", rec.Code, rec.Body)
 	}
 }
@@ -112,8 +112,8 @@ func TestImagesUpdateAndPrune(t *testing.T) {
 		if p.Name == "postgres:15" {
 			body, _ := json.Marshal(map[string][]string{"ids": {p.ID}})
 			rec := post(t, h, "/api/images/prune", string(body))
-			if rec.Code != http.StatusBadGateway || !strings.Contains(rec.Body.String(), "could not remove `postgres:15`: read-only file system") {
-				t.Errorf("pruned postgres:15: %d %s, want 502 naming it", rec.Code, rec.Body)
+			if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "Could not remove `postgres:15`: read-only file system") {
+				t.Errorf("pruned postgres:15: %d %s, want 409 naming it", rec.Code, rec.Body)
 			}
 		}
 	}

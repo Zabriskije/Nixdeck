@@ -45,7 +45,7 @@
 			key: 'prune',
 			kind: 'error',
 			icon: PruneIcon,
-			text: `Clean up failed: ${refused}`
+			text: refused
 		});
 	}
 </script>

@@ -141,7 +141,7 @@ func TestProblems(t *testing.T) {
 		{phone + "      service: telegram\n      chats: 1\n      123:s3cr3t: x\n", 6, "a setting that does not exist"},
 		{phone + "      service: telegram\n      chats: 1\n      tokenFile: s3cr3t\n", 6, "must be an absolute path"},
 		{phone + "      service: telegram\n      chats: 1\n      tokenFile: \"s3cr3t\n", 0, "not valid YAML"},
-		{phone + "      service: ntfy\n      server: ntfy.sh\n      topic: not a topic\n", 6, "channel `Phone`, `topic`: Up to 64 letters"},
+		{phone + "      service: ntfy\n      server: ntfy.sh\n      topic: not a topic\n", 6, "channel `Phone`, `topic`: Use up to 64 letters"},
 		{phone + "      service: ntfy\n      server: ntfy.sh\n      topic: a\n    phone: {}\n", 7, "same name"},
 	} {
 		s := open(t, c.text)

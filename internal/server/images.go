@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 
+	"github.com/zabriskije/sysdeck/internal/containers"
 	"github.com/zabriskije/sysdeck/internal/images"
 )
 
@@ -52,10 +53,10 @@ func updateImage(imgs Images) http.HandlerFunc {
 		case err == nil:
 			writeJSON(w, http.StatusAccepted, map[string]string{"status": "updating"})
 		case errors.Is(err, images.ErrNoUpdate):
-			writeJSON(w, http.StatusConflict, map[string]string{"error": "no update to take"})
+			writeJSON(w, http.StatusConflict, map[string]string{"error": "it is already up to date"})
 		default:
 			slog.Error("update an image", "error", err)
-			writeJSON(w, http.StatusBadGateway, map[string]string{"error": "the update did not start"})
+			writeJSON(w, http.StatusBadGateway, map[string]string{"error": "the update did not start. Check `journalctl -u sysdeck`"})
 		}
 	}
 }
@@ -69,11 +70,19 @@ func listPrunable(imgs Images) http.HandlerFunc {
 		list, err := imgs.Prunable(r.Context())
 		if err != nil {
 			slog.Error("list the images to prune", "error", err)
-			writeJSON(w, http.StatusBadGateway, map[string]string{"error": "Docker or Podman did not answer"})
+			writeJSON(w, http.StatusBadGateway, map[string]string{"error": engineSilent(err)})
 			return
 		}
 		writeJSON(w, http.StatusOK, list)
 	}
+}
+
+// engineSilent says which engine did not answer, when err does.
+func engineSilent(err error) string {
+	if e, ok := errors.AsType[*images.EngineError](err); ok {
+		return containers.EngineName(e.Kind) + " did not answer"
+	}
+	return "Docker or Podman did not answer"
 }
 
 // prune removes the images it is given that are still prunable: those the list showed.
@@ -91,13 +100,13 @@ func prune(imgs Images) http.HandlerFunc {
 		}
 		freed, err := imgs.Prune(r.Context(), body.IDs)
 		if err != nil {
-			msg := "Docker or Podman did not answer"
+			status, msg := http.StatusBadGateway, engineSilent(err)
 			if nr, ok := errors.AsType[*images.NotRemoved](err); ok {
-				msg = nr.Error()
+				status, msg = http.StatusConflict, nr.Error()
 			} else {
 				slog.Error("prune the images", "error", err)
 			}
-			writeJSON(w, http.StatusBadGateway, map[string]any{"error": msg, "freed": freed})
+			writeJSON(w, status, map[string]any{"error": msg, "freed": freed})
 			return
 		}
 		writeJSON(w, http.StatusOK, map[string]int64{"freed": freed})

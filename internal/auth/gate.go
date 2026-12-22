@@ -186,9 +186,9 @@ var (
 	// ErrWrongCode is a password chosen with the wrong one-time code.
 	ErrWrongCode = errors.New("wrong code")
 	// ErrPasswordChosen is a password chosen when there is one already.
-	ErrPasswordChosen = errors.New("a password is already set")
+	ErrPasswordChosen = errors.New("a password is already set. Reload the page to sign in")
 	// ErrDeclared is a change to a password the configuration sets.
-	ErrDeclared = errors.New("the password is set by the configuration")
+	ErrDeclared = errors.New("the password is set in the NixOS configuration")
 	// ErrShortPassword is a password chosen or changed to shorter than MinLength.
 	ErrShortPassword = fmt.Errorf("the password needs at least %d characters", MinLength)
 )

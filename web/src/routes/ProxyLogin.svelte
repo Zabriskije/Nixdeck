@@ -12,6 +12,10 @@
 	}
 </script>
 
-<AuthPage title="Sign in" lead="Not signed in: open {meta.name} via proxy." {onsubmit}>
+<AuthPage
+	title="Sign in"
+	lead="Not signed in: open {meta.name} through your proxy's address."
+	{onsubmit}
+>
 	<Button variant="primary" type="submit" label="Try again"><SignInIcon /></Button>
 </AuthPage>

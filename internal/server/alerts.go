@@ -82,7 +82,7 @@ func channelError(w http.ResponseWriter, err error, sent bool) {
 		return
 	}
 	if errors.Is(err, alerts.ErrNoChannel) {
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": "the channel is not there anymore"})
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "the channel no longer exists"})
 		return
 	}
 	if sent {
@@ -189,12 +189,12 @@ func setMuted(units systemd.Manager) func(Alerts) http.HandlerFunc {
 			all, err := units.Units(r.Context())
 			if err != nil {
 				slog.Error("list the units", "error", err)
-				writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "the containers could not be listed"})
+				writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "systemd did not answer"})
 				return
 			}
 			for _, name := range body.Units {
 				if strings.HasSuffix(name, ".target") || !slices.ContainsFunc(all, func(u systemd.Unit) bool { return u.Name == name }) {
-					writeJSON(w, http.StatusNotFound, map[string]string{"error": "no container " + name})
+					writeJSON(w, http.StatusNotFound, map[string]string{"error": "`" + systemd.DisplayName(name) + "` no longer exists"})
 					return
 				}
 			}

@@ -1,6 +1,7 @@
 <!-- A newer image for a container, or for a group's containers: the button that takes it, after
      asking. Nothing when there is none. -->
 <script lang="ts">
+	import { because } from '#lib/errors.ts';
 	import { updateImage } from '#lib/api.ts';
 	import { UpdateIcon } from '#lib/icons.ts';
 	import { live } from '#lib/live.svelte.ts';
@@ -42,7 +43,7 @@
 						key: `update:${s.unit}`,
 						kind: 'error',
 						icon: UpdateIcon,
-						text: `\`${s.name}\`: Update failed: ${error}`
+						text: because(`Could not update \`${s.name}\``, error)
 					});
 				})
 		);

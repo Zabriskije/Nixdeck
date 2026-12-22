@@ -212,16 +212,16 @@ func reason(err error, login bool) string {
 	var netErr net.Error
 	switch {
 	case errors.Is(err, errNeedsLogin):
-		return "needs a login"
+		return errNeedsLogin.Error()
 	case errors.As(err, &status) && (status.Code == http.StatusUnauthorized || status.Code == http.StatusForbidden):
 		if login {
-			return "login refused"
+			return "the registry refused the login"
 		}
-		return "needs a login"
+		return errNeedsLogin.Error()
 	case errors.As(err, &status) && status.Code == http.StatusNotFound:
-		return "not found"
+		return "the registry has no such image or tag"
 	case errors.As(err, &netErr):
-		return "registry not reachable"
+		return "the registry could not be reached"
 	default:
 		return err.Error()
 	}
@@ -266,13 +266,13 @@ func (m *Manager) Update(unit string) error {
 	m.publish()
 	go func() {
 		m.work.RLock()
-		err := m.update(unit)
+		why, err := m.update(unit)
 		m.work.RUnlock()
 		m.mu.Lock()
 		defer m.mu.Unlock()
 		if err != nil {
 			slog.Error("update a container's image", "unit", unit, "error", err)
-			s.Status, s.Error = "failed", err.Error()
+			s.Status, s.Error = "failed", why
 			m.updates.Units = with(m.updates.Units, unit, s)
 		} else {
 			m.updates.Units = without(m.updates.Units, unit)
@@ -282,35 +282,38 @@ func (m *Manager) Update(unit string) error {
 	return nil
 }
 
-func (m *Manager) update(unit string) error {
+// update updates unit, or says why not: as the user reads it, and for the log.
+func (m *Manager) update(unit string) (string, error) {
+	kind, _, _ := strings.Cut(unit, "-")
 	name := m.images[unit]
 	e := m.engineOf(unit)
 	if e == nil {
-		return errors.New("its engine is not here")
+		why := containers.EngineName(kind) + " is not enabled on this machine"
+		return why, errors.New(why)
 	}
 	ref := ParseRef(name)
 	old, err := e.Image(m.ctx, name)
 	if err != nil && !errors.Is(err, containers.ErrNoImage) {
-		return err
+		return containers.Reason(kind, err), err
 	}
 	if err := e.Pull(m.ctx, ref.Name(), ref.Tag, m.loginFor(ref)); err != nil {
-		return err
+		return containers.Reason(kind, err), err
 	}
 	list, err := m.units.Units(m.ctx)
 	if err != nil {
-		return err
+		return "systemd did not answer", err
 	}
 	for _, u := range list {
 		if u.Name == unit && (u.ActiveState == "active" || u.ActiveState == "activating") {
 			if err := m.units.Act(m.ctx, unit, systemd.Restart); err != nil {
-				return err
+				return "the new image is here, but systemd did not restart the container", err
 			}
 		}
 	}
 	if old.ID != "" && !m.keep.Load() {
 		go m.remove(e, name, old.ID)
 	}
-	return nil
+	return "", nil
 }
 
 // remove deletes the image an update replaced, once its old container is gone: tried until the
@@ -347,6 +350,15 @@ func (m *Manager) Prunable(ctx context.Context) ([]Prunable, error) {
 	return free, err
 }
 
+// EngineError is an engine that did not list what it has.
+type EngineError struct {
+	Kind string
+	Err  error
+}
+
+func (e *EngineError) Error() string { return e.Kind + ": " + e.Err.Error() }
+func (e *EngineError) Unwrap() error { return e.Err }
+
 // split lists the engines' images, those no container needs apart from the others.
 func (m *Manager) split(ctx context.Context) (free, needed []Prunable, err error) {
 	for _, kind := range slices.Sorted(maps.Keys(m.engines)) {
@@ -356,11 +368,11 @@ func (m *Manager) split(ctx context.Context) (free, needed []Prunable, err error
 			continue
 		}
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, &EngineError{kind, err}
 		}
 		used, err := e.ImagesInUse(ctx)
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, &EngineError{kind, err}
 		}
 		for unit, name := range m.images {
 			if !strings.HasPrefix(unit, kind+"-") {
@@ -396,11 +408,12 @@ type NotRemoved struct {
 	InUse []Prunable
 }
 
-// Error says it as the user reads it: the first reason, the others being in the log.
+// Error says it as the user reads it, in whole sentences: the first reason, the others being in the
+// log.
 func (e *NotRemoved) Error() string {
 	var parts []string
 	if len(e.Failed) > 0 {
-		text := "could not remove " + names(e.Failed)
+		text := "Could not remove " + names(e.Failed)
 		if len(e.Reasons) > 0 {
 			text += ": " + strings.TrimSuffix(e.Reasons[0], ".")
 		}
@@ -412,11 +425,11 @@ func (e *NotRemoved) Error() string {
 	switch len(e.InUse) {
 	case 0:
 	case 1:
-		parts = append(parts, names(e.InUse)+" is still in use")
+		parts = append(parts, names(e.InUse)+" was not removed: it is still in use")
 	default:
-		parts = append(parts, names(e.InUse)+" are still in use")
+		parts = append(parts, names(e.InUse)+" were not removed: they are still in use")
 	}
-	return strings.Join(parts, "; ")
+	return strings.Join(parts, ". ")
 }
 
 // names lists images between backticks, counting those without a name.
@@ -464,7 +477,7 @@ func (m *Manager) Prune(ctx context.Context, ids []string) (int64, error) {
 			default:
 				slog.Warn("could not remove an image", "image", cmp.Or(p.Name, p.ID), "error", err)
 				left.Failed = append(left.Failed, p)
-				if why := containers.Reason(err); !slices.Contains(left.Reasons, why) {
+				if why := containers.Reason(p.Engine, err); !slices.Contains(left.Reasons, why) {
 					left.Reasons = append(left.Reasons, why)
 				}
 			}

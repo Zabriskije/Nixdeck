@@ -74,7 +74,7 @@ func server(field, raw string) (*url.URL, error) {
 	}
 	u, err := url.Parse(raw)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" {
-		return nil, fieldError(field, "Write the server's address, as `https://example.com`.")
+		return nil, fieldError(field, "Write the server's address, like `https://example.com`.")
 	}
 	u.Path = strings.TrimSuffix(u.Path, "/")
 	return u, nil
@@ -141,7 +141,7 @@ var Services = []Service{
 		url: func(f map[string]string) (string, error) {
 			u, err := url.Parse(strings.TrimSpace(f["url"]))
 			if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-				return "", fieldError("url", "Write the whole URL, as `https://example.com/hook`.")
+				return "", fieldError("url", "Write the whole URL, like `https://example.com/hook`.")
 			}
 			q := u.Query()
 			q.Set("template", "json")
@@ -198,7 +198,7 @@ var Services = []Service{
 			}
 			rooms := list(f["rooms"])
 			if len(rooms) == 0 {
-				return "", fieldError("rooms", "Name at least one room.")
+				return "", fieldError("rooms", "Write at least one room.")
 			}
 			q := url.Values{"rooms": {strings.Join(rooms, ",")}}
 			insecure(u, q)
@@ -222,7 +222,7 @@ var Services = []Service{
 			}
 			topic := strings.TrimSpace(f["topic"])
 			if !ntfyTopic.MatchString(topic) {
-				return "", fieldError("topic", "Up to 64 letters, digits, `_` and `-`.")
+				return "", fieldError("topic", "Use up to 64 letters, digits, `_` and `-`.")
 			}
 			q := url.Values{}
 			insecure(u, q)
@@ -252,11 +252,11 @@ var Services = []Service{
 			}
 			from := strings.TrimSpace(f["from"])
 			if !strings.HasPrefix(from, "+") {
-				return "", fieldError("from", "Write the number with its country code, as `+123456789`.")
+				return "", fieldError("from", "Write the number with its country code, like `+123456789`.")
 			}
 			to := list(f["to"])
 			if len(to) == 0 {
-				return "", fieldError("to", "Name at least one number or group.")
+				return "", fieldError("to", "Write at least one number or group.")
 			}
 			q := url.Values{}
 			insecure(u, q)
@@ -300,7 +300,7 @@ var Services = []Service{
 		url: func(f map[string]string) (string, error) {
 			host, port, err := net.SplitHostPort(strings.TrimSpace(f["server"]))
 			if err != nil || host == "" {
-				return "", fieldError("server", "Write the server with its port, as `smtp.example.com:587`.")
+				return "", fieldError("server", "Write the server with its port, like `smtp.example.com:587`.")
 			}
 			from := strings.TrimSpace(f["from"])
 			if !strings.Contains(from, "@") {
@@ -353,11 +353,11 @@ var Services = []Service{
 		url: func(f map[string]string) (string, error) {
 			token := strings.TrimSpace(f["token"])
 			if !botToken.MatchString(token) {
-				return "", fieldError("token", "Paste the token @BotFather gave, as `123456:ABC…`.")
+				return "", fieldError("token", "Paste the token from @BotFather, like `123456:ABC…`.")
 			}
 			chats := list(f["chats"])
 			if len(chats) == 0 {
-				return "", fieldError("chats", "Name at least one chat.")
+				return "", fieldError("chats", "Write at least one chat.")
 			}
 			return fmt.Sprintf("telegram://%s@telegram?%s", token, url.Values{"chats": {strings.Join(chats, ",")}}.Encode()), nil
 		},
@@ -433,7 +433,7 @@ func (s Service) Build(f map[string]string) (string, error) {
 	}
 	if err := Check(raw); err != nil {
 		// The fields made it, so the last one is as near as the message gets.
-		return "", &FieldError{Field: s.Fields[len(s.Fields)-1].Key, Msg: fmt.Sprintf("Shoutrrr does not read it: %s.", err), Shoutrrr: true}
+		return "", &FieldError{Field: s.Fields[len(s.Fields)-1].Key, Msg: fmt.Sprintf("This address is not valid: %s.", err), Shoutrrr: true}
 	}
 	return raw, nil
 }

@@ -24,5 +24,5 @@ func notKept(w http.ResponseWriter, what string, err error) {
 		return
 	}
 	slog.Error("keep "+what, "error", err)
-	writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "it could not be kept"})
+	writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Check `journalctl -u sysdeck`"})
 }

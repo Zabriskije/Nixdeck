@@ -57,7 +57,7 @@ func TestFailedAlertsOnceAndRecovers(t *testing.T) {
 	w.onReading(reading(*now, map[string]string{app: "failed", "docker-db.service": "failed"}))
 	*now = now.Add(time.Minute)
 	w.onReading(reading(*now, nil, app))
-	if got := texts(out); len(got) != 2 || got[0] != "app failed." || got[1] != "app runs again." {
+	if got := texts(out); len(got) != 2 || got[0] != "app failed." || got[1] != "app is running again." {
 		t.Fatalf("got %q", got)
 	}
 	// Failing again within the cooldown keeps quiet, and so does its recovery.
@@ -95,7 +95,7 @@ func TestUnhealthy(t *testing.T) {
 	r.Health = map[string]containers.Health{"docker-app.service": {Status: "healthy"}}
 	w.onReading(r)
 	got := texts(out)
-	if len(got) != 2 || got[0] != "app's health check fails: curl: refused" || got[1] != "app's health check passes again." {
+	if len(got) != 2 || got[0] != "app is unhealthy: curl: refused" || got[1] != "app is healthy again." {
 		t.Fatalf("got %q", got)
 	}
 }
@@ -121,7 +121,7 @@ func TestThresholdWaitsItsMinutes(t *testing.T) {
 	}
 	busy(95, 95)
 	got := texts(out)
-	if len(got) != 2 || got[0] != "CPU is above 80% for 5 minutes: now 95%." || got[1] != "Disk space is above 90%: now 95%." {
+	if len(got) != 2 || got[0] != "CPU has been above 80% for 5 minutes: now 95%." || got[1] != "Disk space is above 90%: now 95%." {
 		t.Fatalf("got %q", got)
 	}
 	busy(20, 95)
@@ -154,7 +154,7 @@ func TestTemperature(t *testing.T) {
 	hot(nil)
 	hot(c(60))
 	got := texts(out)
-	if len(got) != 2 || got[0] != "Temperature is above 80 °C for 1 minute: now 86 °C." || got[1] != "Temperature is back under 80 °C: now 60 °C." {
+	if len(got) != 2 || got[0] != "Temperature has been above 80 °C for 1 minute: now 86 °C." || got[1] != "Temperature is back under 80 °C: now 60 °C." {
 		t.Fatalf("got %q", got)
 	}
 }
@@ -173,7 +173,7 @@ func TestUpdates(t *testing.T) {
 		"docker-a.service": {Status: "failed", Error: "pull denied"},
 	}})
 	got := texts(out)
-	if len(got) != 2 || got[0] != "Updates found: a (1.2), b." || got[1] != "a's update failed: pull denied" {
+	if len(got) != 2 || got[0] != "Updates found: a (1.2), b." || got[1] != "Could not update a: pull denied" {
 		t.Fatalf("got %q", got)
 	}
 }
@@ -196,7 +196,7 @@ func TestMutedContainerDoesNotAlert(t *testing.T) {
 		other: {Status: "available"},
 	}})
 	got := texts(out)
-	want := []string{"other failed.", "other runs again.", "Updates found: other."}
+	want := []string{"other failed.", "other is running again.", "Updates found: other."}
 	if len(got) != len(want) || got[0] != want[0] || got[1] != want[1] || got[2] != want[2] {
 		t.Fatalf("got %q, want %q", got, want)
 	}

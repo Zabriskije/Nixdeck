@@ -1,5 +1,6 @@
 // What the images' updates say, as the user reads them: names between backticks, shown as code.
 import type { Prunable, Updates, UpdateState } from './api.ts';
+import { because } from './errors.ts';
 import { bytes } from './format.ts';
 import { CheckUpdatesIcon, UpdateIcon } from './icons.ts';
 import type { Toast } from './toasts.svelte.ts';
@@ -39,7 +40,7 @@ export function updateToasts(updates: Updates): Toast[] {
 						key: `update-failed:${unit}`,
 						kind: 'error',
 						icon: UpdateIcon,
-						text: `${code(displayName({ name: unit }))}: Update failed: ${s.error}`
+						text: because(`Could not update ${code(displayName({ name: unit }))}`, s.error ?? '')
 					}
 				]
 			: []
@@ -62,7 +63,7 @@ const named = 5;
 
 /** What a prune is about to do; a string is why the list failed. */
 export function pruneText(list: Prunable[] | string): string {
-	if (typeof list === 'string') return `Could not list the images: ${list}.`;
+	if (typeof list === 'string') return because('Could not list the images', list);
 	if (!list.length) return 'Nothing to clean up: every image is in use.';
 	const names = list.flatMap((p) => (p.name ? [code(p.name)] : []));
 	const untagged = list.length - names.length;
@@ -70,5 +71,5 @@ export function pruneText(list: Prunable[] | string): string {
 	if (names.length > named) parts.push(`${names.length - named} more`);
 	if (untagged) parts.push(`${untagged} untagged ${untagged > 1 ? 'images' : 'image'}`);
 	const total = list.reduce((sum, p) => sum + p.size, 0);
-	return `Deletes ${and(parts)}, freeing up to ${bytes(total)}.`;
+	return `This deletes ${and(parts)}, freeing up to ${bytes(total)}.`;
 }

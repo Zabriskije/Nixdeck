@@ -39,7 +39,7 @@ describe('updateToasts', () => {
 			]
 		});
 		expect(toasts.map(text)).toEqual([
-			'`caddy`: Update failed: pull denied',
+			'Could not update `caddy`: pull denied.',
 			'Could not check for updates: `ghcr.io/me/app:1` (login refused), `quay.io/x:2` (not found)'
 		]);
 		expect(toasts.map((t) => t.kind)).toEqual(['error', 'warn']);
@@ -65,14 +65,14 @@ describe('pruneText', () => {
 
 	it('names the images, counts those without a name, and says the most it frees', () => {
 		expect(pruneText([image('nginx:1.25', 100), image(undefined, 30), image(undefined, 20)])).toBe(
-			'Deletes `nginx:1.25` and 2 untagged images, freeing up to 150 MB.'
+			'This deletes `nginx:1.25` and 2 untagged images, freeing up to 150 MB.'
 		);
 		expect(pruneText([image(undefined, 50)])).toBe(
-			'Deletes 1 untagged image, freeing up to 50.0 MB.'
+			'This deletes 1 untagged image, freeing up to 50.0 MB.'
 		);
 		const many = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((n) => image(`${n}:1`, 1));
 		expect(pruneText(many)).toBe(
-			'Deletes `a:1`, `b:1`, `c:1`, `d:1`, `e:1`, and 2 more, freeing up to 7.00 MB.'
+			'This deletes `a:1`, `b:1`, `c:1`, `d:1`, `e:1`, and 2 more, freeing up to 7.00 MB.'
 		);
 	});
 

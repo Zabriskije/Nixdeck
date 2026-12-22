@@ -159,9 +159,9 @@ func (w *watcher) onReading(r metrics.Reading) {
 	}
 	for unit, h := range r.Health {
 		if h.Status == "unhealthy" {
-			text := fmt.Sprintf("%s's health check fails.", systemd.DisplayName(unit))
+			text := fmt.Sprintf("%s is unhealthy.", systemd.DisplayName(unit))
 			if out := strings.TrimSpace(h.Output); out != "" {
-				text = fmt.Sprintf("%s's health check fails: %s", systemd.DisplayName(unit), out)
+				text = fmt.Sprintf("%s is unhealthy: %s", systemd.DisplayName(unit), out)
 			}
 			w.mark("unhealthy:"+unit, first, e.Unhealthy && !slices.Contains(muted, unit), text)
 		}
@@ -176,13 +176,13 @@ func (w *watcher) onReading(r metrics.Reading) {
 		case kind == "failed" && r.States[unit] != "failed":
 			text := ""
 			if _, running := r.Units[unit]; running {
-				text = fmt.Sprintf("%s runs again.", name)
+				text = fmt.Sprintf("%s is running again.", name)
 			}
 			w.end(key, text)
 		case kind == "unhealthy" && r.Health[unit].Status != "unhealthy":
 			text := ""
 			if r.Health[unit].Status == "healthy" {
-				text = fmt.Sprintf("%s's health check passes again.", name)
+				text = fmt.Sprintf("%s is healthy again.", name)
 			}
 			w.end(key, text)
 		}
@@ -239,7 +239,7 @@ func (w *watcher) threshold(key, label string, t Threshold, value float64, at ti
 		if t.Minutes == 1 {
 			minutes = "minute"
 		}
-		text = fmt.Sprintf("%s is above %d%s for %d %s: now %.0f%s.", label, t.Above, unit, t.Minutes, minutes, value, unit)
+		text = fmt.Sprintf("%s has been above %d%s for %d %s: now %.0f%s.", label, t.Above, unit, t.Minutes, minutes, value, unit)
 	}
 	w.start(key, true, text)
 }
@@ -267,7 +267,7 @@ func (w *watcher) onUpdates(u images.Updates) {
 			found = append(found, name)
 		case "failed":
 			if e.UpdateFailed {
-				w.send("update-failed:"+unit, fmt.Sprintf("%s's update failed: %s", name, s.Error), true)
+				w.send("update-failed:"+unit, fmt.Sprintf("Could not update %s: %s", name, s.Error), true)
 			}
 		}
 	}

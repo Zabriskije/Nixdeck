@@ -95,7 +95,7 @@ func Convert(ctx context.Context, text string, o Options) (string, error) {
 		return "", errors.New(clean(err))
 	}
 	if len(p.Services) == 0 {
-		return "", errors.New("the file declares no service")
+		return "", errors.New("the file has no services")
 	}
 	c := converter{p: p, backend: o.Backend, names: map[string]string{}}
 	return c.convert()
@@ -197,15 +197,20 @@ func supported(raw map[string]any) error {
 	if len(not) == 0 {
 		return nil
 	}
-	them := "them"
-	if len(not) == 1 {
-		them = "it"
-	}
-	msg := "not supported: " + strings.Join(not, ", ") + ". Remove " + them + ", then add by hand what the Nix file still needs"
+	msg := unsupported(not)
 	if build {
-		msg += "; instead of `build`, the image the project publishes, in `image`"
+		msg += ". Instead of `build`, set `image` to the image the project publishes"
 	}
 	return errors.New(msg)
+}
+
+// unsupported says what the conversion cannot take, all at once, and what to do.
+func unsupported(not []string) string {
+	are, them := " are", "them"
+	if len(not) == 1 {
+		are, them = " is", "it"
+	}
+	return strings.Join(not, ", ") + are + " not supported: remove " + them + ", then add what is missing by hand in the Nix file"
 }
 
 type converter struct {
@@ -554,7 +559,7 @@ func (c *converter) service(s types.ServiceConfig) (*attrs, *attrs, error) {
 		}
 	}
 	if s.Scale != nil && *s.Scale > 1 {
-		return nil, nil, wrong("`scale: %d` is not supported: a Nix file declares one container each", *s.Scale)
+		return nil, nil, wrong("`scale: %d` is not supported: write one service for each copy", *s.Scale)
 	}
 	if len(extra) > 0 {
 		// The flags set from maps came in no order; one set twice, as an alias per network, once.
@@ -683,7 +688,7 @@ func (c *converter) mounts(s types.ServiceConfig) ([]string, *attrs, []string, e
 				return fmt.Errorf("the %s `%s` is not declared in `%ss`", kind, r.Source, kind)
 			}
 			if obj.File == "" {
-				return fmt.Errorf("the %s `%s` is not a file: only a `file` %s is supported", kind, r.Source, kind)
+				return fmt.Errorf("the %s `%s` does not come from a file: set `file`, the only kind supported", kind, r.Source)
 			}
 			target := r.Target
 			if target == "" {
@@ -827,7 +832,7 @@ func health(h *types.HealthCheckConfig, flag func(string, any)) error {
 		case "CMD-SHELL":
 			flag("health-cmd", strings.Join(h.Test[1:], " "))
 		default:
-			return fmt.Errorf("a `healthcheck` test starts with `CMD`, `CMD-SHELL` or `NONE`")
+			return fmt.Errorf("a `healthcheck` test must start with `CMD`, `CMD-SHELL` or `NONE`")
 		}
 	}
 	for f, d := range map[string]*types.Duration{
@@ -859,7 +864,7 @@ func gpus(s types.ServiceConfig) ([]string, error) {
 	var out []string
 	for _, r := range requests {
 		if r.Driver != "" && r.Driver != "nvidia" {
-			return nil, fmt.Errorf("a GPU of the driver `%s` is not supported: give its devices in `devices` instead", r.Driver)
+			return nil, fmt.Errorf("a GPU with the driver `%s` is not supported: list its devices in `devices` instead", r.Driver)
 		}
 		switch {
 		case len(r.IDs) > 0:
@@ -883,7 +888,7 @@ func (c *converter) limits(s types.ServiceConfig, flag func(string, any)) error 
 	reserve := s.MemReservation
 	if d := s.Deploy; d != nil {
 		if d.Replicas != nil && *d.Replicas > 1 {
-			return fmt.Errorf("`deploy.replicas: %d` is not supported: a Nix file declares one container each", *d.Replicas)
+			return fmt.Errorf("`deploy.replicas: %d` is not supported: write one service for each copy", *d.Replicas)
 		}
 		if d.Mode != "" && d.Mode != "replicated" {
 			return fmt.Errorf("`deploy.mode: %s` is not supported", d.Mode)

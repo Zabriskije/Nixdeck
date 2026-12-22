@@ -212,8 +212,8 @@ func TestCheckFindsNewerImages(t *testing.T) {
 	}
 	// With ghcr.io's login it was refused; quay.io has none.
 	wantUnchecked := []Unchecked{
-		{Image: "ghcr.io/me/private:1", Error: "login refused"},
-		{Image: "quay.io/them/hidden:1", Error: "needs a login"},
+		{Image: "ghcr.io/me/private:1", Error: "the registry refused the login"},
+		{Image: "quay.io/them/hidden:1", Error: "the registry needs a login"},
 	}
 	if !slices.Equal(u.Unchecked, wantUnchecked) {
 		t.Errorf("unchecked %v, want %v", u.Unchecked, wantUnchecked)
@@ -239,10 +239,10 @@ func TestReason(t *testing.T) {
 		login bool
 		want  string
 	}{
-		{errNeedsLogin, false, "needs a login"},
-		{&StatusError{Code: http.StatusForbidden}, true, "login refused"},
-		{&StatusError{Code: http.StatusNotFound}, false, "not found"},
-		{&url.Error{Op: "Head", URL: "https://x", Err: &net.DNSError{Err: "no such host", Name: "x"}}, false, "registry not reachable"},
+		{errNeedsLogin, false, "the registry needs a login"},
+		{&StatusError{Code: http.StatusForbidden}, true, "the registry refused the login"},
+		{&StatusError{Code: http.StatusNotFound}, false, "the registry has no such image or tag"},
+		{&url.Error{Op: "Head", URL: "https://x", Err: &net.DNSError{Err: "no such host", Name: "x"}}, false, "the registry could not be reached"},
 		{errors.New("odd"), false, "odd"},
 	} {
 		if got := reason(c.err, c.login); got != c.want {
@@ -334,7 +334,7 @@ func TestPrunableKeepsWhatAContainerNeeds(t *testing.T) {
 
 	// Asked for one in use since, and an unknown one: only what is still prunable goes.
 	freed, err := m.Prune(ctx, []string{"old", "running", "nope"})
-	if want := "`caddy:2` is still in use"; err == nil || err.Error() != want {
+	if want := "`caddy:2` was not removed: it is still in use"; err == nil || err.Error() != want {
 		t.Errorf("said %v, want %q", err, want)
 	}
 	if freed != 30 || !slices.Equal(e.removedIDs(), []string{"old"}) {
@@ -343,7 +343,7 @@ func TestPrunableKeepsWhatAContainerNeeds(t *testing.T) {
 
 	e.broken = map[string]error{"big": errors.New("broken"), "small": errors.New("broken")}
 	_, err = m.Prune(ctx, []string{"big", "small"})
-	if want := "could not remove 2 untagged images: Docker or Podman did not answer"; err == nil || err.Error() != want {
+	if want := "Could not remove 2 untagged images: Docker did not answer"; err == nil || err.Error() != want {
 		t.Errorf("said %v, want %q", err, want)
 	}
 
@@ -358,10 +358,10 @@ func TestPrunableKeepsWhatAContainerNeeds(t *testing.T) {
 func TestNotRemovedSaysWhy(t *testing.T) {
 	a, b, none := Prunable{Name: "a:1"}, Prunable{Name: "b:1"}, Prunable{}
 	for want, e := range map[string]NotRemoved{
-		"could not remove `a:1`, 1 untagged image: disk full":                                         {Failed: []Prunable{a, none}, Reasons: []string{"disk full"}},
-		"could not remove `a:1`, `b:1`: disk full (the other reasons are in `journalctl -u sysdeck`)": {Failed: []Prunable{a, b}, Reasons: []string{"disk full", "denied"}},
-		"could not remove `a:1`: disk full; `b:1` is still in use":                                    {Failed: []Prunable{a}, Reasons: []string{"disk full"}, InUse: []Prunable{b}},
-		"`a:1`, `b:1` are still in use":                                                               {InUse: []Prunable{a, b}},
+		"Could not remove `a:1`, 1 untagged image: disk full":                                         {Failed: []Prunable{a, none}, Reasons: []string{"disk full"}},
+		"Could not remove `a:1`, `b:1`: disk full (the other reasons are in `journalctl -u sysdeck`)": {Failed: []Prunable{a, b}, Reasons: []string{"disk full", "denied"}},
+		"Could not remove `a:1`: disk full. `b:1` was not removed: it is still in use":                {Failed: []Prunable{a}, Reasons: []string{"disk full"}, InUse: []Prunable{b}},
+		"`a:1`, `b:1` were not removed: they are still in use":                                        {InUse: []Prunable{a, b}},
 	} {
 		if got := e.Error(); got != want {
 			t.Errorf("said %q, want %q", got, want)

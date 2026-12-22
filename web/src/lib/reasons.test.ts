@@ -4,7 +4,7 @@ import { enginesNotice, engineProblem, healthNotices, neededBy, unmanaged } from
 describe('unmanaged', () => {
 	it('names the function hiding the containers', () => {
 		expect(unmanaged({ reason: 'conditional', mk: 'mkMerge' })).toBe(
-			"Uses `mkMerge`: Sysdeck can't tell which containers it declares. Declare them plainly."
+			"Uses `mkMerge`, so Sysdeck can't tell which containers it declares. Declare them without it."
 		);
 	});
 
@@ -30,7 +30,7 @@ describe('unmanaged', () => {
 describe('neededBy', () => {
 	it('names each container needing the file, with where it is', () => {
 		expect(neededBy([{ name: 'app', file: 'app.nix' }, { name: 'jellyfin' }])).toBe(
-			'Needed by `app` (`app.nix`), `jellyfin` (outside the stacks folder): Disabled would break the rebuild.'
+			'Needed by `app` (`app.nix`), `jellyfin` (outside the stacks folder): disabling it would break the rebuild.'
 		);
 	});
 });
@@ -39,13 +39,13 @@ describe('engineProblem', () => {
 	it('says why an engine did not answer, and what to do', () => {
 		const p = { engine: 'docker', socket: '/run/docker.sock' } as const;
 		expect(engineProblem({ ...p, why: 'denied' })).toBe(
-			'`Docker` refused Sysdeck (`/run/docker.sock`): add its user to the `docker` group.'
+			"`Docker` denied access to Sysdeck (`/run/docker.sock`): add Sysdeck's user to the `docker` group."
 		);
 		expect(engineProblem({ ...p, why: 'stopped' })).toBe(
-			"`Docker` is not running: the containers' usage is missing."
+			"`Docker` is not running, so the containers' usage is missing."
 		);
 		expect(engineProblem({ ...p, why: 'failed', error: 'timeout' })).toBe(
-			"`Docker` did not answer (`timeout`): the containers' usage is missing."
+			"`Docker` did not answer (`timeout`), so the containers' usage is missing."
 		);
 	});
 

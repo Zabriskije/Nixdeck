@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { because, noAnswer } from '#lib/errors.ts';
 	import { alerts, deleteChannel, testChannel, type AlertChannel, type Alerts } from '#lib/api.ts';
 	import Button from '#lib/components/Button.svelte';
 	import Dialog from '#lib/components/Dialog.svelte';
@@ -57,7 +58,7 @@
 			toasts.say({
 				key: `delete-channel-${deleting.id}`,
 				kind: 'error',
-				text: `Could not delete \`${deleting.name}\`: ${problem.error}.`
+				text: because(`Could not delete \`${deleting.name}\``, problem.error)
 			});
 		load();
 	}
@@ -85,7 +86,7 @@
 {#if !loaded}
 	<Spinner placeholder />
 {:else if !settings}
-	<p class="error-text">Could not load the settings: the server did not answer.</p>
+	<p class="error-text">{because('Could not load the settings', noAnswer)}</p>
 {:else}
 	<Section title="Channels">
 		{#snippet actions()}
@@ -179,7 +180,7 @@
 	<Dialog
 		bind:open={asking}
 		title={`Delete \`${deleting?.name ?? ''}\`?`}
-		text="You won't receive any more alerts from this channel."
+		text="You won't receive alerts on this channel anymore."
 		action="Delete"
 		onconfirm={remove}
 	/>

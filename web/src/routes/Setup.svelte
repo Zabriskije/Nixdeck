@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Button from '#lib/components/Button.svelte';
+	import CodeText from '#lib/components/CodeText.svelte';
 	import Input from '#lib/components/Input.svelte';
 	import NewPassword, { newPasswordReady } from '#lib/components/NewPassword.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
@@ -37,7 +38,7 @@
 			oninput={() => (error = null)}
 		/>
 		{#if error}
-			<p class="field-error">{error}</p>
+			<p class="field-error"><CodeText text={error} /></p>
 		{:else}
 			<p class="field-hint">Find it with <code>journalctl -u sysdeck</code></p>
 		{/if}

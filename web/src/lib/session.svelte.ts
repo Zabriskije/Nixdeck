@@ -1,6 +1,7 @@
 // How this machine signs in and whether this browser is: /api/session, /api/login, /api/logout,
 // /api/setup and /api/password.
 
+import { because, noAnswer, sentence } from './errors.ts';
 import { take } from './initial.ts';
 
 /**
@@ -9,8 +10,8 @@ import { take } from './initial.ts';
  */
 export type Auth = 'none' | 'declared' | 'browser' | 'proxy';
 
-/** Posts body as JSON and resolves with null when it worked, or with what went wrong. */
-async function post(path: string, body: object, refused: Record<number, string>) {
+/** Posts body as JSON and resolves with null when it worked, or with what went wrong; what is what it saves. */
+async function post(path: string, body: object, what: string, refused: Record<number, string>) {
 	try {
 		const res = await fetch(path, {
 			method: 'POST',
@@ -21,9 +22,9 @@ async function post(path: string, body: object, refused: Record<number, string>)
 		if (refused[res.status]) return refused[res.status];
 		const answer: { error?: string } | null = await res.json().catch(() => null);
 		const error = answer?.error ?? `error ${res.status}`;
-		return error[0].toUpperCase() + error.slice(1) + '.';
+		return res.status === 500 ? because(`Could not save the ${what}`, error) : sentence(error);
 	} catch {
-		return 'The server did not answer.';
+		return sentence(noAnswer);
 	}
 }
 
@@ -66,11 +67,10 @@ class Session {
 	}
 
 	async signIn(password: string) {
-		const error = await post(
-			'/api/login',
-			{ password },
-			{ 401: 'Wrong password.', 404: noPassword }
-		);
+		const error = await post('/api/login', { password }, 'sign-in', {
+			401: 'Wrong password.',
+			404: noPassword
+		});
 		if (error === noPassword) return this.recheck();
 		if (!error) this.signedIn = true;
 		return error;
@@ -84,11 +84,10 @@ class Session {
 
 	/** Chooses the first password, with the code from the log, and signs in. */
 	async setUp(code: string, password: string) {
-		const error = await post(
-			'/api/setup',
-			{ code, password },
-			{ 401: 'Wrong code.', 404: noPassword }
-		);
+		const error = await post('/api/setup', { code, password }, 'password', {
+			401: 'Wrong code.',
+			404: noPassword
+		});
 		if (error === noPassword) return this.recheck();
 		if (!error) {
 			this.setup = false;
@@ -99,7 +98,7 @@ class Session {
 
 	/** Changes a password chosen in the browser; the other browsers are signed out. */
 	changePassword(current: string, password: string) {
-		return post('/api/password', { current, password }, { 403: 'Wrong password.' });
+		return post('/api/password', { current, password }, 'password', { 403: 'Wrong password.' });
 	}
 
 	async signOut() {

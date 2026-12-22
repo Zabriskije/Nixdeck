@@ -23,7 +23,7 @@ test('an update is taken, and goes, from a row and from a container’s page', a
 	await own.getByRole('dialog').getByRole('button', { name: 'Update', exact: true }).click();
 	await expect(caddy).toHaveClass(/failed/);
 	// Pushover's toast comes too: the demo's never sends the alert of it.
-	await expect(own.getByRole('alert').filter({ hasText: 'caddy: Update failed' })).toBeVisible();
+	await expect(own.getByRole('alert').filter({ hasText: 'Could not update caddy' })).toBeVisible();
 
 	// A group's row takes its containers' updates.
 	await own.goto('/');
@@ -55,11 +55,11 @@ test('a clean up deletes what it listed, and names what it could not', async ({ 
 	await expect(button).toBeEnabled();
 	// The demo never removes postgres:15.
 	await expect(own.getByRole('alert')).toContainText(
-		'Clean up failed: could not remove postgres:15: read-only file system'
+		'Could not remove postgres:15: read-only file system'
 	);
 
 	await button.click();
-	await expect(dialog).toContainText('Deletes postgres:15, freeing up to');
+	await expect(dialog).toContainText('This deletes postgres:15, freeing up to');
 	await server.stop(own);
 });
 
@@ -87,7 +87,7 @@ test('a check that could not ask about an image is drawn as a warning, and says 
 	await check.click();
 	await expect(
 		own.getByRole('status').filter({ hasText: 'Could not check for updates' })
-	).toContainText('login refused');
+	).toContainText('the registry refused the login');
 	expect(await color('Check for updates')).toBe(warn);
 	expect(await color('Clean up images')).not.toBe(warn);
 	await server.stop(own);

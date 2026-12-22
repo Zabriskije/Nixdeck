@@ -219,7 +219,7 @@ test('an alerts channel is added, kept, changed and deleted, and the events chos
 
 	// One that fails says so at once, and its row keeps why; the toast does not come back.
 	await own.getByRole('button', { name: 'Test Pushover' }).click();
-	const toast = own.getByRole('alert').filter({ hasText: 'Alert failed' });
+	const toast = own.getByRole('alert').filter({ hasText: 'Could not send an alert' });
 	await expect(toast).toBeVisible();
 	await toast.getByRole('button', { name: 'Close' }).click();
 	const failed = own.getByRole('row', { name: /Pushover/ }).getByRole('img', { name: 'Notice' });
@@ -236,7 +236,7 @@ test('an alerts channel is added, kept, changed and deleted, and the events chos
 	await dialog.getByLabel('Server').fill('https://ntfy.sh');
 	await dialog.getByLabel('Topic').fill('not a topic');
 	await dialog.getByRole('button', { name: 'Add' }).click();
-	await expect(dialog.getByText('Up to 64 letters')).toBeVisible();
+	await expect(dialog.getByText('Use up to 64 letters')).toBeVisible();
 	await dialog.getByLabel('Topic').fill('sysdeck-e2e');
 	await dialog.getByLabel('Access token').fill('tk_secret');
 	await dialog.getByRole('button', { name: 'Add' }).click();
@@ -311,7 +311,7 @@ test('the question before an update, and before a clean up', async ({ page }) =>
 	await page.getByRole('button', { name: 'Clean up images' }).click();
 	const prune = page.getByRole('dialog', { name: 'Clean up images?' });
 	await expect(prune).toContainText(
-		'Deletes nginx:1.25, postgres:15, and 2 untagged images, freeing up to 749 MB.'
+		'This deletes nginx:1.25, postgres:15, and 2 untagged images, freeing up to 749 MB.'
 	);
 	await prune.getByRole('button', { name: 'Cancel' }).click();
 });

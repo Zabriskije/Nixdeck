@@ -1,5 +1,6 @@
 // What the Go server sends (internal/systemd, internal/metrics) and how to ask for it.
 
+import { because, noAnswer, sentence } from './errors.ts';
 import { take } from './initial.ts';
 import { session } from './session.svelte.ts';
 
@@ -17,7 +18,7 @@ async function failure(res: Response): Promise<string> {
 }
 
 /** What the server refused and, when it names one, the field to correct. */
-export type Refusal = { error: string; field?: string };
+export type Refusal = { error: string; field?: string; status?: number };
 
 /** Sends body as JSON, if any: null when done, or why not. */
 async function send(method: string, path: string, body?: unknown): Promise<Refusal | null> {
@@ -30,9 +31,13 @@ async function send(method: string, path: string, body?: unknown): Promise<Refus
 		});
 		if (res.ok) return null;
 		const refusal: Partial<Refusal> | null = await res.json().catch(() => null);
-		return { error: refusal?.error ?? `error ${res.status}`, field: refusal?.field };
+		return {
+			error: refusal?.error ?? `error ${res.status}`,
+			field: refusal?.field,
+			status: res.status
+		};
 	} catch {
-		return { error: 'the server did not answer' };
+		return { error: noAnswer };
 	}
 }
 
@@ -216,7 +221,7 @@ export async function updateImage(name: string): Promise<string | null> {
 		// 409: none left to take, as it was taken meanwhile: what was asked is done.
 		return res.ok || res.status === 409 ? null : failure(res);
 	} catch {
-		return 'the server did not answer';
+		return noAnswer;
 	}
 }
 
@@ -226,13 +231,19 @@ export async function prunable(): Promise<Prunable[] | string> {
 		const res = await request('/api/images/prunable');
 		return res.ok ? res.json() : failure(res);
 	} catch {
-		return 'the server did not answer';
+		return noAnswer;
 	}
 }
 
-/** Removes the images named, those still unneeded; resolves with what went wrong, if anything. */
+/** Removes the images named, those still unneeded; resolves with what went wrong, as a sentence, if
+ *  anything. */
 export async function prune(ids: string[]): Promise<string | null> {
-	return write('POST', '/api/images/prune', { ids });
+	const refused = await send('POST', '/api/images/prune', { ids });
+	if (!refused) return null;
+	// 409: it says itself which it left, and why.
+	return refused.status === 409
+		? sentence(refused.error)
+		: because('Could not clean up the images', refused.error);
 }
 
 /**
@@ -368,13 +379,15 @@ export async function folder(): Promise<Folder | null> {
 	}
 }
 
-/** A file of the folder, by its name, or what went wrong. */
+/** A file of the folder, by its name, or what went wrong, as a sentence. */
 export async function readFolderFile(name: string): Promise<{ content: string } | string> {
 	try {
 		const res = await request(`/api/folder/${encodeURIComponent(name)}`);
-		return res.ok ? res.json() : failure(res);
+		if (res.ok) return res.json();
+		const why = await failure(res);
+		return res.status === 404 ? sentence(why) : because(`Could not read \`${name}\``, why);
 	} catch {
-		return 'the server did not answer';
+		return because(`Could not read \`${name}\``, noAnswer);
 	}
 }
 
@@ -410,7 +423,7 @@ export async function convertCompose(
 		});
 		return res.ok ? res.json() : failure(res);
 	} catch {
-		return 'the server did not answer';
+		return noAnswer;
 	}
 }
 
@@ -428,7 +441,7 @@ export type Changes = {
 };
 
 /** Writes the changes, all or none, then starts a rebuild; the run once it is going, or what
- * went wrong. */
+ * went wrong, as a sentence. */
 export async function startRebuild(changes: Changes): Promise<Run | string> {
 	try {
 		const res = await request('/api/rebuild', {
@@ -436,9 +449,12 @@ export async function startRebuild(changes: Changes): Promise<Run | string> {
 			headers: { 'Content-Type': 'application/json' },
 			body: JSON.stringify(changes)
 		});
-		return res.ok ? res.json() : failure(res);
+		if (res.ok) return res.json();
+		const why = await failure(res);
+		// 500: the changes were not written, so there was nothing to rebuild.
+		return res.status === 500 ? sentence(why) : because('Could not rebuild', why);
 	} catch {
-		return 'the server did not answer';
+		return because('Could not rebuild', noAnswer);
 	}
 }
 

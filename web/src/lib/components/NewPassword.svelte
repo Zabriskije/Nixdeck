@@ -53,5 +53,5 @@
 		invalid={differ}
 		bind:value={again}
 	/>
-	{#if differ}<p class="field-error">The two passwords differ.</p>{/if}
+	{#if differ}<p class="field-error">The two passwords do not match.</p>{/if}
 </div>

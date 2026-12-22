@@ -1,6 +1,7 @@
 <!-- The containers' folder: its files, each with its text and state, changed here and applied all
      together by one rebuild, which writes them first. -->
 <script lang="ts">
+	import { because } from '#lib/errors.ts';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import {
@@ -121,7 +122,7 @@
 	async function read(name: string) {
 		const got = await readFolderFile(name);
 		if (typeof got === 'string') {
-			problem = `Could not read ${name}: ${got}`;
+			problem = got;
 			return;
 		}
 		saved[name] = got.content;
@@ -167,7 +168,7 @@
 				key: 'convert',
 				kind: 'error',
 				icon: ConvertIcon,
-				text: `Could not convert: ${got}`
+				text: because('Could not convert', got)
 			});
 			return;
 		}
@@ -221,7 +222,7 @@
 		if (typeof started === 'string') {
 			// Refused for what the folder found since: the notice says it, once known.
 			await files.refresh();
-			if (!blocked) problem = `Could not rebuild: ${started}`;
+			if (!blocked) problem = started;
 			return;
 		}
 		saved = { ...saved, ...changes.files };
@@ -246,8 +247,9 @@
 	const nameProblem = $derived.by(() => {
 		const name = newName.trim();
 		if (!name) return;
-		if (!validName.test(name)) return 'A letter, then letters, digits, `-` and `_`.';
-		if (list.some((f) => f.name === newFile)) return `\`${newFile}\` is in the folder already.`;
+		if (!validName.test(name))
+			return 'Start with a letter, then use only letters, digits, `-` and `_`.';
+		if (list.some((f) => f.name === newFile)) return `\`${newFile}\` already exists.`;
 	});
 
 	function create() {
@@ -342,12 +344,16 @@
 			</Button>
 		{/snippet}
 	</InfoCard>
-	{#if problem}<p class="error-text">{problem}</p>{/if}
+	{#if problem}<p class="error-text"><CodeText text={problem} /></p>{/if}
 
 	{#if !files.ready}
 		<Spinner placeholder />
 	{:else if !files.folder}
-		<p class="description">{meta.name} has no containers' folder.</p>
+		<p class="description">
+			<CodeText
+				text="No stacks folder: set `user`, `flake` and the folder in the NixOS module to edit files here."
+			/>
+		</p>
 	{:else}
 		<SideNav
 			label="Files"
@@ -461,8 +467,8 @@
 		? `Discard \`${fileTitle(file.name)}\`?`
 		: 'Discard the changes?'}
 	text={file && created(file.name)
-		? 'The new file goes: it was not created yet.'
-		: "The file's text and state go back to what the last rebuild applied."}
+		? 'This file was not created yet, so its text will be lost.'
+		: "The file's text and state will go back to the last rebuild."}
 	action="Discard"
 	onconfirm={() => file && discard(file.name)}
 />
@@ -470,7 +476,7 @@
 <Dialog
 	bind:open={naming}
 	title="New file"
-	text="A container in the folder, named as the file. It is created with the next rebuild."
+	text="The container gets the same name as the file. Both are created with the next rebuild."
 	action="Create"
 	ready={!!newName.trim() && !nameProblem}
 	onconfirm={create}
@@ -495,8 +501,8 @@
 	bind:open={deleting}
 	title={`Delete \`${file ? fileTitle(file.name) : ''}\`?`}
 	text={file?.containers.length
-		? `The file goes with the next rebuild, and with it ${file.containers.map((c) => `\`${c}\``).join(', ')}.`
-		: 'The file goes with the next rebuild.'}
+		? `The next rebuild deletes the file and ${file.containers.map((c) => `\`${c}\``).join(', ')}.`
+		: 'The next rebuild deletes the file.'}
 	action="Delete"
 	onconfirm={() =>
 		file &&

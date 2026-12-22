@@ -124,7 +124,7 @@ func (e *Engine) Pull(ctx context.Context, name, tag string, login *Login) error
 			return fmt.Errorf("%s: %w", e.Socket, err)
 		}
 		if msg.Error != "" {
-			return errors.New(msg.Error)
+			return &httpError{message: msg.Error, text: e.Socket + ": " + msg.Error}
 		}
 	}
 }

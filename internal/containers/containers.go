@@ -250,17 +250,25 @@ type httpError struct {
 
 func (e *httpError) Error() string { return strings.TrimSpace(e.text) }
 
-// Reason is why the engine refused, in its own words on one line, for the user: err itself is for
-// the log.
-func Reason(err error) string {
+// EngineName is the engine kind (docker or podman) as the user reads it.
+func EngineName(kind string) string {
+	if kind == "podman" {
+		return "Podman"
+	}
+	return "Docker"
+}
+
+// Reason is why the engine kind refused, in its own words on one line, for the user: err itself is
+// for the log.
+func Reason(kind string, err error) string {
 	h, ok := errors.AsType[*httpError](err)
 	if !ok {
-		return "Docker or Podman did not answer"
+		return EngineName(kind) + " did not answer"
 	}
 	if words := strings.Join(strings.Fields(h.message), " "); words != "" {
 		return words
 	}
-	return fmt.Sprintf("Docker or Podman answered with error %d", h.status)
+	return fmt.Sprintf("%s answered with error %d", EngineName(kind), h.status)
 }
 
 // statusOf is the HTTP status err carries, or 0.

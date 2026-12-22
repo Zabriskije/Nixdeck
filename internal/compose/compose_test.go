@@ -269,8 +269,8 @@ services:
 
 func TestRefused(t *testing.T) {
 	for _, c := range []struct{ text, want string }{
-		{"services:\n  a:\n    build: .\n    external_links: [b]\n", "not supported: `build` in `a`, `external_links` in `a`. Remove them"},
-		{"services:\n  a:\n    build: .\n", "not supported: `build` in `a`. Remove it"},
+		{"services:\n  a:\n    build: .\n    external_links: [b]\n", "`build` in `a`, `external_links` in `a` are not supported: remove them"},
+		{"services:\n  a:\n    build: .\n", "`build` in `a` is not supported: remove it"},
 		{"services:\n  a:\n    image: x\n    deploy: { resources: { reservations: { devices: [{ driver: amd, capabilities: [gpu] }] } } }\n", "the driver `amd`"},
 		{"services:\n  a:\n    image: x\n    deploy: { resources: { reservations: { devices: [{ capabilities: [tpu] }] } } }\n", "without the `gpu` capability"},
 		{"include: [other.yml]\nservices:\n  a:\n    image: x\n", "`include`"},

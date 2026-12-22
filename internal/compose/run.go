@@ -32,11 +32,7 @@ func fromRun(text string) (compose string, ok bool, err error) {
 		not = append(not, n...)
 	}
 	if len(not) > 0 {
-		them := "them"
-		if len(not) == 1 {
-			them = "it"
-		}
-		return "", true, errors.New("not supported: " + strings.Join(not, ", ") + ". Remove " + them + ", then add by hand what the Nix file still needs")
+		return "", true, errors.New(unsupported(not))
 	}
 	if len(r.services) == 0 {
 		return "", true, errors.New("the text has no `docker run` to convert")
@@ -103,7 +99,7 @@ func words(text string) ([][]string, error) {
 			return 4, nil
 		}
 		if strings.HasPrefix(rest, "$(") {
-			return 0, errors.New("`$(…)` runs a command, which the conversion cannot: write its result in")
+			return 0, errors.New("`$(…)` runs a command, which the conversion cannot do: replace it with its result")
 		}
 		w.WriteByte('$')
 		return 1, nil
@@ -119,7 +115,7 @@ func words(text string) ([][]string, error) {
 			end()
 			i++
 		case c == '|' || c == '&' || c == '>' || c == '<' || c == '`':
-			return nil, fmt.Errorf("`%c` is not supported: give only the `docker run` commands", c)
+			return nil, fmt.Errorf("`%c` is not supported: paste only the `docker run` commands", c)
 		case c == '#' && !in:
 			for i+1 < len(text) && text[i+1] != '\n' {
 				i++
@@ -164,7 +160,7 @@ func words(text string) ([][]string, error) {
 					}
 					i += n - 1
 				case c == '`':
-					return nil, errors.New("`` `…` `` runs a command, which the conversion cannot: write its result in")
+					return nil, errors.New("`` `…` `` runs a command, which the conversion cannot do: replace it with its result")
 				default:
 					w.WriteByte(c)
 				}
@@ -271,7 +267,7 @@ func on(key string) option {
 	return option{false, func(_ *runs, s map[string]any, v string) error {
 		b, err := strconv.ParseBool(v)
 		if err != nil {
-			return fmt.Errorf("`%s` is neither true nor false", v)
+			return fmt.Errorf("`%s` must be `true` or `false`", v)
 		}
 		s[key] = b
 		return nil
@@ -525,7 +521,7 @@ func (r *runs) run(args []string) (not []string, err error) {
 		}
 	}
 	if i >= len(args) {
-		return nil, errors.New("a `docker run` without an image: give it after the options")
+		return nil, errors.New("a `docker run` has no image: add it after the options")
 	}
 	image := args[i]
 	s["image"] = image

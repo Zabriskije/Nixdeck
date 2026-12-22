@@ -192,15 +192,15 @@
 			pill={today ? dayPill : undefined}
 		>
 			{#if failed}
-				<p class="empty">Could not read the logs.</p>
+				<p class="empty">Could not read the logs. Reload the page to try again.</p>
 			{:else if !loaded}
 				<p class="empty"><Spinner placeholder /></p>
 			{:else if !shown.length && !more}
-				<p class="empty">{lines.length ? 'No lines match.' : 'Nothing logged in this time.'}</p>
+				<p class="empty">{lines.length ? 'No lines match.' : 'Nothing logged in this period.'}</p>
 			{:else if loadingOlder}
 				<p class="edge"><Spinner /></p>
 			{:else if !more}
-				<p class="edge"><TrimmedText text="Nothing older in this time" /></p>
+				<p class="edge"><TrimmedText text="Nothing older in this period" /></p>
 			{/if}
 			{#each shown as line, i (line.id)}
 				{#if i === 0 || dayOf(line.t) !== dayOf(shown[i - 1].t)}

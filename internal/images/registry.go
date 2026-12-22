@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/zabriskije/sysdeck/internal/containers"
+	"github.com/zabriskije/sysdeck/internal/meta"
 )
 
 // Registry says which image a tag names now, in the registry.
@@ -37,7 +38,10 @@ func (e *StatusError) Error() string {
 }
 
 // errNeedsLogin is a registry that takes only a login, and has none.
-var errNeedsLogin = errors.New("the registry needs a login")
+var (
+	errNeedsLogin = errors.New("the registry needs a login")
+	errOddAnswer  = errors.New("the registry gave an invalid answer")
+)
 
 // Distribution asks the registries themselves, through the API every one of them speaks (OCI's
 // distribution, once Docker's), so no registry needs its own setup.
@@ -209,11 +213,11 @@ func (d *Distribution) authorize(ctx context.Context, challenge string, login *c
 		return req.Header.Get("Authorization"), nil
 	case "bearer":
 	default:
-		return "", fmt.Errorf("the registry asks for %q, unknown here", scheme)
+		return "", fmt.Errorf("the registry uses a sign-in method %s does not support (%s)", meta.Name, scheme)
 	}
 	realm, err := url.Parse(params["realm"])
 	if err != nil || params["realm"] == "" {
-		return "", fmt.Errorf("the registry names no place for a token")
+		return "", errOddAnswer
 	}
 	q := realm.Query()
 	for _, k := range []string{"service", "scope"} {
@@ -249,7 +253,7 @@ func (d *Distribution) authorize(ctx context.Context, challenge string, login *c
 		token = body.AccessToken
 	}
 	if token == "" {
-		return "", fmt.Errorf("the registry gave no token")
+		return "", errOddAnswer
 	}
 	return "Bearer " + token, nil
 }

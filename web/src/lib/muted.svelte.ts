@@ -3,6 +3,7 @@
 
 import { SvelteSet } from 'svelte/reactivity';
 import { setMuted } from './api.ts';
+import { because } from './errors.ts';
 import { AlertsOnIcon } from './icons.ts';
 import { toasts } from './toasts.svelte.ts';
 import { displayName } from './units.ts';
@@ -41,7 +42,10 @@ class Muted {
 			key: `alerts:${name}`,
 			kind: 'error',
 			icon: AlertsOnIcon,
-			text: `\`${displayName({ name })}\`: ${muted ? 'Turn off alerts' : 'Turn on alerts'} failed: ${error}`
+			text: because(
+				`Could not turn ${muted ? 'off' : 'on'} alerts for \`${displayName({ name })}\``,
+				error
+			)
 		});
 	}
 }

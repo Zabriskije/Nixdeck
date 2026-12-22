@@ -1,4 +1,6 @@
 <script lang="ts">
+	import CodeText from '#lib/components/CodeText.svelte';
+	import { because } from '#lib/errors.ts';
 	import {
 		endSession,
 		sessions,
@@ -112,7 +114,9 @@
 		{/snippet}
 		{#snippet description()}<p>Browsers currently signed in.</p>{/snippet}
 
-		{#if failed}<p class="error-text">Could not sign it out: {failed}.</p>{/if}
+		{#if failed}<p class="error-text">
+				<CodeText text={because('Could not sign it out', failed)} />
+			</p>{/if}
 
 		<Table class="sessions" empty={list?.length ? undefined : noSessions}>
 			<thead>
@@ -180,7 +184,7 @@
 						bind:value={current}
 						oninput={() => ((changeError = null), (changed = false))}
 					/>
-					{#if changeError}<p class="field-error">{changeError}</p>{/if}
+					{#if changeError}<p class="field-error"><CodeText text={changeError} /></p>{/if}
 				</div>
 				<NewPassword bind:value={password} bind:again />
 				<div class="form-submit">

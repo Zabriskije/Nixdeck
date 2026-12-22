@@ -53,7 +53,7 @@ func NewDemo(ctx context.Context, units Units, took time.Duration) *Demo {
 
 // demoUnchecked is an image whose registry refuses the login: a check asked for finds it, not the
 // first one, so no warning greets the page.
-var demoUnchecked = []Unchecked{{Image: "ghcr.io/immich-app/immich-server:release", Error: "login refused"}}
+var demoUnchecked = []Unchecked{{Image: "ghcr.io/immich-app/immich-server:release", Error: "the registry refused the login"}}
 
 func (d *Demo) Watch(ctx context.Context) <-chan Updates {
 	return d.watched.Watch(ctx)
@@ -96,7 +96,7 @@ func (d *Demo) Update(unit string) error {
 		if unit == "docker-caddy.service" {
 			d.mu.Lock()
 			defer d.mu.Unlock()
-			s.Status, s.Error = "failed", "demo: the registry refused the pull"
+			s.Status, s.Error = "failed", "the registry refused the pull"
 			d.updates.Units = with(d.updates.Units, unit, s)
 			d.publish()
 			return
