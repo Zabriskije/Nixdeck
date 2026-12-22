@@ -1,5 +1,5 @@
 # The ways to sign in that the other tests do not use: a password chosen in the browser, with the
-# code from the log, the proxy's in front, and none at all.
+# code from the log, the proxy's in front, and none at all; and the firewall opened only when asked.
 self:
 { pkgs, ... }:
 let
@@ -15,7 +15,11 @@ in
   nodes.chosen = common;
   nodes.nologin = {
     imports = [ common ];
-    services.sysdeck.auth = "none";
+    # On every address, but its port not opened: not reached from the other machines.
+    services.sysdeck = {
+      auth = "none";
+      listen = "0.0.0.0:9898";
+    };
   };
   # Reached from its own address too, which is no proxy: the header is not believed from there.
   nodes.proxied = {
@@ -23,6 +27,7 @@ in
     services.sysdeck = {
       auth = "proxy";
       listen = "0.0.0.0:9898";
+      openFirewall = true;
       trustedProxies = [ "127.0.0.1" ];
       proxyUsers = [ "alice" ];
       proxyLogoutUrl = "https://auth.example/logout";
@@ -71,6 +76,10 @@ in
             "user": "alice",
             "logout": "https://auth.example/logout",
         }, state
+
+    with subtest("opens its port in the firewall only when asked"):
+        assert code(chosen, "http://proxied:9898/api/health") == "200"
+        chosen.fail("curl -sf --max-time 5 http://nologin:9898/api/health")
 
     with subtest("has the password chosen with the code from the log"):
         assert session(chosen) == {"auth": "browser", "setup": True, "signedIn": False}

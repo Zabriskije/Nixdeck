@@ -48,6 +48,9 @@ let
     else
       cfg.passwordHashFile;
 
+  # The port of `listen`, after its last `:` (`127.0.0.1:9898`, `[::]:9898`, `:9898`).
+  port = builtins.match ".*:([0-9]+)" cfg.listen;
+
   manages = cfg.stacksDir != null;
   # The user the app runs as: the folder's owner when it edits files there, else one of its own.
   user = if manages then cfg.user else "sysdeck";
@@ -193,6 +196,15 @@ in
       type = lib.types.str;
       default = "127.0.0.1:9898";
       description = "Address and port to listen on.";
+    };
+
+    openFirewall = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = ''
+        Open the port of `listen` in the firewall, to reach the app from other machines without
+        a proxy on this one. Needs `listen` on an address they reach, like `0.0.0.0:9898`.
+      '';
     };
 
     auth = lib.mkOption {
@@ -406,6 +418,14 @@ in
         assertion = cfg.auth == "proxy" || (cfg.proxyUsers == [ ] && cfg.proxyLogoutUrl == null);
         message = ''services.sysdeck: proxyUsers and proxyLogoutUrl go with auth = "proxy".'';
       }
+      {
+        assertion = port != null;
+        message = ''services.sysdeck: listen is an address and a port, like "127.0.0.1:9898".'';
+      }
+    ];
+
+    networking.firewall.allowedTCPPorts = lib.mkIf (cfg.openFirewall && port != null) [
+      (lib.toInt (lib.head port))
     ];
 
     # Start, stop and restart the containers' services, and start the rebuild, nothing more.
