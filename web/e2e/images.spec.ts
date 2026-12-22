@@ -55,7 +55,7 @@ test('a clean up deletes what it listed, and names what it could not', async ({ 
 	await expect(button).toBeEnabled();
 	// The demo never removes postgres:15.
 	await expect(own.getByRole('alert')).toContainText(
-		'Clean up failed: could not remove postgres:15'
+		'Clean up failed: could not remove postgres:15: read-only file system'
 	);
 
 	await button.click();

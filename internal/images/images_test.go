@@ -26,8 +26,10 @@ type engine struct {
 	removed []string
 	// pulls is what a pull of a name makes of it.
 	pulls map[string]containers.LocalImage
-	// broken is the images whose removal fails.
-	broken map[string]bool
+	// broken is the images whose removal fails, and why.
+	broken map[string]error
+	// base is the images others are built on: each goes only after the one named.
+	base map[string]string
 }
 
 func (e *engine) Image(_ context.Context, ref string) (containers.LocalImage, error) {
@@ -70,8 +72,11 @@ func (e *engine) RemoveImage(_ context.Context, id string, _ bool) error {
 		e.busy--
 		return containers.ErrInUse
 	}
-	if e.broken[id] {
-		return errors.New("broken")
+	if err := e.broken[id]; err != nil {
+		return err
+	}
+	if on := e.base[id]; on != "" && !slices.Contains(e.removed, on) {
+		return containers.ErrInUse
 	}
 	e.removed = append(e.removed, id)
 	return nil
@@ -329,26 +334,38 @@ func TestPrunableKeepsWhatAContainerNeeds(t *testing.T) {
 
 	// Asked for one in use since, and an unknown one: only what is still prunable goes.
 	freed, err := m.Prune(ctx, []string{"old", "running", "nope"})
-	if err != nil {
-		t.Fatal(err)
+	if want := "`caddy:2` is still in use"; err == nil || err.Error() != want {
+		t.Errorf("said %v, want %q", err, want)
 	}
 	if freed != 30 || !slices.Equal(e.removedIDs(), []string{"old"}) {
 		t.Errorf("freed %d removing %v, want 30 removing old", freed, e.removedIDs())
 	}
 
-	// Those it could not remove are named, those without a name counted.
-	e.broken = map[string]bool{"big": true, "small": true}
+	e.broken = map[string]error{"big": errors.New("broken"), "small": errors.New("broken")}
 	_, err = m.Prune(ctx, []string{"big", "small"})
-	nr, ok := errors.AsType[*NotRemoved](err)
-	if !ok || len(nr.Images) != 2 {
-		t.Fatalf("prune with two broken: %v, want both not removed", err)
+	if want := "could not remove 2 untagged images: Docker or Podman did not answer"; err == nil || err.Error() != want {
+		t.Errorf("said %v, want %q", err, want)
 	}
-	if want := "could not remove 2 untagged images"; nr.Error() != want {
-		t.Errorf("said %q, want %q", nr.Error(), want)
+
+	// One built on another: both go, whichever is first.
+	e.broken, e.removed = nil, nil
+	e.base = map[string]string{"big": "small"}
+	if _, err = m.Prune(ctx, []string{"big", "small"}); err != nil || !slices.Equal(e.removedIDs(), []string{"small", "big"}) {
+		t.Errorf("removed %v, %v, want small then big", e.removedIDs(), err)
 	}
-	named := NotRemoved{Images: []Prunable{{Name: "nginx:1.25"}, {}}}
-	if want := "could not remove `nginx:1.25`, 1 untagged image"; named.Error() != want {
-		t.Errorf("said %q, want %q", named.Error(), want)
+}
+
+func TestNotRemovedSaysWhy(t *testing.T) {
+	a, b, none := Prunable{Name: "a:1"}, Prunable{Name: "b:1"}, Prunable{}
+	for want, e := range map[string]NotRemoved{
+		"could not remove `a:1`, 1 untagged image: disk full":                                         {Failed: []Prunable{a, none}, Reasons: []string{"disk full"}},
+		"could not remove `a:1`, `b:1`: disk full (the other reasons are in `journalctl -u sysdeck`)": {Failed: []Prunable{a, b}, Reasons: []string{"disk full", "denied"}},
+		"could not remove `a:1`: disk full; `b:1` is still in use":                                    {Failed: []Prunable{a}, Reasons: []string{"disk full"}, InUse: []Prunable{b}},
+		"`a:1`, `b:1` are still in use":                                                               {InUse: []Prunable{a, b}},
+	} {
+		if got := e.Error(); got != want {
+			t.Errorf("said %q, want %q", got, want)
+		}
 	}
 }
 

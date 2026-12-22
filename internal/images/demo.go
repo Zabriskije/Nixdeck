@@ -2,7 +2,6 @@ package images
 
 import (
 	"context"
-	"errors"
 	"maps"
 	"slices"
 	"sync"
@@ -153,7 +152,7 @@ func (d *Demo) Prune(_ context.Context, ids []string) (int64, error) {
 		return true
 	})
 	if failed != nil {
-		return freed, &NotRemoved{Images: failed, Err: errors.New("demo: postgres:15 stays")}
+		return freed, &NotRemoved{Failed: failed, Reasons: []string{"read-only file system"}}
 	}
 	return freed, nil
 }

@@ -112,7 +112,7 @@ func TestImagesUpdateAndPrune(t *testing.T) {
 		if p.Name == "postgres:15" {
 			body, _ := json.Marshal(map[string][]string{"ids": {p.ID}})
 			rec := post(t, h, "/api/images/prune", string(body))
-			if rec.Code != http.StatusBadGateway || !strings.Contains(rec.Body.String(), "could not remove `postgres:15`") {
+			if rec.Code != http.StatusBadGateway || !strings.Contains(rec.Body.String(), "could not remove `postgres:15`: read-only file system") {
 				t.Errorf("pruned postgres:15: %d %s, want 502 naming it", rec.Code, rec.Body)
 			}
 		}

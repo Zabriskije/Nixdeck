@@ -343,7 +343,12 @@ func (m *Manager) remove(e Engine, name, id string) {
 // stopped ones' included, and no container of the configuration names it (the image of a
 // stopped one, whose container is gone until it starts again).
 func (m *Manager) Prunable(ctx context.Context) ([]Prunable, error) {
-	var out []Prunable
+	free, _, err := m.split(ctx)
+	return free, err
+}
+
+// split lists the engines' images, those no container needs apart from the others.
+func (m *Manager) split(ctx context.Context) (free, needed []Prunable, err error) {
 	for _, kind := range slices.Sorted(maps.Keys(m.engines)) {
 		e := m.engines[kind]
 		list, err := e.Images(ctx)
@@ -351,11 +356,11 @@ func (m *Manager) Prunable(ctx context.Context) ([]Prunable, error) {
 			continue
 		}
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		used, err := e.ImagesInUse(ctx)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		for unit, name := range m.images {
 			if !strings.HasPrefix(unit, kind+"-") {
@@ -366,31 +371,59 @@ func (m *Manager) Prunable(ctx context.Context) ([]Prunable, error) {
 			}
 		}
 		for _, img := range list {
-			if used[img.ID] {
-				continue
-			}
 			p := Prunable{ID: img.ID, Engine: kind, Size: img.Size}
 			if len(img.Tags) > 0 {
 				p.Name = img.Tags[0]
 			}
-			out = append(out, p)
+			if used[img.ID] {
+				needed = append(needed, p)
+			} else {
+				free = append(free, p)
+			}
 		}
 	}
-	sortPrunable(out)
-	return out, nil
+	sortPrunable(free)
+	sortPrunable(needed)
+	return free, needed, nil
 }
 
-// NotRemoved is the images a prune could not remove, each with why.
+// NotRemoved is the images a prune was asked for and left.
 type NotRemoved struct {
-	Images []Prunable
-	Err    error
+	// Failed are those the engine could not remove, Reasons why, each once.
+	Failed  []Prunable
+	Reasons []string
+	// InUse are those something needs again.
+	InUse []Prunable
 }
 
-// Error names them as the user reads it, between backticks, counting those without a name.
+// Error says it as the user reads it: the first reason, the others being in the log.
 func (e *NotRemoved) Error() string {
 	var parts []string
+	if len(e.Failed) > 0 {
+		text := "could not remove " + names(e.Failed)
+		if len(e.Reasons) > 0 {
+			text += ": " + strings.TrimSuffix(e.Reasons[0], ".")
+		}
+		if len(e.Reasons) > 1 {
+			text += " (the other reasons are in `journalctl -u sysdeck`)"
+		}
+		parts = append(parts, text)
+	}
+	switch len(e.InUse) {
+	case 0:
+	case 1:
+		parts = append(parts, names(e.InUse)+" is still in use")
+	default:
+		parts = append(parts, names(e.InUse)+" are still in use")
+	}
+	return strings.Join(parts, "; ")
+}
+
+// names lists images between backticks, counting those without a name.
+func names(list []Prunable) string {
+	var parts []string
 	untagged := 0
-	for _, p := range e.Images {
+	for _, p := range list {
 		if p.Name == "" {
 			untagged++
 			continue
@@ -403,38 +436,47 @@ func (e *NotRemoved) Error() string {
 	case untagged > 1:
 		parts = append(parts, fmt.Sprintf("%d untagged images", untagged))
 	}
-	return "could not remove " + strings.Join(parts, ", ")
+	return strings.Join(parts, ", ")
 }
 
-func (e *NotRemoved) Unwrap() error { return e.Err }
-
 // Prune removes the images ids names that are still prunable, and says how much room they held;
-// those it could not remove are a *NotRemoved.
+// those it left are a *NotRemoved, why each failed in the log.
 func (m *Manager) Prune(ctx context.Context, ids []string) (int64, error) {
 	m.work.Lock()
 	defer m.work.Unlock()
-	list, err := m.Prunable(ctx)
+	free, needed, err := m.split(ctx)
 	if err != nil {
 		return 0, err
 	}
+	other := func(p Prunable) bool { return !slices.Contains(ids, p.ID) }
+	left := NotRemoved{InUse: slices.DeleteFunc(needed, other)}
 	var freed int64
-	var failed []Prunable
-	var errs []error
-	for _, p := range list {
-		if !slices.Contains(ids, p.ID) {
-			continue
+	// An image another is built on goes only after it: again, as long as some go.
+	for todo := slices.DeleteFunc(free, other); len(todo) > 0; {
+		var busy []Prunable
+		for _, p := range todo {
+			err := m.engines[p.Engine].RemoveImage(ctx, p.ID, true)
+			switch {
+			case err == nil:
+				freed += p.Size
+			case errors.Is(err, containers.ErrInUse):
+				busy = append(busy, p)
+			default:
+				slog.Warn("could not remove an image", "image", cmp.Or(p.Name, p.ID), "error", err)
+				left.Failed = append(left.Failed, p)
+				if why := containers.Reason(err); !slices.Contains(left.Reasons, why) {
+					left.Reasons = append(left.Reasons, why)
+				}
+			}
 		}
-		err := m.engines[p.Engine].RemoveImage(ctx, p.ID, true)
-		switch {
-		case err == nil:
-			freed += p.Size
-		case !errors.Is(err, containers.ErrInUse):
-			failed = append(failed, p)
-			errs = append(errs, err)
+		if len(busy) == len(todo) {
+			left.InUse = append(left.InUse, busy...)
+			break
 		}
+		todo = busy
 	}
-	if failed != nil {
-		return freed, &NotRemoved{Images: failed, Err: errors.Join(errs...)}
+	if left.Failed != nil || len(left.InUse) > 0 {
+		return freed, &left
 	}
 	return freed, nil
 }

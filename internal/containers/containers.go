@@ -236,7 +236,7 @@ func (e *Engine) do(ctx context.Context, client *http.Client, method, path strin
 		}
 		_ = json.NewDecoder(resp.Body).Decode(&body)
 		_ = resp.Body.Close()
-		return nil, &httpError{status: resp.StatusCode, text: fmt.Sprintf("%s: %s %s", e.Socket, resp.Status, body.Message)}
+		return nil, &httpError{status: resp.StatusCode, message: body.Message, text: fmt.Sprintf("%s: %s %s", e.Socket, resp.Status, body.Message)}
 	}
 	return resp, nil
 }
@@ -244,10 +244,24 @@ func (e *Engine) do(ctx context.Context, client *http.Client, method, path strin
 // httpError is an engine's answer other than 2xx.
 type httpError struct {
 	status int
-	text   string
+	// message is the engine's own words, if any; text has them with where they came from.
+	message, text string
 }
 
 func (e *httpError) Error() string { return strings.TrimSpace(e.text) }
+
+// Reason is why the engine refused, in its own words on one line, for the user: err itself is for
+// the log.
+func Reason(err error) string {
+	h, ok := errors.AsType[*httpError](err)
+	if !ok {
+		return "Docker or Podman did not answer"
+	}
+	if words := strings.Join(strings.Fields(h.message), " "); words != "" {
+		return words
+	}
+	return fmt.Sprintf("Docker or Podman answered with error %d", h.status)
+}
 
 // statusOf is the HTTP status err carries, or 0.
 func statusOf(err error) int {

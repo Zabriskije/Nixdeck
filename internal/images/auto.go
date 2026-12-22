@@ -182,7 +182,9 @@ func (a *Auto) PruneAll(ctx context.Context) {
 	if len(ids) == 0 {
 		return
 	}
-	if _, err := a.Prune(ctx, ids); err != nil {
+	_, err = a.Prune(ctx, ids)
+	// What it left it logged itself.
+	if _, left := errors.AsType[*NotRemoved](err); err != nil && !left {
 		slog.Error("prune the images by itself", "error", err)
 	}
 }
