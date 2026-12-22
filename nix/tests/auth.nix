@@ -63,6 +63,9 @@ in
         assert session(nologin) == {"auth": "none", "setup": False, "signedIn": True}
         nologin.succeed("journalctl -u sysdeck -o cat | grep -q 'authentication disabled'")
 
+    with subtest("serves the front end the package built"):
+        nologin.succeed("curl -sf http://127.0.0.1:9898/ | grep -q '/_app/immutable/'")
+
     with subtest("believes the proxy in front, and only it"):
         assert code(proxied, f"-H 'Remote-User: alice' {api}/units") == "200"
         assert code(proxied, f"{api}/units") == "401"

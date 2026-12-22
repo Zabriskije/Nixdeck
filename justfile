@@ -89,21 +89,27 @@ test-vm host=env("SYSDECK_TEST_VM_HOST", ""):
     fi
     nix/on-host.sh "$host" "nix flake check -L --max-jobs $jobs path:."
 
-# Write in nix/package.nix the hash of the Go modules go.mod names (after it changes), as Nix
-# finds it: on Linux with Nix, here or on an SSH host (argument or SYSDECK_TEST_VM_HOST)
-vendor-hash host=env("SYSDECK_TEST_VM_HOST", ""):
+# Write in nix/package.nix the hashes of the Go modules and the front end's packages (after go.mod
+# or pnpm-lock.yaml changes), as Nix finds them: on Linux with Nix, here or on an SSH host
+# (argument or SYSDECK_TEST_VM_HOST)
+deps-hash host=env("SYSDECK_TEST_VM_HOST", ""):
     #!/usr/bin/env bash
     set -euo pipefail
     host='{{host}}'
     if [ -z "$host" ] && ! { [ "$(uname -s)" = Linux ] && command -v nix >/dev/null; }; then
-        echo "The hash needs Linux with Nix: run 'just vendor-hash <ssh host>' or set SYSDECK_TEST_VM_HOST in .env"; exit 1
+        echo "The hashes need Linux with Nix: run 'just deps-hash <ssh host>' or set SYSDECK_TEST_VM_HOST in .env"; exit 1
     fi
-    # Without a hash, Nix fetches the modules and says theirs.
-    out=$(nix/on-host.sh "$host" "perl -pi -e 's/vendorHash = \".*\";/vendorHash = \"\";/' nix/package.nix && nix build --no-link path:.#default.goModules 2>&1" || true)
-    hash=$(printf '%s\n' "$out" | sed -n 's/^ *got: *//p' | tail -1)
-    [ -n "$hash" ] || { printf '%s\n' "$out"; echo "Nix did not say the hash."; exit 1; }
-    perl -pi -e "s|vendorHash = \".*\";|vendorHash = \"$hash\";|" nix/package.nix
-    echo "vendorHash = $hash"
+    # Without a hash, Nix fetches the dependencies and says theirs: each build's line, by its marker.
+    out=$(nix/on-host.sh "$host" "perl -pi -e 's/(vendorHash|hash) = \".*\";/\$1 = \"\";/' nix/package.nix
+        echo '>>> go'; nix build --no-link path:.#default.goModules 2>&1
+        echo '>>> pnpm'; nix build --no-link path:.#default.web.pnpmDeps 2>&1
+        true")
+    for dep in go:vendorHash pnpm:hash; do
+        hash=$(printf '%s\n' "$out" | sed -n "/^>>> ${dep%%:*}\$/,/^>>> /s/^ *got: *//p" | tail -1)
+        [ -n "$hash" ] || { printf '%s\n' "$out"; echo "Nix did not say the hash of ${dep%%:*}."; exit 1; }
+        perl -pi -e "s|\b${dep#*:} = \".*\";|${dep#*:} = \"$hash\";|" nix/package.nix
+        echo "${dep#*:} = $hash"
+    done
 
 # Format, vet, lint and type checks, Go and front end
 check:
