@@ -69,7 +69,7 @@ func (e *InvalidError) Error() string {
 	if e.Problem.Line > 0 {
 		where += fmt.Sprintf(", line %d", e.Problem.Line)
 	}
-	return "correct " + where + " first: " + e.Problem.Text
+	return "fix " + where + " first: " + e.Problem.Text
 }
 
 // content is the file as it was read.
@@ -115,7 +115,7 @@ func Open(ctx context.Context, o Options) *Store {
 	if c := s.look(); c.missing {
 		s.first = true
 		if err := s.write(firstText()); err != nil {
-			slog.Error("make the settings' file", "file", s.File, "error", err)
+			slog.Error("could not create settings.yaml", "file", s.File, "error", err)
 		}
 	}
 	s.seen = s.look()
@@ -194,11 +194,11 @@ func (s *Store) adopt(c content, byFile bool) {
 	state.Defaults = p != nil && !s.ever
 	if !reflect.DeepEqual(state, s.state) {
 		if p != nil && !reflect.DeepEqual(p, s.state.Problem) {
-			slog.Warn("the settings' file is not valid", "file", s.File, "line", p.Line, "problem", p.Text)
+			slog.Warn("settings.yaml is not valid", "file", s.File, "line", p.Line, "problem", p.Text)
 		}
 		for _, c := range state.Channels {
 			if !slices.Contains(s.state.Channels, c) {
-				slog.Warn("an alerts' channel cannot send", "channel", c.Channel, "problem", c.Text)
+				slog.Warn("an alert channel cannot send", "channel", c.Channel, "problem", c.Text)
 			}
 		}
 		s.state = state
@@ -406,7 +406,7 @@ func (s *Store) keep(name string, c alerts.Channel) error {
 				path, restore, err := s.putSecret(file.Path, c.Name+"-"+f.Key, v)
 				if err != nil {
 					back()
-					return fmt.Errorf("keep a secret: %w", err)
+					return fmt.Errorf("could not save a secret: %w", err)
 				}
 				undo = append(undo, restore)
 				v = path
@@ -539,7 +539,7 @@ func (s *Store) putSecret(path, name, secret string) (string, func(), error) {
 			err = os.Remove(path)
 		}
 		if err != nil {
-			slog.Error("put a secret back as it was", "error", err)
+			slog.Error("could not restore a secret", "error", err)
 		}
 	}, nil
 }
@@ -570,7 +570,7 @@ func (s *Store) forget(before, after Settings) {
 			if s.memory != nil {
 				delete(s.memory, path)
 			} else if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
-				slog.Error("delete a channel's secret", "error", err)
+				slog.Error("could not delete a channel's secret", "error", err)
 			}
 		}
 	}

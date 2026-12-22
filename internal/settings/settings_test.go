@@ -124,22 +124,22 @@ func TestProblems(t *testing.T) {
 		want string
 	}{
 		{"images:\n  onn: true\n", 2, "unknown setting `images.onn`"},
-		{"images:\n  removeReplaced: yes please\n", 2, "`images.removeReplaced` is `true` or `false`"},
-		{"images:\n  update:\n    at: 24:00\n", 3, "is a time"},
+		{"images:\n  removeReplaced: yes please\n", 2, "`images.removeReplaced` must be `true` or `false`"},
+		{"images:\n  update:\n    at: 24:00\n", 3, "must be a time"},
 		{"alerts:\n  events:\n    cpu: { above: 101 }\n", 3, "from 1 to 100"},
 		{"alerts:\n  events:\n    disk: { minutes: 5 }\n", 3, "unknown setting"},
-		{"images: 3\n", 1, "`images` holds"},
-		{"images: {}\nimages: {}\n", 2, "`images` is there twice"},
-		{"alerts:\n  muted: jellyfin\n", 2, "is a list of containers"},
-		{"images: {}\n---\nalerts: {}\n", 2, "a second document"},
+		{"images: 3\n", 1, "`images` must contain"},
+		{"images: {}\nimages: {}\n", 2, "`images` is set twice"},
+		{"alerts:\n  muted: jellyfin\n", 2, "must be a list of containers"},
+		{"images: {}\n---\nalerts: {}\n", 2, "only one YAML document"},
 		{"images:\n  update: { on: true\nalerts: {}\n", 3, "not valid YAML"},
 		{phone + "      chats: 1\n", 3, "has no `service`"},
-		{phone + "      service: pigeon\n", 4, "`service` is one of `discord`"},
+		{phone + "      service: pigeon\n", 4, "`service` must be one of `discord`"},
 		{phone + "      service: ntfy\n      server: ntfy.sh\n", 3, "channel `Phone` needs `topic`"},
 		{phone + "      service: telegram\n      chats: 1\n", 3, "needs `tokenFile`"},
-		{phone + "      service: telegram\n      chats: 1\n      token: 123:s3cr3t\n", 6, "write it in a file of its own, and the file's path here as `tokenFile`"},
+		{phone + "      service: telegram\n      chats: 1\n      token: 123:s3cr3t\n", 6, "put it in its own file and set `tokenFile` to that file's path"},
 		{phone + "      service: telegram\n      chats: 1\n      123:s3cr3t: x\n", 6, "a setting that does not exist"},
-		{phone + "      service: telegram\n      chats: 1\n      tokenFile: s3cr3t\n", 6, "whole path"},
+		{phone + "      service: telegram\n      chats: 1\n      tokenFile: s3cr3t\n", 6, "must be an absolute path"},
 		{phone + "      service: telegram\n      chats: 1\n      tokenFile: \"s3cr3t\n", 0, "not valid YAML"},
 		{phone + "      service: ntfy\n      server: ntfy.sh\n      topic: not a topic\n", 6, "channel `Phone`, `topic`: Up to 64 letters"},
 		{phone + "      service: ntfy\n      server: ntfy.sh\n      topic: a\n    phone: {}\n", 7, "same name"},
@@ -443,7 +443,7 @@ func TestASecretThatDoesNotReadIsTheChannelsProblem(t *testing.T) {
 	if st.Problem != nil || len(st.Channels) != 1 || st.Channels[0].Text != "could not read its `tokenFile`: no such file or directory" {
 		t.Fatalf("state %+v", st)
 	}
-	for text, want := range map[string]string{"\n": "it is empty", "s3cr3t": "is not what Telegram gives"} {
+	for text, want := range map[string]string{"\n": "it is empty", "s3cr3t": "is not valid for Telegram"} {
 		writeFile(t, theirs, text)
 		s.poll()
 		if st := <-states; len(st.Channels) != 1 || !strings.Contains(st.Channels[0].Text, want) || strings.Contains(st.Channels[0].Text, "s3cr3t") {

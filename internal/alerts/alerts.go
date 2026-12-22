@@ -487,7 +487,7 @@ func (a *Alerts) targets() []target {
 		}
 		if fe, ok := errors.AsType[*FieldError](t.err); ok && (fe.Shoutrrr || c.Files[fe.Field].Path != "") {
 			// Its message may quote the secret.
-			t.err = fmt.Errorf("its settings and secrets make no address it can send to")
+			t.err = errors.New("its settings or secrets are not valid")
 		}
 		out = append(out, t)
 	}

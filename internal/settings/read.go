@@ -93,19 +93,19 @@ func (l leaf) read(n *yaml.Node) *Problem {
 	switch p := l.ptr.(type) {
 	case *bool:
 		if n.Kind != yaml.ScalarNode || n.ShortTag() != "!!bool" {
-			return problem(n, "`%s` is `true` or `false`", l.path)
+			return problem(n, "`%s` must be `true` or `false`", l.path)
 		}
 		*p = strings.EqualFold(n.Value, "true")
 	case *int:
 		v, err := strconv.Atoi(n.Value)
 		if n.Kind != yaml.ScalarNode || err != nil || v < 1 || v > l.most {
-			return problem(n, "`%s` is a number from 1 to %d", l.path, l.most)
+			return problem(n, "`%s` must be a number from 1 to %d", l.path, l.most)
 		}
 		*p = v
 	case *string:
 		at, err := time.Parse("15:04", n.Value)
 		if n.Kind != yaml.ScalarNode || err != nil {
-			return problem(n, "`%s` is a time, as `04:30`", l.path)
+			return problem(n, "`%s` must be a time, as `04:30`", l.path)
 		}
 		*p = at.Format("15:04")
 	}
@@ -152,7 +152,7 @@ func document(text []byte) (*yaml.Node, *Problem) {
 		return nil, syntax(err)
 	}
 	if err := d.Decode(&more); err == nil {
-		return nil, problem(&more, "a second document (`---`): the settings are one")
+		return nil, problem(&more, "only one YAML document is allowed: remove the `---`")
 	} else if !errors.Is(err, io.EOF) {
 		return nil, syntax(err)
 	}
@@ -198,17 +198,17 @@ func entries(n *yaml.Node, what string) ([]entry, *Problem) {
 		return nil, nil
 	}
 	if n.Kind != yaml.MappingNode {
-		return nil, problem(n, "%s holds a `name: value` on each line", what)
+		return nil, problem(n, "%s must contain `name: value` lines", what)
 	}
 	var out []entry
 	seen := map[string]bool{}
 	for i := 0; i+1 < len(n.Content); i += 2 {
 		k, v := resolved(n.Content[i]), resolved(n.Content[i+1])
 		if k.Kind != yaml.ScalarNode {
-			return nil, problem(n.Content[i], "%s has a name that is not text", what)
+			return nil, problem(n.Content[i], "%s contains a name that is not text", what)
 		}
 		if seen[k.Value] {
-			return nil, problem(n.Content[i], "%s is there twice", named(k.Value))
+			return nil, problem(n.Content[i], "%s is set twice", named(k.Value))
 		}
 		seen[k.Value] = true
 		// Where the file says it, not where an anchor does.
@@ -313,7 +313,7 @@ func unitsOf(name string, units []string) []string {
 }
 
 func (r *reader) muted(n *yaml.Node) *Problem {
-	wrong := problem(n, "`alerts.muted` is a list of containers, as `[jellyfin, caddy]`")
+	wrong := problem(n, "`alerts.muted` must be a list of containers, as `[jellyfin, caddy]`")
 	if n.Kind != yaml.SequenceNode {
 		return wrong
 	}
@@ -337,7 +337,7 @@ func (r *reader) readChannels(n *yaml.Node) *Problem {
 	for _, e := range list {
 		folded := strings.ToLower(strings.TrimSpace(e.name))
 		if folded == "" || folded != strings.ToLower(e.name) {
-			return problem(e.key, "a channel's name is not empty, and has no space around it")
+			return problem(e.key, "a channel's name cannot be empty or start or end with a space")
 		}
 		if seen[folded] {
 			return problem(e.key, "two channels have the same name, `%s`", e.name)
@@ -376,7 +376,7 @@ func (r *reader) channel(e entry) (alerts.Channel, *Problem) {
 		for _, s := range alerts.Services {
 			ids = append(ids, "`"+s.ID+"`")
 		}
-		return c, problem(service, "%s: `service` is one of %s", what, strings.Join(ids, ", "))
+		return c, problem(service, "%s: `service` must be one of %s", what, strings.Join(ids, ", "))
 	}
 	c.Service = s.ID
 
@@ -393,15 +393,15 @@ func (r *reader) channel(e entry) (alerts.Channel, *Problem) {
 		switch {
 		case e.name == "service":
 		case !ok && slices.ContainsFunc(s.Fields, func(f alerts.Field) bool { return f.Key == e.name }):
-			return c, problem(e.key, "%s: `%s` is a secret: write it in a file of its own, and the file's path here as `%s`", what, e.name, secretKey(e.name))
+			return c, problem(e.key, "%s: `%s` is a secret: put it in its own file and set `%s` to that file's path", what, e.name, secretKey(e.name))
 		case !ok:
 			return c, problem(e.key, "%s: %s", what, unknown(e.name))
 		case isNull(e.value):
 		case e.value.Kind != yaml.ScalarNode:
-			return c, problem(e.value, "%s: `%s` is a single value", what, e.name)
+			return c, problem(e.value, "%s: `%s` must be a single value", what, e.name)
 		case f.Secret:
 			if !filepath.IsAbs(e.value.Value) {
-				return c, problem(e.value, "%s: `%s` is a file's whole path, from `/`", what, e.name)
+				return c, problem(e.value, "%s: `%s` must be an absolute path, starting with `/`", what, e.name)
 			}
 			c.Files[f.Key] = alerts.SecretFile{Path: e.value.Value, Own: r.own(e.value.Value)}
 		case strings.TrimSpace(e.value.Value) != "":
@@ -437,9 +437,9 @@ func (r *reader) build(c alerts.Channel, s alerts.Service, at map[string]*yaml.N
 	case !ok:
 		return nil
 	case fe.Shoutrrr:
-		return wrong("its settings and secrets make no address it can send to")
+		return wrong("its settings or secrets are not valid")
 	case c.Files[fe.Field].Path != "":
-		return wrong("what is in its `%s` is not what %s gives", secretKey(fe.Field), s.Label)
+		return wrong("the content of its `%s` is not valid for %s", secretKey(fe.Field), s.Label)
 	}
 	return problem(at[fe.Field], "channel `%s`, `%s`: %s", c.Name, fe.Field, strings.TrimSuffix(fe.Msg, "."))
 }
