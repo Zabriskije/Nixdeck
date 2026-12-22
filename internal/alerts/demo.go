@@ -6,12 +6,17 @@ import (
 	"io/fs"
 	"log/slog"
 	"os"
+	"strings"
 )
 
-// Demo is a sender that only logs what it would send: the demo's channels lead nowhere.
+// Demo is a sender that only logs what it would send: the demo's channels lead nowhere. Pushover
+// always fails, so what a failure shows can be seen.
 type Demo struct{}
 
-func (Demo) Send(_ context.Context, _ string, m Message) error {
+func (Demo) Send(_ context.Context, url string, m Message) error {
+	if strings.HasPrefix(url, "pushover://") {
+		return errors.New("failed to send notification to Pushover device: got HTTP status 400 Bad Request: the API key is invalid")
+	}
 	slog.Info("demo alert", "title", m.Title, "text", m.Text)
 	return nil
 }

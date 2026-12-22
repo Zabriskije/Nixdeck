@@ -4,6 +4,7 @@
 	import Dialog from '#lib/components/Dialog.svelte';
 	import Menu from '#lib/components/Menu.svelte';
 	import MenuItem from '#lib/components/MenuItem.svelte';
+	import Notice from '#lib/components/Notice.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
 	import Table from '#lib/components/Table.svelte';
 	import Tooltip from '#lib/components/Tooltip.svelte';
@@ -61,8 +62,14 @@
 		testing = new Set([...testing, c.id]);
 		const problem = await testChannel({ id: c.id });
 		testing = new Set([...testing].filter((id) => id !== c.id));
-		// A failure shows on its row, from the list.
-		if (!problem) {
+		if (problem) {
+			toasts.say({
+				key: `alert-failed:${c.id}`,
+				kind: 'error',
+				text: `\`${c.name}\`: Alert failed: ${problem.error}`
+			});
+		} else {
+			toasts.close(`alert-failed:${c.id}`);
 			sent = new Set([...sent, c.id]);
 			setTimeout(() => (sent = new Set([...sent].filter((id) => id !== c.id))), 2000);
 		}
@@ -96,8 +103,10 @@
 				{#each settings.channels as c (c.id)}
 					<tr>
 						<td>
-							<span class="name">{c.name}</span>
-							{#if c.error}<p class="error-text-xs">Last alert failed: {c.error}</p>{/if}
+							<span class="name">
+								{c.name}
+								{#if c.error}<Notice tone="warn" text={`Last alert failed: ${c.error}`} />{/if}
+							</span>
 						</td>
 						<td>{c.label}</td>
 						<td class="description">{c.destination}</td>

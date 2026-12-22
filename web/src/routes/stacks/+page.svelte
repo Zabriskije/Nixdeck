@@ -324,7 +324,7 @@
 	<StateMark state={f.state} />
 	{const notice = $derived(blocker(f))}
 	{#if notice}
-		<Notice text={notice} />
+		<Notice tone="file" text={notice} />
 	{/if}
 {/snippet}
 

@@ -441,22 +441,13 @@ code {
 	line-height: var(--leading-sm);
 }
 
-/* What went wrong, said in place; smaller under what it is about (a row's name). */
-.error-text,
-.error-text-xs {
+/* What went wrong, said in place. */
+.error-text {
 	color: var(--color-crit);
 	overflow-wrap: anywhere;
 	white-space: normal;
-}
-
-.error-text {
 	font-size: var(--text-sm);
 	line-height: var(--leading-sm);
-}
-
-.error-text-xs {
-	font-size: var(--text-xs);
-	line-height: var(--leading-xs);
 }
 
 /* What shows in place of a list with nothing in it, or of a thing not found. */

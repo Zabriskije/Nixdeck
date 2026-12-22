@@ -29,3 +29,16 @@ func TestDemoChannelsOnFirstStartOnly(t *testing.T) {
 		t.Fatalf("channels after a restart = %d, want 0", got)
 	}
 }
+
+func TestDemoPushoverFails(t *testing.T) {
+	a, err := NewDemo("", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.Send(t.Context(), Message{Title: "Test"})
+	for _, c := range a.Channels() {
+		if failed := c.Error != ""; failed != (c.Name == "Pushover") {
+			t.Errorf("%s: error = %q", c.Name, c.Error)
+		}
+	}
+}

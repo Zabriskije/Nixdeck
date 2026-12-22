@@ -217,6 +217,17 @@ test('an alerts channel is added, kept, changed and deleted, and the events chos
 	for (const name of ['SMTP', 'Telegram', 'Pushover'])
 		await expect(own.getByRole('cell', { name, exact: true }).first()).toBeVisible();
 
+	// One that fails says so at once, and its row keeps why; the toast does not come back.
+	await own.getByRole('button', { name: 'Test Pushover' }).click();
+	const toast = own.getByRole('alert').filter({ hasText: 'Alert failed' });
+	await expect(toast).toBeVisible();
+	await toast.getByRole('button', { name: 'Close' }).click();
+	const failed = own.getByRole('row', { name: /Pushover/ }).getByRole('img', { name: 'Notice' });
+	await expect(failed).toBeVisible();
+	await own.reload();
+	await expect(failed).toBeVisible();
+	await expect(toast).toBeHidden();
+
 	await own.getByRole('button', { name: 'Add channel' }).click();
 	const dialog = own.getByRole('dialog');
 	await dialog.getByRole('button', { name: 'Service' }).click();

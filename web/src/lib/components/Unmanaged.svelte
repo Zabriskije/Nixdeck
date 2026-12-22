@@ -18,7 +18,7 @@
 		<span class="unmanaged" role="img" aria-label="Not managed"><UnmanagedIcon /></span>
 	</Tooltip>
 {:else if file?.built && file.unmanaged}
-	<Notice text={unmanaged(file.unmanaged)} />
+	<Notice tone="file" text={unmanaged(file.unmanaged)} />
 {/if}
 
 <style>
