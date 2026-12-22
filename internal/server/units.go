@@ -14,9 +14,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/zabriskije/sysdeck/internal/alerts"
 	"github.com/zabriskije/sysdeck/internal/auth"
 	"github.com/zabriskije/sysdeck/internal/images"
 	"github.com/zabriskije/sysdeck/internal/metrics"
+	"github.com/zabriskije/sysdeck/internal/settings"
 	"github.com/zabriskije/sysdeck/internal/systemd"
 )
 
@@ -94,10 +96,13 @@ const keepAlive = 25 * time.Second
 //   - updates: the images' updates (images.Updates), then on each change, when imgs is not nil;
 //   - muted: the containers' services whose alerts are off, then on each change, when al is not
 //     nil;
+//   - alertFailed: an alert a channel could not send (alerts.Failure), when al is not nil;
+//   - settings: how the settings' file is (settings.State), at once and on each change, when st is
+//     not nil;
 //   - signIn: another browser signed in (signIn), when gate is not nil.
 //
 // When the stream ends the browser's EventSource reconnects and starts again from a snapshot.
-func events(units systemd.Manager, stats Stats, imgs Images, al Alerts, gate *auth.Gate) http.HandlerFunc {
+func events(units systemd.Manager, stats Stats, imgs Images, al Alerts, st Settings, gate *auth.Gate) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		// Watch before listing, so a change between the two is not lost.
@@ -135,8 +140,14 @@ func events(units systemd.Manager, stats Stats, imgs Images, al Alerts, gate *au
 			updates = imgs.Watch(ctx)
 		}
 		var muted <-chan []string
+		var failures <-chan alerts.Failure
 		if al != nil {
 			muted = al.WatchMuted(ctx)
+			failures = al.WatchFailures(ctx)
+		}
+		var states <-chan settings.State
+		if st != nil {
+			states = st.WatchState(ctx)
 		}
 		var signIns <-chan auth.Session
 		if gate != nil {
@@ -163,6 +174,14 @@ func events(units systemd.Manager, stats Stats, imgs Images, al Alerts, gate *au
 				}
 			case m := <-muted:
 				if !send("muted", m) {
+					return
+				}
+			case f := <-failures:
+				if !send("alertFailed", f) {
+					return
+				}
+			case s := <-states:
+				if !send("settings", s) {
 					return
 				}
 			case s := <-signIns:

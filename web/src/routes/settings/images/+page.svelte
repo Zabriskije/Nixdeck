@@ -4,6 +4,7 @@
 	import SettingList from '#lib/components/SettingList.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
 	import Switch from '#lib/components/Switch.svelte';
+	import { settings } from '#lib/settings.svelte.ts';
 	import Section from '../Section.svelte';
 	import Setting from '../Setting.svelte';
 
@@ -13,7 +14,15 @@
 	let failed = $state('');
 	let loaded = $state(false);
 	// Drawn once here, so its switches show as they are, not turning on.
-	updatesSchedule().then((s) => ((schedule = s), (loaded = true)));
+	async function load() {
+		schedule = await updatesSchedule();
+		loaded = true;
+	}
+	// Again when the settings' file changes.
+	$effect(() => {
+		void settings.version;
+		load();
+	});
 
 	async function save(which: string, change: Partial<Schedule>) {
 		if (!schedule) return;
@@ -34,7 +43,7 @@
 			<Switch
 				{id}
 				checked={d?.on ?? false}
-				disabled={!d}
+				disabled={!d || settings.broken}
 				onchange={(e) => d && save(`${key}.on`, { [key]: { ...d, on: e.currentTarget.checked } })}
 			/>
 		{/snippet}
@@ -46,7 +55,7 @@
 				type="time"
 				fit
 				value={d?.at ?? ''}
-				disabled={!d?.on}
+				disabled={!d?.on || settings.broken}
 				required
 				onchange={(e) =>
 					d &&
@@ -76,7 +85,7 @@
 					<Switch
 						{id}
 						checked={schedule?.removeReplaced ?? false}
-						disabled={!schedule}
+						disabled={!schedule || settings.broken}
 						onchange={(e) => save('replaced', { removeReplaced: e.currentTarget.checked })}
 					/>
 				{/snippet}

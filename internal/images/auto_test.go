@@ -2,12 +2,12 @@ package images
 
 import (
 	"context"
-	"os"
-	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/zabriskije/sysdeck/internal/systemd"
+	"github.com/zabriskije/sysdeck/internal/watch"
 )
 
 type noUnits struct{}
@@ -29,10 +29,7 @@ func TestNextIsTheFirstTimeAfterNow(t *testing.T) {
 }
 
 func TestRunTakesEveryUpdateAndPruneAllEveryImage(t *testing.T) {
-	a, err := NewAuto(t.Context(), NewDemo(t.Context(), noUnits{}, time.Millisecond), "")
-	if err != nil {
-		t.Fatal(err)
-	}
+	a := newAuto(t)
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
 	a.Run(ctx)
@@ -51,7 +48,7 @@ func TestRunTakesEveryUpdateAndPruneAllEveryImage(t *testing.T) {
 }
 
 func TestScheduleKeepsTheReplacedImages(t *testing.T) {
-	a, _ := NewAuto(t.Context(), NewDemo(t.Context(), noUnits{}, time.Millisecond), "")
+	a := newAuto(t)
 	s := DefaultSchedule
 	s.RemoveReplaced = false
 	if err := a.SetSchedule(s); err != nil {
@@ -68,9 +65,8 @@ func TestScheduleKeepsTheReplacedImages(t *testing.T) {
 	}
 }
 
-func TestScheduleIsKept(t *testing.T) {
-	file := filepath.Join(t.TempDir(), "updates.json")
-	a, _ := NewAuto(t.Context(), NewDemo(t.Context(), noUnits{}, time.Millisecond), file)
+func TestScheduleIsChecked(t *testing.T) {
+	a := newAuto(t)
 	for _, at := range []string{"24:00", "04:60", ""} {
 		s := DefaultSchedule
 		s.Prune.At = at
@@ -78,29 +74,62 @@ func TestScheduleIsKept(t *testing.T) {
 			t.Errorf("at %q: %v, want ErrSchedule", at, err)
 		}
 	}
-	want := Schedule{Update: Daily{On: true, At: "02:15"}, Prune: Daily{At: "03:00"}}
-	if err := a.SetSchedule(want); err != nil {
+}
+
+func TestScheduleChangedInTheStoreCounts(t *testing.T) {
+	kept := make(chan bool, 8)
+	store := &memory{s: DefaultSchedule}
+	NewAuto(t.Context(), &keeper{Runner: NewDemo(t.Context(), noUnits{}, time.Millisecond), kept: kept}, store)
+	s := DefaultSchedule
+	s.RemoveReplaced = false
+	if err := store.SetSchedule(s); err != nil {
 		t.Fatal(err)
 	}
-	b, err := NewAuto(t.Context(), NewDemo(t.Context(), noUnits{}, time.Millisecond), file)
-	if err != nil || b.Schedule() != want {
-		t.Errorf("read again: %v, %v", b.Schedule(), err)
+	deadline := time.After(5 * time.Second)
+	for {
+		select {
+		case keep := <-kept:
+			if keep {
+				return
+			}
+		case <-deadline:
+			t.Fatal("the runner was not told")
+		}
 	}
 }
 
-func TestScheduleNotOneLeavesTheDefault(t *testing.T) {
-	file := filepath.Join(t.TempDir(), "updates.json")
-	for body, want := range map[string]Schedule{
-		`{"auto":true,"hour":4}`:              DefaultSchedule,
-		`{"update":{"on":true,"at":"4h"}}`:    DefaultSchedule,
-		`{"update":{"on":true,"at":"03:00"}}`: {RemoveReplaced: true, Update: Daily{On: true, At: "03:00"}, Prune: Daily{At: "05:00"}},
-	} {
-		if err := os.WriteFile(file, []byte(body), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		a, err := NewAuto(t.Context(), NewDemo(t.Context(), noUnits{}, time.Millisecond), file)
-		if err != nil || a.Schedule() != want {
-			t.Errorf("%s: %v, %v, want %v", body, a.Schedule(), err, want)
-		}
-	}
+// keeper tells what KeepReplaced was given.
+type keeper struct {
+	Runner
+	kept chan bool
+}
+
+func (k *keeper) KeepReplaced(keep bool) { k.kept <- keep }
+
+// memory keeps a schedule.
+type memory struct {
+	mu      sync.Mutex
+	s       Schedule
+	watched watch.Latest[Schedule]
+}
+
+func (m *memory) Schedule() Schedule {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.s
+}
+
+func (m *memory) SetSchedule(s Schedule) error {
+	m.mu.Lock()
+	m.s = s
+	m.mu.Unlock()
+	m.watched.Publish(s)
+	return nil
+}
+
+func (m *memory) WatchSchedule(ctx context.Context) <-chan Schedule { return m.watched.Watch(ctx) }
+
+// newAuto is the demo's images on the default schedule.
+func newAuto(t *testing.T) *Auto {
+	return NewAuto(t.Context(), NewDemo(t.Context(), noUnits{}, time.Millisecond), &memory{s: DefaultSchedule})
 }

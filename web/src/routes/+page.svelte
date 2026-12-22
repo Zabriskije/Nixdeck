@@ -11,10 +11,6 @@
 	import InfoBar from './InfoBar.svelte';
 	import UsageCard, { type Stat } from '#lib/components/UsageCard.svelte';
 
-	$effect(() => {
-		live.connect();
-		return () => live.disconnect();
-	});
 	const info = systemInfo();
 	files.load();
 

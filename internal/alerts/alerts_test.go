@@ -3,8 +3,6 @@ package alerts
 import (
 	"context"
 	"errors"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -28,16 +26,12 @@ func (f *fakeSender) Send(_ context.Context, url string, m Message) error {
 var ntfy = Channel{Name: "Phone", Service: "ntfy", Fields: map[string]string{"server": "ntfy.sh", "topic": "abc", "token": "tk_secret"}}
 
 func TestChannelsKeepTheirSecrets(t *testing.T) {
-	file := filepath.Join(t.TempDir(), "alerts.json")
-	a, err := New(file, nil, &fakeSender{})
-	if err != nil {
-		t.Fatal(err)
-	}
+	a := New(newMemory(), nil, &fakeSender{})
 	v, err := a.Add(ntfy)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, shown := v.Fields["token"]; shown || !slices.Equal(v.Secrets, []string{"token"}) {
+	if _, shown := v.Fields["token"]; shown || !slices.Equal(v.Secrets, []string{"token"}) || v.Locked != nil {
 		t.Errorf("the view shows the token: %+v", v)
 	}
 	if v.Destination != "ntfy.sh/abc" || v.Label != "ntfy" {
@@ -49,19 +43,60 @@ func TestChannelsKeepTheirSecrets(t *testing.T) {
 	if _, err := a.Update(edit); err != nil {
 		t.Fatal(err)
 	}
-	b, _ := New(file, nil, &fakeSender{})
-	url, err := b.urlOf(v.ID)
-	if err != nil || url != "ntfy://:tk_secret@ntfy.sh/xyz" {
-		t.Errorf("after a restart: %q, %v", url, err)
+	if got, _ := a.target(v.ID); got.url != "ntfy://:tk_secret@ntfy.sh/xyz" {
+		t.Errorf("after the change: %+v", got)
 	}
-	info, _ := os.Stat(file)
-	if info.Mode().Perm() != 0o600 {
-		t.Errorf("the file is %v", info.Mode().Perm())
+}
+
+func TestASecretOfTheUsersFile(t *testing.T) {
+	m := newMemory()
+	m.kept.Channels = []Channel{{Name: "Phone", Service: "ntfy", Fields: map[string]string{"server": "ntfy.sh", "topic": "abc"}, Files: map[string]SecretFile{"token": {Path: "/run/secrets/ntfy"}}}}
+	s := &fakeSender{}
+	a := New(m, nil, s)
+	v := a.Channels()[0]
+	if !slices.Equal(v.Locked, []string{"token"}) {
+		t.Errorf("not locked: %+v", v)
+	}
+	// Not there: the channel says so, without the path, and the rest can still change.
+	err := a.Test(t.Context(), v.ID, nil)
+	if err == nil || err.Error() != "could not read its `tokenFile`: no such file or directory" {
+		t.Errorf("got %v", err)
+	}
+	edit := Channel{ID: v.ID, Name: "Phone", Service: "ntfy", Fields: map[string]string{"server": "ntfy.sh", "topic": "new", "token": "typed"}}
+	if v, err = a.Update(edit); err != nil || v.Fields["topic"] != "new" {
+		t.Fatalf("got %+v, %v", v, err)
+	}
+	// Read at each send: what is typed in its place does not count.
+	m.secrets["/run/secrets/ntfy"] = "tk_file"
+	if err := a.Test(t.Context(), "", &edit); err != nil {
+		t.Fatal(err)
+	}
+	if len(s.sent) != 1 || !strings.HasPrefix(s.sent[0], "ntfy://:tk_file@ntfy.sh/new ") {
+		t.Errorf("sent %v", s.sent)
+	}
+}
+
+func TestAFailureHoldsWhileTheChannelIsTheSame(t *testing.T) {
+	m := newMemory()
+	a := New(m, nil, &fakeSender{fail: map[string]error{"ntfy://:tk_secret@ntfy.sh/abc": errors.New("refused")}})
+	v, _ := a.Add(ntfy)
+	failures := a.WatchFailures(t.Context())
+	a.Send(t.Context(), Message{Text: "x failed."})
+	if f := <-failures; f != (Failure{ID: v.ID, Name: "Phone", Error: "refused"}) {
+		t.Errorf("told %+v", f)
+	}
+	if got := a.Channels()[0].Error; got != "refused" {
+		t.Errorf("error %q", got)
+	}
+	// Changed in the settings, not through the app.
+	m.kept.Channels = []Channel{{Name: "Phone", Service: "ntfy", Fields: map[string]string{"server": "ntfy.sh", "topic": "new"}}}
+	if got := a.Channels()[0].Error; got != "" {
+		t.Errorf("still failed: %q", got)
 	}
 }
 
 func TestChannelNames(t *testing.T) {
-	a, _ := New("", []Declared{{Name: "Nix", URL: "ntfy://ntfy.sh/n"}}, &fakeSender{})
+	a := New(newMemory(), []Declared{{Name: "Nix", URL: "ntfy://ntfy.sh/n"}}, &fakeSender{})
 	first, err := a.Add(ntfy)
 	if err != nil {
 		t.Fatal(err)
@@ -89,13 +124,13 @@ func TestChannelNames(t *testing.T) {
 	for _, v := range a.Channels() {
 		names = append(names, v.Name)
 	}
-	if !slices.Equal(names, []string{"Another", "Nix", "Phone"}) {
-		t.Errorf("not by name: %v", names)
+	if !slices.Equal(names, []string{"Phone", "Another", "Nix"}) {
+		t.Errorf("not in order: %v", names)
 	}
 }
 
 func TestDeclaredChannelsDoNotChange(t *testing.T) {
-	a, _ := New("", []Declared{{Name: "Nix", URL: "ntfy://ntfy.sh/n"}}, &fakeSender{})
+	a := New(newMemory(), []Declared{{Name: "Nix", URL: "ntfy://ntfy.sh/n"}}, &fakeSender{})
 	v := a.Channels()[0]
 	if !v.Declared || v.Label != "ntfy" || v.Destination != "ntfy.sh" {
 		t.Errorf("declared: %+v", v)
@@ -113,7 +148,7 @@ func TestSendRecordsFailures(t *testing.T) {
 		"ntfy://ntfy.sh/n":              errors.New("POST https://ntfy.sh/n: refused"),
 		"ntfy://:tk_secret@ntfy.sh/abc": errors.New("401 with tk_secret"),
 	}}
-	a, _ := New("", []Declared{{Name: "Nix", URL: "ntfy://ntfy.sh/n"}}, s)
+	a := New(newMemory(), []Declared{{Name: "Nix", URL: "ntfy://ntfy.sh/n"}}, s)
 	if _, err := a.Add(ntfy); err != nil {
 		t.Fatal(err)
 	}
@@ -134,14 +169,14 @@ func TestSendRecordsFailures(t *testing.T) {
 	if err := a.Test(context.Background(), "nix:Nix", nil); err != nil {
 		t.Fatal(err)
 	}
-	if v := a.Channels()[0]; v.Error != "" {
+	if v := a.Channels()[1]; v.Error != "" {
 		t.Errorf("still failed: %+v", v)
 	}
 }
 
 func TestTestADraft(t *testing.T) {
 	s := &fakeSender{}
-	a, _ := New("", nil, s)
+	a := New(newMemory(), nil, s)
 	v, _ := a.Add(ntfy)
 	// Its secret, left empty, is the kept channel's.
 	draft := &Channel{ID: v.ID, Service: "ntfy", Fields: map[string]string{"server": "ntfy.sh", "topic": "new"}}
@@ -158,7 +193,7 @@ func TestTestADraft(t *testing.T) {
 }
 
 func TestEventsAreChecked(t *testing.T) {
-	a, _ := New(filepath.Join(t.TempDir(), "alerts.json"), nil, &fakeSender{})
+	a := New(newMemory(), nil, &fakeSender{})
 	e := DefaultEvents
 	e.CPU.Above = 0
 	if err := a.SetEvents(e); !errors.Is(err, ErrEvents) {
@@ -202,27 +237,12 @@ func TestRedact(t *testing.T) {
 }
 
 func TestCustomShowsItsService(t *testing.T) {
-	a, _ := New(filepath.Join(t.TempDir(), "alerts.json"), nil, &fakeSender{})
+	a := New(newMemory(), nil, &fakeSender{})
 	v, err := a.Add(Channel{Name: "Push", Service: "custom", Fields: map[string]string{"url": "pushover://shoutrrr:tok@user/"}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if v.Label != "Pushover" || v.Destination != "user" {
 		t.Errorf("got %q %q", v.Label, v.Destination)
-	}
-}
-
-func TestMutedIsKept(t *testing.T) {
-	file := filepath.Join(t.TempDir(), "alerts.json")
-	a, _ := New(file, nil, &fakeSender{})
-	if err := a.SetMuted([]string{"b.service", "a.service", "b.service"}, true); err != nil {
-		t.Fatal(err)
-	}
-	if err := a.SetMuted([]string{"b.service"}, false); err != nil {
-		t.Fatal(err)
-	}
-	a, _ = New(file, nil, &fakeSender{})
-	if got := a.Muted(); !slices.Equal(got, []string{"a.service"}) {
-		t.Fatalf("muted = %q", got)
 	}
 }

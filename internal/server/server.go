@@ -16,14 +16,16 @@ import (
 	"github.com/zabriskije/sysdeck/internal/journal"
 	"github.com/zabriskije/sysdeck/internal/meta"
 	"github.com/zabriskije/sysdeck/internal/metrics"
+	"github.com/zabriskije/sysdeck/internal/settings"
 	"github.com/zabriskije/sysdeck/internal/systemd"
 )
 
 // New returns the handler for the whole app: the services from units, their numbers from stats
 // (nil: not measured), their logs from logs (nil: none), their files and the rebuild from nix
-// (zero: none), the alerts' settings from al (nil: none), the front end from ui. The API asks for
+// (zero: none), the alerts from al (nil: none), how the settings'
+// file is from st (nil: there is none), the front end from ui. The API asks for
 // a sign-in through gate, or through the proxy in front with proxy (both nil: it asks for none).
-func New(ui fs.FS, units systemd.Manager, stats Stats, logs journal.Reader, gate *auth.Gate, proxies Proxies, proxy *ProxyAuth, nix Nix, imgs Images, al Alerts) http.Handler {
+func New(ui fs.FS, units systemd.Manager, stats Stats, logs journal.Reader, gate *auth.Gate, proxies Proxies, proxy *ProxyAuth, nix Nix, imgs Images, al Alerts, st Settings) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", health)
 	mux.HandleFunc("GET /api/session", session(gate, proxy))
@@ -37,7 +39,7 @@ func New(ui fs.FS, units systemd.Manager, stats Stats, logs journal.Reader, gate
 	mux.HandleFunc("DELETE /api/sessions/{id}", endSession(gate))
 	mux.HandleFunc("GET /api/system", system(stats))
 	mux.HandleFunc("GET /api/units", listUnits(units))
-	mux.HandleFunc("GET /api/events", events(units, stats, imgs, al, gate))
+	mux.HandleFunc("GET /api/events", events(units, stats, imgs, al, st, gate))
 	mux.HandleFunc("POST /api/units/{name}/{action}", act(units))
 	mux.HandleFunc("POST /api/units/{name}/update", updateImage(imgs))
 	mux.HandleFunc("POST /api/updates/check", checkUpdates(imgs))
@@ -64,7 +66,7 @@ func New(ui fs.FS, units systemd.Manager, stats Stats, logs journal.Reader, gate
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not found"})
 	})
-	mux.Handle("/", frontEnd(ui, gate, proxy, units, stats, imgs, al))
+	mux.Handle("/", frontEnd(ui, gate, proxy, units, stats, imgs, al, st))
 	return http.NewCrossOriginProtection().Handler(guard(gate, proxy, proxies, mux))
 }
 
@@ -75,7 +77,7 @@ func health(w http.ResponseWriter, r *http.Request) {
 // frontEnd serves the files the web build made. A path that names no file gets index.html, so
 // the front end's router decides what shows; assets under _app/immutable carry their hash in the
 // name and are cached for good.
-func frontEnd(ui fs.FS, gate *auth.Gate, proxy *ProxyAuth, units systemd.Manager, stats Stats, imgs Images, al Alerts) http.Handler {
+func frontEnd(ui fs.FS, gate *auth.Gate, proxy *ProxyAuth, units systemd.Manager, stats Stats, imgs Images, al Alerts, st Settings) http.Handler {
 	files := http.FileServerFS(ui)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		page, err := fs.ReadFile(ui, "index.html")
@@ -85,7 +87,7 @@ func frontEnd(ui fs.FS, gate *auth.Gate, proxy *ProxyAuth, units systemd.Manager
 		}
 		name := strings.TrimPrefix(path.Clean(r.URL.Path), "/")
 		if info, err := fs.Stat(ui, name); name == "" || name == "index.html" || err != nil || info.IsDir() {
-			servePage(w, r, page, gate, proxy, units, stats, imgs, al)
+			servePage(w, r, page, gate, proxy, units, stats, imgs, al, st)
 			return
 		}
 		if strings.HasPrefix(name, "_app/immutable/") {
@@ -108,11 +110,12 @@ type initial struct {
 	Stats   *metrics.Reading `json:"stats,omitempty"`
 	Updates *images.Updates  `json:"updates,omitempty"`
 	// Muted is there, maybe empty, when the app has alerts.
-	Muted *[]string `json:"muted,omitempty"`
+	Muted    *[]string       `json:"muted,omitempty"`
+	Settings *settings.State `json:"settings,omitempty"`
 }
 
 // servePage sends index.html with initial in it. It holds this browser's data, so no cache keeps it.
-func servePage(w http.ResponseWriter, r *http.Request, page []byte, gate *auth.Gate, proxy *ProxyAuth, units systemd.Manager, stats Stats, imgs Images, al Alerts) {
+func servePage(w http.ResponseWriter, r *http.Request, page []byte, gate *auth.Gate, proxy *ProxyAuth, units systemd.Manager, stats Stats, imgs Images, al Alerts, st Settings) {
 	data := initial{Session: stateOf(gate, proxy, r)}
 	if data.Session.SignedIn {
 		ctx := r.Context()
@@ -141,6 +144,10 @@ func servePage(w http.ResponseWriter, r *http.Request, page []byte, gate *auth.G
 		if al != nil {
 			m := al.Muted()
 			data.Muted = &m
+		}
+		if st != nil {
+			state := st.State()
+			data.Settings = &state
 		}
 	}
 	// Marshal escapes <, > and &, so the JSON cannot close the script element.

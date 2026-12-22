@@ -12,6 +12,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/zabriskije/sysdeck/internal/atomicfile"
 )
 
 // State says whether a file's containers start at boot (Autostart), only by hand (Manual), or
@@ -276,13 +278,13 @@ func (d *Dir) Apply(ctx context.Context, c Changes) error {
 		if err != nil {
 			return err
 		}
-		if err := replace(paths[name], c.Files[name], info.Mode().Perm()); err != nil {
+		if err := atomicfile.Write(paths[name], []byte(c.Files[name]), info.Mode().Perm()); err != nil {
 			return err
 		}
 	}
 	for _, name := range slices.Sorted(slices.Values(c.Create)) {
 		path := filepath.Join(d.dir, name)
-		if err := replace(path, c.Files[name], 0o644); err != nil {
+		if err := atomicfile.Write(path, []byte(c.Files[name]), 0o644); err != nil {
 			return err
 		}
 		// A flake sees only the files git knows.
@@ -408,7 +410,7 @@ func (d *Dir) writeStates(ctx context.Context, s states) error {
 	if info, err := os.Stat(path); err == nil {
 		perm = info.Mode().Perm()
 	}
-	if err := replace(path, string(data)+"\n", perm); err != nil {
+	if err := atomicfile.Write(path, append(data, '\n'), perm); err != nil {
 		return err
 	}
 	// A flake sees only the files git knows.
@@ -430,11 +432,14 @@ type GitCLI struct{}
 func tracked(ctx context.Context, path string) (git func(args ...string) error, known bool) {
 	dir, name := filepath.Dir(path), filepath.Base(path)
 	run := func(args ...string) ([]byte, error) {
-		return exec.CommandContext(ctx, "git", append([]string{"-C", dir}, args...)...).CombinedOutput()
+		cmd := exec.CommandContext(ctx, "git", append([]string{"-C", dir}, args...)...)
+		cmd.Env = append(os.Environ(), "GIT_ADVICE=0")
+		return cmd.CombinedOutput()
 	}
 	git = func(args ...string) error {
 		if out, err := run(append(args, "--", name)...); err != nil {
-			return fmt.Errorf("git %s %s: %w: %s", args[0], name, err, strings.TrimSpace(string(out)))
+			// On one line: the log would escape git's line breaks.
+			return fmt.Errorf("git %s %s: %w: %s", args[0], name, err, strings.Join(strings.Fields(string(out)), " "))
 		}
 		return nil
 	}

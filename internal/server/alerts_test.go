@@ -20,11 +20,9 @@ type failingSender struct{ err error }
 func (f failingSender) Send(context.Context, string, alerts.Message) error { return f.err }
 
 func TestAlerts(t *testing.T) {
-	al, err := alerts.New("", []alerts.Declared{{Name: "Nix", URL: "ntfy://ntfy.sh/n"}}, failingSender{errors.New("refused")})
-	if err != nil {
-		t.Fatal(err)
-	}
-	h := New(builtUI, &fakeUnits{}, nil, nil, nil, nil, nil, Nix{}, nil, al)
+	st := openSettings(t, "", "caddy.service", "web.service", sshd.Name)
+	al := alerts.New(st, []alerts.Declared{{Name: "Nix", URL: "ntfy://ntfy.sh/n"}}, failingSender{errors.New("refused")})
+	h := New(builtUI, &fakeUnits{}, nil, nil, nil, nil, nil, Nix{}, nil, al, st)
 
 	rec := post(t, h, "/api/alerts/channels", `{"name":"Phone","service":"telegram","fields":{"token":"123:abc"}}`)
 	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), `"field":"chats"`) {
@@ -63,19 +61,17 @@ func TestAlerts(t *testing.T) {
 }
 
 func TestAlertsAnswerNotFoundWithoutThem(t *testing.T) {
-	h := New(builtUI, &fakeUnits{}, nil, nil, nil, nil, nil, Nix{}, nil, nil)
+	h := New(builtUI, &fakeUnits{}, nil, nil, nil, nil, nil, Nix{}, nil, nil, nil)
 	if rec := get(t, h, "/api/alerts"); rec.Code != http.StatusNotFound {
 		t.Errorf("GET /api/alerts = %d", rec.Code)
 	}
 }
 
 func TestMutedContainers(t *testing.T) {
-	al, err := alerts.New("", nil, failingSender{})
-	if err != nil {
-		t.Fatal(err)
-	}
+	st := openSettings(t, "", "caddy.service", "web.service", sshd.Name)
+	al := alerts.New(st, nil, failingSender{})
 	units := &fakeUnits{units: []systemd.Unit{{Name: "caddy.service"}, {Name: "web.service"}, {Name: "app.target"}}}
-	h := New(builtUI, units, nil, nil, nil, nil, nil, Nix{}, nil, al)
+	h := New(builtUI, units, nil, nil, nil, nil, nil, Nix{}, nil, al, st)
 
 	rec := send(t, h, http.MethodPut, "/api/alerts/muted", `{"units":["web.service","caddy.service"],"muted":true}`)
 	if rec.Code != http.StatusOK || strings.TrimSpace(rec.Body.String()) != `["caddy.service","web.service"]` {
@@ -93,12 +89,10 @@ func TestMutedContainers(t *testing.T) {
 }
 
 func TestEventsSendTheMuted(t *testing.T) {
-	al, err := alerts.New("", nil, failingSender{})
-	if err != nil {
-		t.Fatal(err)
-	}
+	st := openSettings(t, "", "caddy.service", "web.service", sshd.Name)
+	al := alerts.New(st, nil, failingSender{})
 	units := &fakeUnits{units: []systemd.Unit{sshd}, watch: make(chan systemd.Change)}
-	h := New(builtUI, units, nil, nil, nil, nil, nil, Nix{}, nil, al)
+	h := New(builtUI, units, nil, nil, nil, nil, nil, Nix{}, nil, al, st)
 	srv := httptest.NewServer(h)
 	defer srv.Close()
 
@@ -114,13 +108,46 @@ func TestEventsSendTheMuted(t *testing.T) {
 	if event, _ := readEvent(t, stream); event != "snapshot" {
 		t.Fatalf("got %s, want snapshot", event)
 	}
-	if event, data := readEvent(t, stream); event != "muted" || data != "[]" {
-		t.Fatalf("got %s %s, want none muted", event, data)
+	// The first of each come in no order.
+	first := map[string]string{}
+	for range 2 {
+		event, data := readEvent(t, stream)
+		first[event] = data
+	}
+	if first["muted"] != "[]" || first["settings"] != `{"version":0}` {
+		t.Fatalf("got %v, want none muted and the settings' state", first)
 	}
 	if rec := send(t, h, http.MethodPut, "/api/alerts/muted", `{"units":["`+sshd.Name+`"],"muted":true}`); rec.Code != http.StatusOK {
 		t.Fatalf("mute: %d %s", rec.Code, rec.Body.String())
 	}
 	if event, data := readEvent(t, stream); event != "muted" || data != `["`+sshd.Name+`"]` {
 		t.Fatalf("got %s %s, want the muted", event, data)
+	}
+}
+
+func TestEventsSendAFailedAlert(t *testing.T) {
+	al := alerts.New(openSettings(t, ""), []alerts.Declared{{Name: "Nix", URL: "ntfy://ntfy.sh/n"}}, failingSender{errors.New("refused")})
+	units := &fakeUnits{units: []systemd.Unit{sshd}, watch: make(chan systemd.Change)}
+	srv := httptest.NewServer(New(builtUI, units, nil, nil, nil, nil, nil, Nix{}, nil, al, nil))
+	defer srv.Close()
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL+"/api/events", nil)
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = res.Body.Close() }()
+	stream := bufio.NewReader(res.Body)
+	for _, want := range []string{"snapshot", "muted"} {
+		if event, _ := readEvent(t, stream); event != want {
+			t.Fatalf("got %s, want %s", event, want)
+		}
+	}
+	// A test's failure is its asker's; an alert's goes to every page.
+	_ = al.Test(ctx, "nix:Nix", nil)
+	al.Send(ctx, alerts.Message{Text: "x failed."})
+	if event, data := readEvent(t, stream); event != "alertFailed" || data != `{"id":"nix:Nix","name":"Nix","error":"refused"}` {
+		t.Fatalf("got %s %s, want the failed alert", event, data)
 	}
 }

@@ -31,7 +31,7 @@ func newGate(t *testing.T) *auth.Gate {
 
 func gated(t *testing.T) http.Handler {
 	t.Helper()
-	return New(builtUI, &fakeUnits{}, nil, nil, newGate(t), nil, nil, Nix{}, nil, nil)
+	return New(builtUI, &fakeUnits{}, nil, nil, newGate(t), nil, nil, Nix{}, nil, nil, nil)
 }
 
 func request(h http.Handler, method, target, body string, cookies ...*http.Cookie) *httptest.ResponseRecorder {
@@ -193,7 +193,7 @@ func TestCookieIsSecureBehindHTTPS(t *testing.T) {
 }
 
 func TestNoLogin(t *testing.T) {
-	h := New(builtUI, &fakeUnits{}, nil, nil, nil, nil, nil, Nix{}, nil, nil)
+	h := New(builtUI, &fakeUnits{}, nil, nil, nil, nil, nil, Nix{}, nil, nil, nil)
 	if rec := request(h, http.MethodGet, "/api/session", ""); !strings.Contains(rec.Body.String(), `{"auth":"none","setup":false,"signedIn":true}`) {
 		t.Errorf("session: %s", rec.Body.String())
 	}
@@ -211,7 +211,7 @@ func TestChooseThePasswordInTheBrowser(t *testing.T) {
 		t.Fatal(err)
 	}
 	gate.FailDelay = 0
-	h := New(builtUI, &fakeUnits{}, nil, nil, gate, nil, nil, Nix{}, nil, nil)
+	h := New(builtUI, &fakeUnits{}, nil, nil, gate, nil, nil, Nix{}, nil, nil, nil)
 
 	if rec := request(h, http.MethodGet, "/api/session", ""); !strings.Contains(rec.Body.String(), `{"auth":"browser","setup":true,"signedIn":false}`) {
 		t.Errorf("session: %s", rec.Body.String())
@@ -269,7 +269,7 @@ func TestDeclaredPasswordStays(t *testing.T) {
 
 func TestEventsSayAnotherSignIn(t *testing.T) {
 	units := &fakeUnits{units: []systemd.Unit{sshd}, watch: make(chan systemd.Change)}
-	h := New(builtUI, units, nil, nil, newGate(t), nil, nil, Nix{}, nil, nil)
+	h := New(builtUI, units, nil, nil, newGate(t), nil, nil, Nix{}, nil, nil, nil)
 	work := signIn(t, h, "Mozilla/5.0 (Windows NT 10.0) Firefox/140.0")
 	srv := httptest.NewServer(h)
 	defer srv.Close()
@@ -300,7 +300,7 @@ func TestProxySignsIn(t *testing.T) {
 		t.Fatal(err)
 	}
 	proxy := &ProxyAuth{Header: "Remote-User", Users: []string{"jago"}, Logout: "https://auth.example/logout"}
-	h := New(builtUI, &fakeUnits{}, nil, nil, nil, proxies, proxy, Nix{}, nil, nil)
+	h := New(builtUI, &fakeUnits{}, nil, nil, nil, proxies, proxy, Nix{}, nil, nil, nil)
 	ask := func(path, remote, user string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(http.MethodGet, path, nil)
 		req.RemoteAddr = remote

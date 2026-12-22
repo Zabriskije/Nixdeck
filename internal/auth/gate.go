@@ -18,6 +18,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/zabriskije/sysdeck/internal/atomicfile"
 	"github.com/zabriskije/sysdeck/internal/watch"
 )
 
@@ -304,7 +305,7 @@ func (g *Gate) keep(password string) (*Password, error) {
 		return nil, err
 	}
 	if g.chosen != "" {
-		if err := writeFile(g.chosen, []byte(encoded+"\n")); err != nil {
+		if err := atomicfile.Write(g.chosen, []byte(encoded+"\n"), 0o600); err != nil {
 			return nil, err
 		}
 	}
@@ -470,17 +471,7 @@ func (g *Gate) save() error {
 	if err != nil {
 		return err
 	}
-	return writeFile(g.file, b)
-}
-
-// writeFile writes through a temporary file, so a crash never leaves half a file, readable by
-// the app only.
-func writeFile(name string, b []byte) error {
-	tmp := name + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, name)
+	return atomicfile.Write(g.file, b, 0o600)
 }
 
 // codeLetters leaves out what reads alike: 0 and O, 1 and I.

@@ -40,7 +40,6 @@
 		StacksFolderIcon,
 		UndoIcon
 	} from '#lib/icons.ts';
-	import { live } from '#lib/live.svelte.ts';
 	import { meta } from '#lib/meta.ts';
 	import { neededBy, ownStart, unmanaged, type CardNotice } from '#lib/reasons.ts';
 	import Dialog from '#lib/components/Dialog.svelte';
@@ -50,11 +49,6 @@
 	import { loadDrafts, skeleton, storeDrafts, validName, type Draft } from './drafts.ts';
 	import NixEditor from './NixEditor.svelte';
 	import Rebuild from './Rebuild.svelte';
-
-	$effect(() => {
-		live.connect();
-		return () => live.disconnect();
-	});
 
 	// Fresh on every opening: the states may have changed since. The last rebuild comes with
 	// them, so its output covers the editor from the start rather than a moment after.

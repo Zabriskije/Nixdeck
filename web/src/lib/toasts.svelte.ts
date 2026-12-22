@@ -21,8 +21,8 @@ class Toasts {
 	shown = $state.raw<Toast[]>([]);
 	/** The states' toasts closed, or pushed out, while their problem lasts. */
 	#gone = new Set<string>();
-	/** The keys each state holds now. */
-	#held = new Map<string, Set<string>>();
+	/** The toasts each state holds now, by key. */
+	#held = new Map<string, Map<string, Toast>>();
 
 	/** An action's error: shown until closed. */
 	say(toast: Toast) {
@@ -31,14 +31,14 @@ class Toasts {
 
 	/**
 	 * A state's problems, all of them each time it changes: each one is shown while it lasts, and
-	 * once closed comes back only when it ends and starts again.
+	 * once closed comes back only when it ends and starts again, or by remind.
 	 */
 	hold(state: string, toasts: Toast[]) {
-		const now = new Set(toasts.map((t) => t.key));
-		const before = this.#held.get(state) ?? new Set();
+		const now = new Map(toasts.map((t) => [t.key, t]));
+		const before = [...(this.#held.get(state)?.keys() ?? [])];
 		for (const key of before) if (!now.has(key)) this.#gone.delete(key);
 		this.#held.set(state, now);
-		const ended = [...before].filter((key) => !now.has(key));
+		const ended = before.filter((key) => !now.has(key));
 		const shown = this.shown.filter((t) => !ended.includes(t.key));
 		// One shown keeps its place, with its text as it is now.
 		const kept = shown.map((t) => toasts.find((n) => n.key === t.key) ?? t);
@@ -47,6 +47,13 @@ class Toasts {
 		);
 		this.shown = kept;
 		this.#put(fresh);
+	}
+
+	/** Shows again the state's toasts closed while their problem lasts: on a page they are about. */
+	remind(state: string) {
+		const again = [...(this.#held.get(state)?.values() ?? [])].filter((t) => this.#gone.has(t.key));
+		for (const t of again) this.#gone.delete(t.key);
+		if (again.length) this.#put(again);
 	}
 
 	close(key: string) {

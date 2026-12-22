@@ -23,6 +23,7 @@
 	import Tooltip from './Tooltip.svelte';
 	import { live } from '#lib/live.svelte.ts';
 	import { muted } from '#lib/muted.svelte.ts';
+	import { settings } from '#lib/settings.svelte.ts';
 	import { displayName, reached } from '#lib/units.ts';
 
 	let { unit, fold = false }: { unit: Unit; fold?: boolean } = $props();
@@ -38,7 +39,7 @@
 	const alerts = $derived({
 		label: silent ? 'Turn on alerts' : 'Turn off alerts',
 		icon: silent ? AlertsOffIcon : AlertsOnIcon,
-		disabled: !muted.ready || !containers.length
+		disabled: !muted.ready || !containers.length || settings.broken
 	});
 
 	const verbs: Record<Action, string> = { start: 'starts', stop: 'stops', restart: 'restarts' };

@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -210,6 +211,20 @@ func TestGitTrack(t *testing.T) {
 	}
 	if out, err := exec.Command("git", "-C", repo, "ls-files", "--error-unmatch", StatesFile).CombinedOutput(); err != nil {
 		t.Errorf("sysdeck.json not tracked after Track: %s", out)
+	}
+
+	ignored := filepath.Join(repo, "ignored.nix")
+	for p, text := range map[string]string{ignored: "{ }\n", filepath.Join(repo, ".gitignore"): "ignored.nix\n"} {
+		if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	err := (GitCLI{}).Track(ctx, ignored)
+	if err == nil {
+		t.Fatal("Track of an ignored file = nil, want git's error")
+	}
+	if msg := err.Error(); strings.Contains(msg, "\n") || strings.Contains(msg, "hint:") {
+		t.Errorf("Track of an ignored file = %q, want one line without git's hints", msg)
 	}
 }
 

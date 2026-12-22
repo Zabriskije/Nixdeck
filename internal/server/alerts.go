@@ -27,6 +27,8 @@ type Alerts interface {
 	Muted() []string
 	WatchMuted(ctx context.Context) <-chan []string
 	SetMuted(units []string, muted bool) error
+	// WatchFailures hands over each alert a channel could not send, until ctx ends.
+	WatchFailures(ctx context.Context) <-chan alerts.Failure
 }
 
 // withAlerts answers 404 without alerts, else as h does.
@@ -87,8 +89,7 @@ func channelError(w http.ResponseWriter, err error, sent bool) {
 		writeJSON(w, http.StatusBadGateway, map[string]string{"error": err.Error()})
 		return
 	}
-	slog.Error("keep the alerts' channels", "error", err)
-	writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "it could not be kept"})
+	notKept(w, "the alerts' channels", err)
 }
 
 func addChannel(al Alerts) http.HandlerFunc {
@@ -168,8 +169,7 @@ func setAlertEvents(al Alerts) http.HandlerFunc {
 		case errors.Is(err, alerts.ErrEvents):
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		default:
-			slog.Error("keep the alerts' events", "error", err)
-			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "it could not be kept"})
+			notKept(w, "the alerts' events", err)
 		}
 	}
 }
@@ -199,8 +199,7 @@ func setMuted(units systemd.Manager) func(Alerts) http.HandlerFunc {
 				}
 			}
 			if err := al.SetMuted(body.Units, body.Muted); err != nil {
-				slog.Error("keep the alerts' muted containers", "error", err)
-				writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "it could not be kept"})
+				notKept(w, "the alerts' muted containers", err)
 				return
 			}
 			writeJSON(w, http.StatusOK, al.Muted())

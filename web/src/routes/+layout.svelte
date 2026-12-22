@@ -3,7 +3,9 @@
 	import { untrack, type Snippet } from 'svelte';
 	import Toasts from '#lib/components/Toasts.svelte';
 	import { live } from '#lib/live.svelte.ts';
+	import { channelToasts, fileToasts } from '#lib/problems.ts';
 	import { session } from '#lib/session.svelte.ts';
+	import { settings } from '#lib/settings.svelte.ts';
 	import { toasts } from '#lib/toasts.svelte.ts';
 	import { updateToasts } from '#lib/updates.ts';
 	import Login from './Login.svelte';
@@ -15,10 +17,24 @@
 
 	session.check();
 
+	// Every page follows the server: a problem in the background shows on any.
+	$effect(() => {
+		if (!session.signedIn) return;
+		live.connect();
+		return () => live.disconnect();
+	});
+
 	// Untracked: holding reads the toasts it changes.
 	$effect(() => {
 		const list = updateToasts(live.updates);
 		untrack(() => toasts.hold('updates', list));
+	});
+	$effect(() => {
+		const [file, channels] = [fileToasts(settings.state), channelToasts(settings.state)];
+		untrack(() => {
+			toasts.hold('settings', file);
+			toasts.hold('channels', channels);
+		});
 	});
 </script>
 

@@ -31,11 +31,6 @@
 	import { displayName, groupActive, groupName, groupPath, unitAt } from '#lib/units.ts';
 	import LogView from './LogView.svelte';
 
-	$effect(() => {
-		live.connect();
-		return () => live.disconnect();
-	});
-
 	files.load();
 
 	/** The page's group, when its name is not a container's: its file, and its target as a unit. */

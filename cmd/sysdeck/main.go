@@ -2,6 +2,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"flag"
@@ -27,6 +28,7 @@ import (
 	"github.com/zabriskije/sysdeck/internal/metrics"
 	"github.com/zabriskije/sysdeck/internal/nixos"
 	"github.com/zabriskije/sysdeck/internal/server"
+	"github.com/zabriskije/sysdeck/internal/settings"
 	"github.com/zabriskije/sysdeck/internal/systemd"
 	"github.com/zabriskije/sysdeck/internal/ui"
 )
@@ -231,6 +233,33 @@ func parseNeeds(s string) map[string][]string {
 	return needs
 }
 
+// openSettings opens the settings' file, in the containers' folder or, without one, in the state
+// folder. Without a state folder, where the secrets go, all is kept in memory.
+func openSettings(ctx context.Context, cfg config, units systemd.Manager, folder string) (*settings.Store, error) {
+	o := settings.Options{Track: nixos.GitCLI{}.Track, Units: cfg.units}
+	if cfg.demo {
+		list, err := units.Units(ctx)
+		if err != nil {
+			return nil, err
+		}
+		o.Units = nil
+		for _, u := range list {
+			if !strings.HasSuffix(u.Name, ".target") {
+				o.Units = append(o.Units, u.Name)
+			}
+		}
+	}
+	if cfg.stateDir != "" {
+		// A secret's path is written in the file: whole, wherever the app starts.
+		state, err := filepath.Abs(cfg.stateDir)
+		if err != nil {
+			return nil, err
+		}
+		o.File, o.Secrets = filepath.Join(cmp.Or(folder, state), settings.FileName), filepath.Join(state, "secrets")
+	}
+	return settings.Open(ctx, o), nil
+}
+
 func run(cfg config, gate *auth.Gate, proxies server.Proxies, proxyAuth *server.ProxyAuth) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -239,6 +268,8 @@ func run(cfg config, gate *auth.Gate, proxies server.Proxies, proxyAuth *server.
 	var stats *metrics.Recorder
 	var logs journal.Reader = journal.Journalctl{}
 	var nix server.Nix
+	// folder is the containers' folder on disk; empty: none.
+	var folder string
 	var runner images.Runner
 	if cfg.demo {
 		n := nixos.NewDemo()
@@ -264,6 +295,7 @@ func run(cfg config, gate *auth.Gate, proxies server.Proxies, proxyAuth *server.
 			if err != nil {
 				return err
 			}
+			folder = dir.Path()
 			nix = server.Nix{Files: dir, Folder: dir, Check: nixos.Parser{}, Rebuild: nixos.NewRebuild(bus), Compose: cfg.compose}
 		}
 		engines := containers.System()
@@ -277,28 +309,17 @@ func run(cfg config, gate *auth.Gate, proxies server.Proxies, proxyAuth *server.
 		}
 		runner = images.New(ctx, byKind, images.NewDistribution(), bus, cfg.images, cfg.built, cfg.logins, checkEvery)
 	}
-	var schedule string
-	if cfg.stateDir != "" {
-		schedule = filepath.Join(cfg.stateDir, "updates.json")
-	}
-	imgs, err := images.NewAuto(ctx, runner, schedule)
+	st, err := openSettings(ctx, cfg, units, folder)
 	if err != nil {
-		return fmt.Errorf("%s: %w", schedule, err)
+		return err
 	}
+	imgs := images.NewAuto(ctx, runner, st)
 
-	var alertsFile string
-	if cfg.stateDir != "" {
-		alertsFile = filepath.Join(cfg.stateDir, "alerts.json")
-	}
-	newAlerts := func(file string, declared []alerts.Declared) (*alerts.Alerts, error) {
-		return alerts.New(file, declared, alerts.Shoutrrr{})
-	}
+	al := alerts.New(st, cfg.alerts, alerts.Shoutrrr{})
 	if cfg.demo {
-		newAlerts = alerts.NewDemo
-	}
-	al, err := newAlerts(alertsFile, cfg.alerts)
-	if err != nil {
-		return fmt.Errorf("%s: %w", alertsFile, err)
+		if al, err = alerts.NewDemo(st, st.First(), cfg.alerts); err != nil {
+			return err
+		}
 	}
 	sources := alerts.Sources{Stats: stats, Updates: imgs}
 	// A nil gate in the interface would not read as none.
@@ -309,7 +330,7 @@ func run(cfg config, gate *auth.Gate, proxies server.Proxies, proxyAuth *server.
 
 	srv := &http.Server{
 		Addr:              cfg.listen,
-		Handler:           server.New(ui.Files(), units, stats, logs, gate, proxies, proxyAuth, nix, imgs, al),
+		Handler:           server.New(ui.Files(), units, stats, logs, gate, proxies, proxyAuth, nix, imgs, al, st),
 		ReadHeaderTimeout: 10 * time.Second,
 		// Requests end with the app, so the live streams close and Shutdown need not wait them out.
 		BaseContext: func(net.Listener) context.Context { return ctx },

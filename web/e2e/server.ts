@@ -9,6 +9,8 @@ import { BINARY, TEST_PORT } from './data.ts';
 
 export type Server = {
 	origin: string;
+	/** Its state folder, with settings.yaml in it. */
+	dir: string;
 	/** Resolves with the first match of pattern in the server's log. */
 	logged: (pattern: RegExp) => Promise<string>;
 	/** Closes pages first: one still open may be asking the server, and would log the refusal. */
@@ -46,6 +48,7 @@ export async function startServer(worker: number, args: string[] = []): Promise<
 	await logged(/running at/);
 	return {
 		origin,
+		dir,
 		logged,
 		stop: async (...pages) => {
 			await Promise.all(pages.map((page) => page.close()));

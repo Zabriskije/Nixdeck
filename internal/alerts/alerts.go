@@ -5,19 +5,16 @@ package alerts
 import (
 	"cmp"
 	"context"
-	"crypto/rand"
-	"encoding/hex"
-	"encoding/json"
 	"errors"
-	"io/fs"
+	"fmt"
 	"log/slog"
 	"maps"
 	"net/url"
-	"os"
 	"slices"
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"github.com/nicholas-fedor/shoutrrr"
 	"github.com/nicholas-fedor/shoutrrr/pkg/types"
@@ -25,12 +22,72 @@ import (
 	"github.com/zabriskije/sysdeck/internal/watch"
 )
 
-// Channel is where alerts go, as the user wrote it in the app.
+// Channel is where alerts go, as the user wrote it, in the app or in the settings' file.
 type Channel struct {
-	ID      string            `json:"id"`
-	Name    string            `json:"name"`
-	Service string            `json:"service"`
-	Fields  map[string]string `json:"fields"`
+	// ID follows the name: a channel renamed is another.
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Service string `json:"service"`
+	// Fields are a kept channel's but the secret ones; what a form sends holds those typed too.
+	Fields map[string]string `json:"fields"`
+	// Files say where each secret field is. Never from the API, nor to it.
+	Files map[string]SecretFile `json:"-"`
+}
+
+// SecretFile is the file a secret is in: Own when the app wrote it, else the app only reads it.
+type SecretFile struct {
+	Path string
+	Own  bool
+}
+
+// SecretError is a channel's secret that could not be read. It does not say the file's path.
+type SecretError struct {
+	Field string
+	Err   error
+}
+
+func (e *SecretError) Error() string {
+	return fmt.Sprintf("could not read its `%sFile`: %s", e.Field, e.Err)
+}
+
+// WithSecrets is the channel's fields with its secrets, each read from its file.
+func (c Channel) WithSecrets(read func(path string) (string, error)) (map[string]string, error) {
+	fields := maps.Clone(c.Fields)
+	if fields == nil {
+		fields = map[string]string{}
+	}
+	for _, key := range slices.Sorted(maps.Keys(c.Files)) {
+		v, err := read(c.Files[key].Path)
+		if err != nil {
+			return nil, &SecretError{key, err}
+		}
+		fields[key] = v
+	}
+	return fields, nil
+}
+
+// Kept is what the settings hold of the alerts: the channels in the user's order, what alerts,
+// and the containers' units whose alerts are off, sorted.
+type Kept struct {
+	Channels []Channel
+	Events   Events
+	Muted    []string
+}
+
+// Store keeps the alerts' settings: settings.Store.
+type Store interface {
+	Alerts() Kept
+	SetEvents(e Events) error
+	SetMuted(units []string, muted bool) error
+	// WatchMuted hands over the muted units at once and then on each change, until ctx ends.
+	WatchMuted(ctx context.Context) <-chan []string
+	// AddChannel and ChangeChannel keep a channel, each secret among its Fields in a file of its
+	// own; one not there stays as it was. ErrNoChannel when there is none with that name.
+	AddChannel(c Channel) error
+	ChangeChannel(name string, c Channel) error
+	RemoveChannel(name string) error
+	// Secret reads a secret's file; its error does not say the path.
+	Secret(path string) (string, error)
 }
 
 // Declared is a channel the configuration names: its Shoutrrr URL, which the app only reads.
@@ -49,7 +106,9 @@ type View struct {
 	Destination string            `json:"destination"`
 	Fields      map[string]string `json:"fields,omitempty"`
 	Secrets     []string          `json:"secrets,omitempty"`
-	Declared    bool              `json:"declared,omitempty"`
+	// Locked are the secrets that come from a file of the user's, which the app does not change.
+	Locked   []string `json:"locked,omitempty"`
+	Declared bool     `json:"declared,omitempty"`
 	// Error is why the last alert sent through it failed; empty once one goes through.
 	Error string `json:"error,omitempty"`
 }
@@ -93,17 +152,17 @@ var ErrEvents = errors.New("a threshold is from 1 to 100% (the temperature to 15
 // The highest a threshold may be, and how long it may wait. The page keeps the temperature under
 // its sensor's limit, which the app does not know when the events change: this is past any.
 const (
-	maxPercent = 100
-	maxTemp    = 150
-	maxMinutes = 999
+	MaxPercent = 100
+	MaxTemp    = 150
+	MaxMinutes = 999
 )
 
 func (e Events) valid() bool {
 	in := func(t Threshold, most int) bool {
-		return t.Above >= 1 && t.Above <= most && t.Minutes >= 1 && t.Minutes <= maxMinutes
+		return t.Above >= 1 && t.Above <= most && t.Minutes >= 1 && t.Minutes <= MaxMinutes
 	}
-	return in(e.CPU, maxPercent) && in(e.Memory, maxPercent) && in(e.Temp, maxTemp) &&
-		e.Disk.Above >= 1 && e.Disk.Above <= maxPercent && e.Disk.Minutes == 0
+	return in(e.CPU, MaxPercent) && in(e.Memory, MaxPercent) && in(e.Temp, MaxTemp) &&
+		e.Disk.Above >= 1 && e.Disk.Above <= MaxPercent && e.Disk.Minutes == 0
 }
 
 // ErrNoChannel: there is no channel with that ID, or it is declared and may not change.
@@ -137,190 +196,168 @@ func (Shoutrrr) Send(ctx context.Context, url string, m Message) error {
 // sendTimeout bounds one channel's send.
 const sendTimeout = 30 * time.Second
 
-// Alerts keeps the channels and the events, in a file, and sends to them.
+// Failure is an alert a channel could not send.
+type Failure struct {
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Error string `json:"error"`
+}
+
+// Alerts sends to the channels its store keeps and to those declared.
 type Alerts struct {
-	file     string
+	store    Store
 	declared []Declared
 	sender   Sender
 	mu       sync.Mutex
-	channels []Channel
-	events   Events
-	// muted are the containers' units whose alerts are off, sorted.
-	muted        []string
-	watchedMuted watch.Latest[[]string]
 	// failed holds, by channel ID, why its last send failed.
-	failed map[string]string
+	failed   map[string]failed
+	failures watch.Feed[Failure]
 }
 
-type saved struct {
-	Channels []Channel `json:"channels"`
-	Events   Events    `json:"events"`
-	Muted    []string  `json:"muted,omitempty"`
+// failed is a send's error, and the channel as it was: changed since, it no longer holds.
+type failed struct {
+	err string
+	of  string
 }
 
-// New keeps the channels and events in file (empty: none kept), and sends through sender to them
-// and to those declared.
-func New(file string, declared []Declared, sender Sender) (*Alerts, error) {
-	a := &Alerts{file: file, declared: declared, sender: sender, events: DefaultEvents, failed: map[string]string{}}
-	if err := a.load(); err != nil {
-		return nil, err
-	}
-	a.watchedMuted.Publish(listed(a.muted))
-	return a, nil
-}
-
-// load reads the file, when there is one.
-func (a *Alerts) load() error {
-	if a.file == "" {
-		return nil
-	}
-	b, err := os.ReadFile(a.file)
-	switch {
-	case errors.Is(err, fs.ErrNotExist):
-		return nil
-	case err != nil:
-		return err
-	}
-	s := saved{Events: DefaultEvents}
-	if err := json.Unmarshal(b, &s); err != nil || !s.Events.valid() {
-		// What it cannot read stays in the file until a change replaces it: the app runs.
-		slog.Warn("ignoring the alerts' settings: they are not those", "file", a.file)
-		return nil
-	}
-	a.channels, a.events, a.muted = s.Channels, s.Events, s.Muted
-	return nil
-}
-
-func (a *Alerts) save(channels []Channel, events Events, muted []string) error {
-	if a.file != "" {
-		b, err := json.MarshalIndent(saved{channels, events, muted}, "", "  ")
-		if err != nil {
-			return err
-		}
-		// The secrets are in it: the app's alone. Through a temporary file, so a crash never
-		// leaves half of one.
-		if err := os.WriteFile(a.file+".tmp", b, 0o600); err != nil {
-			return err
-		}
-		if err := os.Rename(a.file+".tmp", a.file); err != nil {
-			return err
-		}
-	}
-	a.channels, a.events, a.muted = channels, events, muted
-	return nil
+// New sends through sender to the channels store keeps and to those declared.
+func New(store Store, declared []Declared, sender Sender) *Alerts {
+	declared = slices.Clone(declared)
+	slices.SortFunc(declared, func(x, y Declared) int {
+		return cmp.Or(strings.Compare(strings.ToLower(x.Name), strings.ToLower(y.Name)), strings.Compare(x.Name, y.Name))
+	})
+	return &Alerts{store: store, declared: declared, sender: sender, failed: map[string]failed{}}
 }
 
 func declaredID(name string) string { return "nix:" + name }
+func keptID(name string) string     { return "app:" + name }
 
-// Channels lists them all, declared or not, by name.
+// channels are the kept ones, with their IDs.
+func (a *Alerts) channels() []Channel {
+	list := slices.Clone(a.store.Alerts().Channels)
+	for i := range list {
+		list[i].ID = keptID(list[i].Name)
+	}
+	return list
+}
+
+// byID is the kept channel with that ID.
+func (a *Alerts) byID(id string) (Channel, bool) {
+	list := a.channels()
+	i := slices.IndexFunc(list, func(c Channel) bool { return c.ID == id })
+	if i < 0 {
+		return Channel{}, false
+	}
+	return list[i], true
+}
+
+// Channels lists the kept ones in the user's order, then the declared ones by name.
 func (a *Alerts) Channels() []View {
-	a.mu.Lock()
-	defer a.mu.Unlock()
 	var views []View
+	for _, c := range a.channels() {
+		views = append(views, a.view(c))
+	}
 	for _, d := range a.declared {
 		label, dest := Describe(d.URL)
 		id := declaredID(d.Name)
-		views = append(views, View{ID: id, Name: d.Name, Label: label, Destination: dest, Declared: true, Error: a.failed[id]})
+		views = append(views, View{ID: id, Name: d.Name, Label: label, Destination: dest, Declared: true, Error: a.failure(id, d.URL)})
 	}
-	for _, c := range a.channels {
-		views = append(views, a.view(c))
-	}
-	slices.SortFunc(views, func(x, y View) int {
-		return cmp.Or(strings.Compare(strings.ToLower(x.Name), strings.ToLower(y.Name)), strings.Compare(x.Name, y.Name))
-	})
 	return views
 }
 
+// failure is why the last send to a channel failed, unless the channel changed since.
+func (a *Alerts) failure(id, of string) string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if f := a.failed[id]; f.of == of {
+		return f.err
+	}
+	return ""
+}
+
+// print is what tells whether a channel changed: its secrets' files count, not what is in them.
+func (c Channel) print() string { return fmt.Sprint(c.Service, c.Fields, c.Files) }
+
 func (a *Alerts) view(c Channel) View {
 	s, _ := ServiceOf(c.Service)
-	v := View{ID: c.ID, Name: c.Name, Service: c.Service, Label: s.Label, Fields: map[string]string{}, Error: a.failed[c.ID]}
+	v := View{ID: c.ID, Name: c.Name, Service: c.Service, Label: s.Label, Fields: map[string]string{}, Error: a.failure(c.ID, c.print())}
 	switch {
 	case c.Service == "custom":
 		// Named as a declared URL is: by its own service.
-		v.Label, v.Destination = Describe(strings.TrimSpace(c.Fields["url"]))
+		if raw, err := a.store.Secret(c.Files["url"].Path); err == nil {
+			v.Label, v.Destination = Describe(raw)
+		}
 	case s.destination != nil:
 		v.Destination = s.destination(c.Fields)
 	}
 	for _, f := range s.Fields {
+		file, there := c.Files[f.Key]
 		switch {
-		case f.Secret && c.Fields[f.Key] != "":
-			v.Secrets = append(v.Secrets, f.Key)
 		case !f.Secret:
 			v.Fields[f.Key] = c.Fields[f.Key]
+		case there:
+			v.Secrets = append(v.Secrets, f.Key)
+			if !file.Own {
+				v.Locked = append(v.Locked, f.Key)
+			}
 		}
 	}
 	return v
 }
 
 // Events says what alerts.
-func (a *Alerts) Events() Events {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	return a.events
-}
+func (a *Alerts) Events() Events { return a.store.Alerts().Events }
 
 // SetEvents chooses it, and keeps it.
 func (a *Alerts) SetEvents(e Events) error {
 	if !e.valid() {
 		return ErrEvents
 	}
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	return a.save(a.channels, e, a.muted)
+	return a.store.SetEvents(e)
 }
 
 // Muted lists the containers' units whose alerts are off: every other's are on. Never nil.
-func (a *Alerts) Muted() []string {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	return listed(a.muted)
-}
+func (a *Alerts) Muted() []string { return append([]string{}, a.store.Alerts().Muted...) }
 
 // WatchMuted hands over Muted at once and then on each change, until ctx ends.
-func (a *Alerts) WatchMuted(ctx context.Context) <-chan []string {
-	return a.watchedMuted.Watch(ctx)
-}
-
-// listed is a copy of units, never nil, so the API says an empty list.
-func listed(units []string) []string {
-	return append([]string{}, units...)
-}
+func (a *Alerts) WatchMuted(ctx context.Context) <-chan []string { return a.store.WatchMuted(ctx) }
 
 // SetMuted turns the alerts of units off, or back on, and keeps it.
-func (a *Alerts) SetMuted(units []string, muted bool) error {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	next := slices.DeleteFunc(slices.Clone(a.muted), func(u string) bool { return slices.Contains(units, u) })
-	if muted {
-		next = append(next, units...)
-	}
-	slices.Sort(next)
-	if err := a.save(a.channels, a.events, slices.Compact(next)); err != nil {
-		return err
-	}
-	a.watchedMuted.Publish(listed(a.muted))
-	return nil
-}
+func (a *Alerts) SetMuted(units []string, muted bool) error { return a.store.SetMuted(units, muted) }
 
-// prepare checks c, its secrets left empty taken from the channel it replaces (zero: none), and
-// gives its URL.
+// WatchFailures hands over each alert that could not be sent from now on, until ctx ends. A test
+// is not one: who asked for it is told.
+func (a *Alerts) WatchFailures(ctx context.Context) <-chan Failure { return a.failures.Watch(ctx) }
+
+// prepare checks what a form sends for c, with the secrets left empty those of the channel it
+// replaces (zero: none), and gives its URL. A secret of the user's file is never a form's. The
+// error is a *SecretError when all that is wrong is that a kept secret does not read.
 func (a *Alerts) prepare(c *Channel, old Channel) (string, error) {
 	s, ok := ServiceOf(c.Service)
 	if !ok {
 		return "", &FieldError{Field: "service", Msg: "Choose a service."}
 	}
 	fields := map[string]string{}
+	kept := Channel{Files: map[string]SecretFile{}}
 	for _, f := range s.Fields {
 		v := strings.TrimSpace(c.Fields[f.Key])
-		if f.Secret && v == "" && old.Service == c.Service {
-			v = old.Fields[f.Key]
+		file, there := old.Files[f.Key]
+		if there = there && f.Secret && old.Service == c.Service; there && (v == "" || !file.Own) {
+			kept.Files[f.Key] = file
+			continue
 		}
 		if v != "" {
 			fields[f.Key] = v
 		}
 	}
 	c.Fields = fields
-	return s.Build(fields)
+	secrets, err := kept.WithSecrets(a.store.Secret)
+	if err != nil {
+		return "", err
+	}
+	all := maps.Clone(fields)
+	maps.Copy(all, secrets)
+	return s.Build(all)
 }
 
 // named checks a channel's name: there, and no other channel's but the one with that ID.
@@ -328,24 +365,24 @@ func (a *Alerts) named(name, id string) error {
 	if name == "" {
 		return &FieldError{Field: "name", Msg: "Fill it in."}
 	}
-	taken := func(other string) bool { return strings.EqualFold(other, name) }
+	if strings.ContainsFunc(name, unicode.IsControl) {
+		return &FieldError{Field: "name", Msg: "Write it on one line."}
+	}
 	for _, d := range a.declared {
-		if taken(d.Name) {
+		if strings.EqualFold(d.Name, name) {
 			return &FieldError{Field: "name", Msg: "A channel of the configuration has this name."}
 		}
 	}
-	for _, c := range a.channels {
-		if c.ID != id && taken(c.Name) {
+	for _, c := range a.channels() {
+		if c.ID != id && strings.EqualFold(c.Name, name) {
 			return &FieldError{Field: "name", Msg: "Another channel has this name."}
 		}
 	}
 	return nil
 }
 
-// Add keeps a new channel.
+// Add keeps a new channel, after the others.
 func (a *Alerts) Add(c Channel) (View, error) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
 	c.Name = strings.TrimSpace(c.Name)
 	if err := a.named(c.Name, ""); err != nil {
 		return View{}, err
@@ -353,102 +390,130 @@ func (a *Alerts) Add(c Channel) (View, error) {
 	if _, err := a.prepare(&c, Channel{}); err != nil {
 		return View{}, err
 	}
-	c.ID = newID()
-	if err := a.save(append(slices.Clone(a.channels), c), a.events, a.muted); err != nil {
+	if err := a.store.AddChannel(c); err != nil {
 		return View{}, err
 	}
-	return a.view(c), nil
+	return a.kept(c.Name)
 }
 
 // Update changes the channel with c's ID; a secret left empty stays as it was.
 func (a *Alerts) Update(c Channel) (View, error) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	i := slices.IndexFunc(a.channels, func(o Channel) bool { return o.ID == c.ID })
-	if i < 0 {
+	old, ok := a.byID(c.ID)
+	if !ok {
 		return View{}, ErrNoChannel
 	}
 	c.Name = strings.TrimSpace(c.Name)
 	if err := a.named(c.Name, c.ID); err != nil {
 		return View{}, err
 	}
-	if _, err := a.prepare(&c, a.channels[i]); err != nil {
+	// One whose kept secret does not read can still change in the rest.
+	if _, err := a.prepare(&c, old); err != nil {
+		if _, ok := errors.AsType[*SecretError](err); !ok {
+			return View{}, err
+		}
+	}
+	if err := a.store.ChangeChannel(old.Name, c); err != nil {
 		return View{}, err
 	}
-	channels := slices.Clone(a.channels)
-	channels[i] = c
-	if err := a.save(channels, a.events, a.muted); err != nil {
-		return View{}, err
+	a.record(old.ID, "", nil)
+	return a.kept(c.Name)
+}
+
+// kept is a channel as it was just kept.
+func (a *Alerts) kept(name string) (View, error) {
+	c, ok := a.byID(keptID(name))
+	if !ok {
+		return View{}, ErrNoChannel
 	}
-	delete(a.failed, c.ID)
 	return a.view(c), nil
 }
 
 // Remove forgets a channel.
 func (a *Alerts) Remove(id string) error {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	i := slices.IndexFunc(a.channels, func(o Channel) bool { return o.ID == id })
-	if i < 0 {
+	c, ok := a.byID(id)
+	if !ok {
 		return ErrNoChannel
 	}
-	if err := a.save(slices.Delete(slices.Clone(a.channels), i, i+1), a.events, a.muted); err != nil {
+	if err := a.store.RemoveChannel(c.Name); err != nil {
 		return err
 	}
-	delete(a.failed, id)
+	a.record(id, "", nil)
 	return nil
 }
 
 // Test sends a test message: to draft when given (a channel's fields before they are kept, its
 // empty secrets those of the channel with its ID), else to the channel with that ID.
 func (a *Alerts) Test(ctx context.Context, id string, draft *Channel) error {
-	a.mu.Lock()
-	var url string
+	var t target
 	var err error
-	switch {
-	case draft != nil:
-		old := Channel{}
-		if i := slices.IndexFunc(a.channels, func(o Channel) bool { return o.ID == draft.ID }); i >= 0 {
-			old = a.channels[i]
+	if draft != nil {
+		old, _ := a.byID(draft.ID)
+		t.url, err = a.prepare(draft, old)
+	} else {
+		var ok bool
+		if t, ok = a.target(id); !ok {
+			return ErrNoChannel
 		}
-		url, err = a.prepare(draft, old)
-	default:
-		url, err = a.urlOf(id)
+		err = t.err
 	}
-	a.mu.Unlock()
-	if err != nil {
-		return err
+	if err == nil {
+		err = a.send(ctx, t.url, Message{Title: "Test", Text: "Alerts reach this channel."})
 	}
-	ctx, cancel := context.WithTimeout(ctx, sendTimeout)
-	defer cancel()
-	err = redact(a.sender.Send(ctx, url, Message{Title: "Test", Text: "Alerts reach this channel."}), url)
 	if draft == nil {
-		a.record(id, err)
+		a.record(id, t.of, err)
 	}
 	return err
 }
 
-// urlOf is the URL of the channel with that ID, declared or not.
-func (a *Alerts) urlOf(id string) (string, error) {
-	for _, d := range a.declared {
-		if declaredID(d.Name) == id {
-			return d.URL, nil
-		}
-	}
-	for _, c := range a.channels {
-		if c.ID == id {
-			s, _ := ServiceOf(c.Service)
-			return s.Build(c.Fields)
-		}
-	}
-	return "", ErrNoChannel
+// target is a channel to send to, declared or not: its URL, or why it has none.
+type target struct {
+	id, name, url string
+	err           error
+	// of tells whether the channel changed since.
+	of string
 }
 
-func (a *Alerts) record(id string, err error) {
+func (a *Alerts) targets() []target {
+	var out []target
+	for _, d := range a.declared {
+		out = append(out, target{id: declaredID(d.Name), name: d.Name, url: d.URL, of: d.URL})
+	}
+	for _, c := range a.channels() {
+		t := target{id: c.ID, name: c.Name, of: c.print()}
+		var fields map[string]string
+		if fields, t.err = c.WithSecrets(a.store.Secret); t.err == nil {
+			s, _ := ServiceOf(c.Service)
+			t.url, t.err = s.Build(fields)
+		}
+		if fe, ok := errors.AsType[*FieldError](t.err); ok && (fe.Shoutrrr || c.Files[fe.Field].Path != "") {
+			// Its message may quote the secret.
+			t.err = fmt.Errorf("its settings and secrets make no address it can send to")
+		}
+		out = append(out, t)
+	}
+	return out
+}
+
+func (a *Alerts) target(id string) (target, bool) {
+	list := a.targets()
+	i := slices.IndexFunc(list, func(t target) bool { return t.id == id })
+	if i < 0 {
+		return target{}, false
+	}
+	return list[i], true
+}
+
+func (a *Alerts) send(ctx context.Context, url string, m Message) error {
+	ctx, cancel := context.WithTimeout(ctx, sendTimeout)
+	defer cancel()
+	return redact(a.sender.Send(ctx, url, m), url)
+}
+
+func (a *Alerts) record(id, of string, err error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if err != nil {
-		a.failed[id] = err.Error()
+		a.failed[id] = failed{err.Error(), of}
 	} else {
 		delete(a.failed, id)
 	}
@@ -456,32 +521,18 @@ func (a *Alerts) record(id string, err error) {
 
 // Send sends m to every channel at once, and waits for them.
 func (a *Alerts) Send(ctx context.Context, m Message) {
-	type target struct{ name, url string }
-	a.mu.Lock()
-	targets := map[string]target{}
-	for _, d := range a.declared {
-		targets[declaredID(d.Name)] = target{d.Name, d.URL}
-	}
-	for _, c := range a.channels {
-		s, _ := ServiceOf(c.Service)
-		if url, err := s.Build(c.Fields); err == nil {
-			targets[c.ID] = target{c.Name, url}
-		} else {
-			a.failed[c.ID] = err.Error()
-		}
-	}
-	a.mu.Unlock()
 	var wg sync.WaitGroup
-	for _, id := range slices.Sorted(maps.Keys(targets)) {
+	for _, t := range a.targets() {
 		wg.Go(func() {
-			ctx, cancel := context.WithTimeout(ctx, sendTimeout)
-			defer cancel()
-			t := targets[id]
-			err := redact(a.sender.Send(ctx, t.url, m), t.url)
+			err := t.err
+			if err == nil {
+				err = a.send(ctx, t.url, m)
+			}
+			a.record(t.id, t.of, err)
 			if err != nil {
 				slog.Error("send an alert", "channel", t.name, "error", err)
+				a.failures.Publish(Failure{ID: t.id, Name: t.name, Error: err.Error()})
 			}
-			a.record(id, err)
 		})
 	}
 	wg.Wait()
@@ -525,10 +576,4 @@ func redact(err error, raw string) error {
 		msg = strings.ReplaceAll(msg, s, "…")
 	}
 	return errors.New(msg)
-}
-
-func newID() string {
-	b := make([]byte, 8)
-	_, _ = rand.Read(b)
-	return hex.EncodeToString(b)
 }

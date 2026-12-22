@@ -6,12 +6,14 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/zabriskije/sysdeck/internal/images"
+	"github.com/zabriskije/sysdeck/internal/settings"
 	"github.com/zabriskije/sysdeck/internal/systemd"
 )
 
@@ -23,7 +25,7 @@ func post(t *testing.T, h http.Handler, target, body string) *httptest.ResponseR
 }
 
 func TestImagesAnswerNotFoundWithoutThem(t *testing.T) {
-	h := New(builtUI, &fakeUnits{}, nil, nil, nil, nil, nil, Nix{}, nil, nil)
+	h := New(builtUI, &fakeUnits{}, nil, nil, nil, nil, nil, Nix{}, nil, nil, nil)
 	for _, rec := range []*httptest.ResponseRecorder{
 		post(t, h, "/api/updates/check", ""),
 		post(t, h, "/api/units/docker-caddy.service/update", ""),
@@ -36,19 +38,25 @@ func TestImagesAnswerNotFoundWithoutThem(t *testing.T) {
 	}
 }
 
-// demoImages is the demo's images, on a schedule kept in file (empty: none kept).
-func demoImages(t *testing.T, file string) *images.Auto {
+// demoImages is the demo's images, on a schedule kept in st.
+func demoImages(t *testing.T, st *settings.Store) *images.Auto {
 	t.Helper()
-	imgs, err := images.NewAuto(t.Context(), images.NewDemo(t.Context(), &fakeUnits{}, time.Millisecond), file)
-	if err != nil {
-		t.Fatal(err)
+	return images.NewAuto(t.Context(), images.NewDemo(t.Context(), &fakeUnits{}, time.Millisecond), st)
+}
+
+// openSettings opens the settings in dir (empty: in memory).
+func openSettings(t *testing.T, dir string, units ...string) *settings.Store {
+	t.Helper()
+	o := settings.Options{Units: units}
+	if dir != "" {
+		o.File, o.Secrets = filepath.Join(dir, settings.FileName), filepath.Join(dir, "secrets")
 	}
-	return imgs
+	return settings.Open(t.Context(), o)
 }
 
 func TestUpdatesSchedule(t *testing.T) {
-	file := filepath.Join(t.TempDir(), "updates.json")
-	h := New(builtUI, &fakeUnits{}, nil, nil, nil, nil, nil, Nix{}, demoImages(t, file), nil)
+	dir := t.TempDir()
+	h := New(builtUI, &fakeUnits{}, nil, nil, nil, nil, nil, Nix{}, demoImages(t, openSettings(t, dir)), nil, nil)
 
 	if rec := get(t, h, "/api/updates/schedule"); rec.Body.String() != `{"removeReplaced":true,"update":{"on":false,"at":"04:00"},"prune":{"on":false,"at":"05:00"}}`+"\n" {
 		t.Errorf("at first: %s", rec.Body)
@@ -60,14 +68,23 @@ func TestUpdatesSchedule(t *testing.T) {
 		t.Errorf("a schedule: %d %s", rec.Code, rec.Body)
 	}
 	// Kept: the app started again reads it.
-	h = New(builtUI, &fakeUnits{}, nil, nil, nil, nil, nil, Nix{}, demoImages(t, file), nil)
+	h = New(builtUI, &fakeUnits{}, nil, nil, nil, nil, nil, Nix{}, demoImages(t, openSettings(t, dir)), nil, nil)
 	if rec := get(t, h, "/api/updates/schedule"); rec.Body.String() != `{"removeReplaced":false,"update":{"on":true,"at":"03:30"},"prune":{"on":true,"at":"06:00"}}`+"\n" {
 		t.Errorf("kept: %s", rec.Body)
+	}
+
+	// With the file not valid, nothing changes, and the answer says why.
+	if err := os.WriteFile(filepath.Join(dir, settings.FileName), []byte("images:\n  onn: true\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	rec := request(h, http.MethodPut, "/api/updates/schedule", `{"removeReplaced":true,"update":{"on":true,"at":"03:30"},"prune":{"on":true,"at":"06:00"}}`)
+	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "`settings.yaml`, line 2") {
+		t.Errorf("not valid: %d %s, want 409 with the line", rec.Code, rec.Body)
 	}
 }
 
 func TestImagesUpdateAndPrune(t *testing.T) {
-	h := New(builtUI, &fakeUnits{}, nil, nil, nil, nil, nil, Nix{}, demoImages(t, ""), nil)
+	h := New(builtUI, &fakeUnits{}, nil, nil, nil, nil, nil, Nix{}, demoImages(t, openSettings(t, "")), nil, nil)
 
 	if rec := post(t, h, "/api/units/docker-nothing.service/update", ""); rec.Code != http.StatusConflict {
 		t.Errorf("an update with none to take: %d, want 409", rec.Code)
@@ -106,8 +123,8 @@ func TestImagesUpdateAndPrune(t *testing.T) {
 }
 
 func TestEventsSendTheUpdates(t *testing.T) {
-	imgs := demoImages(t, "")
-	srv := httptest.NewServer(New(builtUI, &fakeUnits{units: []systemd.Unit{sshd}, watch: make(chan systemd.Change)}, nil, nil, nil, nil, nil, Nix{}, imgs, nil))
+	imgs := demoImages(t, openSettings(t, ""))
+	srv := httptest.NewServer(New(builtUI, &fakeUnits{units: []systemd.Unit{sshd}, watch: make(chan systemd.Change)}, nil, nil, nil, nil, nil, Nix{}, imgs, nil, nil))
 	defer srv.Close()
 
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)

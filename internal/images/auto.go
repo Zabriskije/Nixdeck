@@ -2,12 +2,8 @@ package images
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
-	"io/fs"
 	"log/slog"
-	"os"
-	"sync"
 	"time"
 )
 
@@ -50,74 +46,41 @@ type Runner interface {
 	KeepReplaced(keep bool)
 }
 
-// Auto is a Runner that also runs by itself, as its schedule says, kept in a file.
-type Auto struct {
-	Runner
-	ctx     context.Context
-	file    string
-	mu      sync.Mutex
-	s       Schedule
-	changed chan struct{}
+// Schedules keeps the schedule: settings.Store.
+type Schedules interface {
+	Schedule() Schedule
+	SetSchedule(s Schedule) error
+	// WatchSchedule hands over the schedule at once and then on each change, until ctx ends.
+	WatchSchedule(ctx context.Context) <-chan Schedule
 }
 
-// NewAuto runs r as the schedule in file says (empty: none kept, DefaultSchedule until set),
-// until ctx ends.
-func NewAuto(ctx context.Context, r Runner, file string) (*Auto, error) {
-	a := &Auto{Runner: r, ctx: ctx, file: file, s: DefaultSchedule, changed: make(chan struct{}, 1)}
-	if file != "" {
-		b, err := os.ReadFile(file)
-		switch {
-		case err == nil:
-			// One the app cannot read leaves the default, rather than stop it; what it does not
-			// say keeps the default's.
-			s := DefaultSchedule
-			if err := json.Unmarshal(b, &s); err != nil || !s.valid() {
-				slog.Warn("ignoring the updates' schedule: it is not one", "file", file)
-			} else {
-				a.s = s
-			}
-		case !errors.Is(err, fs.ErrNotExist):
-			return nil, err
-		}
-	}
-	r.KeepReplaced(!a.s.RemoveReplaced)
+// Auto is a Runner that also runs by itself, as its schedule says.
+type Auto struct {
+	Runner
+	ctx   context.Context
+	store Schedules
+}
+
+// NewAuto runs r as the schedule in store says, also when it changes there, until ctx ends.
+func NewAuto(ctx context.Context, r Runner, store Schedules) *Auto {
+	a := &Auto{Runner: r, ctx: ctx, store: store}
+	r.KeepReplaced(!store.Schedule().RemoveReplaced)
 	go a.loop()
-	return a, nil
+	return a
 }
 
 // Schedule says what the images do by themselves.
-func (a *Auto) Schedule() Schedule {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	return a.s
-}
+func (a *Auto) Schedule() Schedule { return a.store.Schedule() }
 
 // SetSchedule chooses it, and keeps it.
 func (a *Auto) SetSchedule(s Schedule) error {
 	if !s.valid() {
 		return ErrSchedule
 	}
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	if a.file != "" {
-		b, err := json.MarshalIndent(s, "", "  ")
-		if err != nil {
-			return err
-		}
-		// Through a temporary file, so a crash never leaves half of one.
-		if err := os.WriteFile(a.file+".tmp", b, 0o600); err != nil {
-			return err
-		}
-		if err := os.Rename(a.file+".tmp", a.file); err != nil {
-			return err
-		}
+	if err := a.store.SetSchedule(s); err != nil {
+		return err
 	}
-	a.s = s
 	a.KeepReplaced(!s.RemoveReplaced)
-	select {
-	case a.changed <- struct{}{}:
-	default:
-	}
 	return nil
 }
 
@@ -142,6 +105,7 @@ func timer(d Daily) (fire <-chan time.Time, stop func()) {
 
 // loop runs one at a time: a prune due while the updates run follows them, its timer kept.
 func (a *Auto) loop() {
+	changed := a.store.WatchSchedule(a.ctx)
 	s := a.Schedule()
 	update, stopUpdate := timer(s.Update)
 	prune, stopPrune := timer(s.Prune)
@@ -151,10 +115,12 @@ func (a *Auto) loop() {
 			stopUpdate()
 			stopPrune()
 			return
-		case <-a.changed:
+		case <-changed:
+			// What is there now: the one handed over may be older than the last set.
+			s = a.Schedule()
+			a.KeepReplaced(!s.RemoveReplaced)
 			stopUpdate()
 			stopPrune()
-			s = a.Schedule()
 			update, stopUpdate = timer(s.Update)
 			prune, stopPrune = timer(s.Prune)
 		case <-update:

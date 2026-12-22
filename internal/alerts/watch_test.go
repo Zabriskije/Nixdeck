@@ -13,7 +13,7 @@ import (
 // testWatcher watches with the events given, on a clock the test moves.
 func testWatcher(t *testing.T, e Events) (*watcher, chan Message, *time.Time) {
 	t.Helper()
-	a, _ := New("", nil, &fakeSender{})
+	a := New(newMemory(), nil, &fakeSender{})
 	if err := a.SetEvents(e); err != nil {
 		t.Fatal(err)
 	}

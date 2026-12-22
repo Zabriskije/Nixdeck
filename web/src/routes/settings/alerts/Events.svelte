@@ -3,6 +3,7 @@
 <script lang="ts">
 	import { setAlertEvents, type AlertEvents, type Threshold } from '#lib/api.ts';
 	import { session } from '#lib/session.svelte.ts';
+	import { settings } from '#lib/settings.svelte.ts';
 	import NumberInput from '#lib/components/NumberInput.svelte';
 	import Switch from '#lib/components/Switch.svelte';
 	import SettingList from '#lib/components/SettingList.svelte';
@@ -59,6 +60,7 @@
 				<Switch
 					{id}
 					checked={t?.on ?? false}
+					disabled={settings.broken}
 					onchange={(e) => t && save(`${key}.on`, { [key]: { ...t, on: e.currentTarget.checked } })}
 				/>
 			{/snippet}
@@ -70,7 +72,7 @@
 					min={1}
 					max={most}
 					value={t?.above ?? 1}
-					disabled={!t?.on}
+					disabled={!t?.on || settings.broken}
 					onchange={(n) => t && save(`${key}.above`, { [key]: { ...t, above: n } })}
 				/>
 			{/snippet}
@@ -83,7 +85,7 @@
 						min={1}
 						max={999}
 						value={t?.minutes ?? 1}
-						disabled={!t?.on}
+						disabled={!t?.on || settings.broken}
 						onchange={(n) => t && save(`${key}.minutes`, { [key]: { ...t, minutes: n } })}
 					/>
 				{/snippet}
@@ -107,6 +109,7 @@
 							<Switch
 								{id}
 								checked={!!events[key]}
+								disabled={settings.broken}
 								onchange={(e) => save(key, { [key]: e.currentTarget.checked })}
 							/>
 						{/snippet}

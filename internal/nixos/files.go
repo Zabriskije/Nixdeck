@@ -107,25 +107,3 @@ func SourceRoot(ctx context.Context, flake string) string {
 func (d *Dir) Paths() map[string]string {
 	return maps.Clone(d.paths)
 }
-
-// replace writes a file through a new one renamed over it, so a failure leaves the old one as it
-// was.
-func replace(path, content string, perm os.FileMode) error {
-	tmp, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".*")
-	if err != nil {
-		return err
-	}
-	defer func() { _ = os.Remove(tmp.Name()) }()
-	if _, err := tmp.WriteString(content); err != nil {
-		_ = tmp.Close()
-		return err
-	}
-	if err := tmp.Chmod(perm); err != nil {
-		_ = tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	return os.Rename(tmp.Name(), path)
-}

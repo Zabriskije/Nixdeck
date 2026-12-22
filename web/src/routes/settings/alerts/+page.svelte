@@ -17,6 +17,9 @@
 		MenuIcon,
 		TestIcon
 	} from '#lib/icons.ts';
+	import { live } from '#lib/live.svelte.ts';
+	import { failedToast } from '#lib/problems.ts';
+	import { settings as file } from '#lib/settings.svelte.ts';
 	import { toasts } from '#lib/toasts.svelte.ts';
 	import Section from '../Section.svelte';
 	import ChannelDialog from './ChannelDialog.svelte';
@@ -28,7 +31,6 @@
 		settings = await alerts();
 		loaded = true;
 	}
-	load();
 
 	// The dialog's channel: null adds one.
 	let editing = $state<AlertChannel | null>(null);
@@ -43,6 +45,11 @@
 
 	let deleting = $state<AlertChannel | null>(null);
 	let asking = $state(false);
+	// Again when the settings' file changes or an alert fails, but not under an open dialog.
+	$effect(() => {
+		void [file.version, live.failedAlerts];
+		if (!dialogOpen && !asking) load();
+	});
 	async function remove() {
 		if (!deleting) return;
 		const problem = await deleteChannel(deleting.id);
@@ -63,11 +70,7 @@
 		const problem = await testChannel({ id: c.id });
 		testing = new Set([...testing].filter((id) => id !== c.id));
 		if (problem) {
-			toasts.say({
-				key: `alert-failed:${c.id}`,
-				kind: 'error',
-				text: `\`${c.name}\`: Alert failed: ${problem.error}`
-			});
+			toasts.say(failedToast(c, problem.error));
 		} else {
 			toasts.close(`alert-failed:${c.id}`);
 			sent = new Set([...sent, c.id]);
@@ -86,7 +89,9 @@
 {:else}
 	<Section title="Channels">
 		{#snippet actions()}
-			<Button onclick={() => edit(null)} label="Add channel"><AddIcon /></Button>
+			<Button onclick={() => edit(null)} disabled={file.broken} label="Add channel">
+				<AddIcon />
+			</Button>
 		{/snippet}
 		{#snippet description()}<p>Choose your preferred services to send alerts to.</p>{/snippet}
 
@@ -136,8 +141,14 @@
 							{:else}
 								<Menu label="Open menu for {c.name}">
 									{#snippet trigger()}<MenuIcon />{/snippet}
-									<MenuItem icon={EditIcon} onclick={() => edit(c)}>Edit</MenuItem>
-									<MenuItem icon={DeleteIcon} onclick={() => ((deleting = c), (asking = true))}>
+									<MenuItem icon={EditIcon} disabled={file.broken} onclick={() => edit(c)}>
+										Edit
+									</MenuItem>
+									<MenuItem
+										icon={DeleteIcon}
+										disabled={file.broken}
+										onclick={() => ((deleting = c), (asking = true))}
+									>
 										Delete
 									</MenuItem>
 								</Menu>

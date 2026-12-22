@@ -42,6 +42,9 @@ type Service struct {
 type FieldError struct {
 	Field string
 	Msg   string
+	// Shoutrrr: it is Shoutrrr that does not read the URL the fields make, and Msg, its words, may
+	// quote a secret.
+	Shoutrrr bool
 }
 
 func (e *FieldError) Error() string { return e.Msg }
@@ -430,7 +433,7 @@ func (s Service) Build(f map[string]string) (string, error) {
 	}
 	if err := Check(raw); err != nil {
 		// The fields made it, so the last one is as near as the message gets.
-		return "", fieldError(s.Fields[len(s.Fields)-1].Key, "Shoutrrr does not read it: %s.", err)
+		return "", &FieldError{Field: s.Fields[len(s.Fields)-1].Key, Msg: fmt.Sprintf("Shoutrrr does not read it: %s.", err), Shoutrrr: true}
 	}
 	return raw, nil
 }

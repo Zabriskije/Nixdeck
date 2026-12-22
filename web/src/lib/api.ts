@@ -471,6 +471,8 @@ export type AlertChannel = {
 	fields?: Record<string, string>;
 	/** The secret fields that are set. */
 	secrets?: string[];
+	/** Those of them the app does not change: the settings' file says where they are. */
+	locked?: string[];
 	declared?: boolean;
 	/** Why the last alert through it failed. */
 	error?: string;
@@ -499,6 +501,18 @@ export type Alerts = {
 	services: AlertService[];
 	temp: boolean;
 	tempLimit?: number;
+};
+
+/** How the settings' file is: `internal/settings`' State. */
+export type SettingsState = {
+	/** Changes when the file changed the settings. */
+	version: number;
+	/** Why it is not valid, names between backticks. */
+	problem?: { line?: number; text: string };
+	/** Not valid since the app started: the settings are the defaults, not the last valid ones. */
+	defaults?: boolean;
+	/** The alerts' channels that cannot send for their secret. */
+	channels?: { channel: string; text: string }[];
 };
 
 /** The alerts' settings; null if the server did not say. */

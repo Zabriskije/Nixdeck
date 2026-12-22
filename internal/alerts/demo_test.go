@@ -1,37 +1,21 @@
 package alerts
 
-import (
-	"path/filepath"
-	"testing"
-)
+import "testing"
 
 func TestDemoChannelsOnFirstStartOnly(t *testing.T) {
-	file := filepath.Join(t.TempDir(), "alerts.json")
-	a, err := NewDemo(file, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := len(a.Channels()); got != len(demoChannels) {
-		t.Fatalf("channels = %d, want %d", got, len(demoChannels))
-	}
-
-	// Removed, they stay removed.
-	for _, c := range a.Channels() {
-		if err := a.Remove(c.ID); err != nil {
+	for first, want := range map[bool]int{true: len(demoChannels), false: 0} {
+		a, err := NewDemo(newMemory(), first, nil)
+		if err != nil {
 			t.Fatal(err)
 		}
-	}
-	a, err = NewDemo(file, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := len(a.Channels()); got != 0 {
-		t.Fatalf("channels after a restart = %d, want 0", got)
+		if got := len(a.Channels()); got != want {
+			t.Errorf("first start %v: %d channels, want %d", first, got, want)
+		}
 	}
 }
 
 func TestDemoPushoverFails(t *testing.T) {
-	a, err := NewDemo("", nil)
+	a, err := NewDemo(newMemory(), true, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

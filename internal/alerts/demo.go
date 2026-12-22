@@ -3,9 +3,7 @@ package alerts
 import (
 	"context"
 	"errors"
-	"io/fs"
 	"log/slog"
-	"os"
 	"strings"
 )
 
@@ -35,16 +33,11 @@ var demoChannels = []Channel{
 	}},
 }
 
-// NewDemo is New with the Demo sender and, on the first start (no file yet), a few channels.
-func NewDemo(file string, declared []Declared) (*Alerts, error) {
-	fresh := file == ""
-	if !fresh {
-		_, err := os.Stat(file)
-		fresh = errors.Is(err, fs.ErrNotExist)
-	}
-	a, err := New(file, declared, Demo{})
-	if err != nil || !fresh {
-		return a, err
+// NewDemo is New with the Demo sender and, when the settings are new (first), a few channels.
+func NewDemo(store Store, first bool, declared []Declared) (*Alerts, error) {
+	a := New(store, declared, Demo{})
+	if !first {
+		return a, nil
 	}
 	for _, c := range demoChannels {
 		if _, err := a.Add(c); err != nil {

@@ -70,6 +70,18 @@ in
 
     folder = "/srv/repo/nix/tests/folder"
 
+    with subtest("makes settings.yaml in the folder, the owner's and known to git"):
+        machine.succeed(f"stat -c '%U %a' {folder}/settings.yaml | grep -x 'alice 644'")
+        machine.succeed("runuser -u alice -- git -C /srv/repo ls-files --error-unmatch nix/tests/folder/settings.yaml")
+
+    with subtest("applies settings.yaml as it is changed by hand, and keeps the comments"):
+        machine.succeed(f"printf '# mine\\nimages:\\n  update: {{ on: true, at: \"03:15\" }}\\n' > {folder}/settings.yaml")
+        machine.wait_until_succeeds("curl -s http://127.0.0.1:9898/api/updates/schedule | grep -F '\"update\":{\"on\":true,\"at\":\"03:15\"}'", timeout=20)
+        body, status = api("-X PUT -d '{\"units\":[\"docker-other.service\"],\"muted\":true}' http://127.0.0.1:9898/api/alerts/muted")
+        assert status == "200", body
+        text = machine.succeed(f"cat {folder}/settings.yaml")
+        assert "# mine" in text and "03:15" in text and "muted: [other]" in text, text
+
     with subtest("imports the folder as sysdeck.json says"):
         for unit in ["docker-idle", "docker-one", "docker-front", "docker-back", "docker-network-pair", "pair.target"]:
             machine.fail(f"systemctl is-active {unit}")

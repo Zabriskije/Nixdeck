@@ -22,7 +22,8 @@ test('an update is taken, and goes, from a row and from a container’s page', a
 	await caddy.click();
 	await own.getByRole('dialog').getByRole('button', { name: 'Update', exact: true }).click();
 	await expect(caddy).toHaveClass(/failed/);
-	await expect(own.getByRole('alert')).toContainText('caddy: Update failed');
+	// Pushover's toast comes too: the demo's never sends the alert of it.
+	await expect(own.getByRole('alert').filter({ hasText: 'caddy: Update failed' })).toBeVisible();
 
 	// A group's row takes its containers' updates.
 	await own.goto('/');

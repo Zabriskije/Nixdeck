@@ -14,7 +14,7 @@
 	import Input from '#lib/components/Input.svelte';
 	import Select from '#lib/components/Select.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
-	import { DoneIcon, TestIcon } from '#lib/icons.ts';
+	import { DoneIcon, LockIcon, TestIcon } from '#lib/icons.ts';
 	import { defaultName } from './names.ts';
 
 	let {
@@ -48,6 +48,8 @@
 	const name = $derived(typedName ?? (service ? defaultName(service, fields, names) : ''));
 	/** A secret the channel keeps, which an empty field leaves as it is. */
 	const kept = (key: string) => channel?.service === serviceID && !!channel?.secrets?.includes(key);
+	/** One of them that comes from a file of the user's, which the app does not change. */
+	const locked = (key: string) => kept(key) && !!channel?.locked?.includes(key);
 	const ready = $derived(
 		!!service &&
 			name.trim() !== '' &&
@@ -121,16 +123,20 @@
 			<label for="{f.key}-{id}">
 				{f.label}{#if f.optional}<span class="optional">Optional</span>{/if}
 			</label>
-			<Input
-				id="{f.key}-{id}"
-				type={f.secret ? 'password' : 'text'}
-				placeholder={f.secret && kept(f.key) ? 'Unchanged' : f.placeholder}
-				autocomplete="off"
-				spellcheck="false"
-				invalid={!!errorOf(f.key)}
-				value={fields[f.key] ?? ''}
-				oninput={(e) => ((fields = { ...fields, [f.key]: e.currentTarget.value }), changed())}
-			/>
+			{#if locked(f.key)}
+				<Input id="{f.key}-{id}" icon={LockIcon} value="Set in settings.yaml" disabled />
+			{:else}
+				<Input
+					id="{f.key}-{id}"
+					type={f.secret ? 'password' : 'text'}
+					placeholder={f.secret && kept(f.key) ? 'Unchanged' : f.placeholder}
+					autocomplete="off"
+					spellcheck="false"
+					invalid={!!errorOf(f.key)}
+					value={fields[f.key] ?? ''}
+					oninput={(e) => ((fields = { ...fields, [f.key]: e.currentTarget.value }), changed())}
+				/>
+			{/if}
 			{#if errorOf(f.key)}
 				<p class="field-error"><CodeText text={errorOf(f.key) ?? ''} /></p>
 			{:else if f.hint}
@@ -139,7 +145,9 @@
 		</div>
 	{/each}
 
-	{#if problem && !problem.field}<p class="error-text">{stopped}: {problem.error}</p>{/if}
+	{#if problem && !problem.field}<p class="error-text">
+			<CodeText text={`${stopped}: ${problem.error}`} />
+		</p>{/if}
 	{#if tested}<p class="description">Sent: check that it arrived.</p>{/if}
 
 	{#snippet extra()}

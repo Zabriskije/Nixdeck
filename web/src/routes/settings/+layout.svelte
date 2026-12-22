@@ -1,20 +1,37 @@
 <script lang="ts">
-	import type { Snippet } from 'svelte';
+	import { untrack, type Snippet } from 'svelte';
 	import { page } from '$app/state';
 	import Card from '#lib/components/Card.svelte';
 	import CardHead from '#lib/components/CardHead.svelte';
 	import SideNav from '#lib/components/SideNav.svelte';
 	import { AccountIcon, ImagesIcon, AlertsIcons, type IconComponent } from '#lib/icons.ts';
 	import { meta } from '#lib/meta.ts';
+	import { toasts } from '#lib/toasts.svelte.ts';
 
 	let { children }: { children: Snippet } = $props();
 
-	const sections: { href: string; title: string; icon: IconComponent }[] = [
+	/** problems: the states whose toasts are about the section, shown again when it opens. */
+	const sections: {
+		href: string;
+		title: string;
+		icon: IconComponent;
+		problems?: string[];
+	}[] = [
 		{ href: '/settings/account', title: 'Account', icon: AccountIcon },
-		{ href: '/settings/images', title: 'Images', icon: ImagesIcon },
-		{ href: '/settings/alerts', title: 'Alerts', icon: AlertsIcons }
+		{ href: '/settings/images', title: 'Images', icon: ImagesIcon, problems: ['settings'] },
+		{
+			href: '/settings/alerts',
+			title: 'Alerts',
+			icon: AlertsIcons,
+			problems: ['settings', 'channels']
+		}
 	];
 	const current = $derived(sections.find((s) => s.href === page.url.pathname));
+
+	$effect(() => {
+		const problems = current?.problems ?? [];
+		untrack(() => problems.forEach((state) => toasts.remind(state)));
+	});
 </script>
 
 {#snippet line(href: string)}

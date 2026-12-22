@@ -1,6 +1,7 @@
 <!-- A setting: its name, the control, and why it could not be saved. -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import CodeText from '#lib/components/CodeText.svelte';
 
 	let {
 		label,
@@ -26,7 +27,7 @@
 		<label for="setting-{id}">{label}</label>
 		{#if control !== 'before'}{@render children(`setting-${id}`)}{/if}
 	</div>
-	{#if error}<p class="error-text">Could not save it: {error}.</p>{/if}
+	{#if error}<p class="error-text"><CodeText text={`Could not save it: ${error}.`} /></p>{/if}
 </div>
 
 <style>

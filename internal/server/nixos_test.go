@@ -20,7 +20,7 @@ func send(t *testing.T, h http.Handler, method, target, body string) *httptest.R
 }
 
 func TestNixOff(t *testing.T) {
-	h := New(builtUI, &fakeUnits{}, nil, nil, nil, nil, nil, Nix{}, nil, nil)
+	h := New(builtUI, &fakeUnits{}, nil, nil, nil, nil, nil, Nix{}, nil, nil, nil)
 	for _, c := range []struct{ method, path string }{
 		{"GET", "/api/files"},
 		{"GET", "/api/folder"},
@@ -41,7 +41,7 @@ func TestConvert(t *testing.T) {
 	h := New(builtUI, &fakeUnits{}, nil, nil, nil, nil, nil, Nix{
 		Files: demo, Folder: demo, Check: demo, Rebuild: demo,
 		Compose: compose.Options{DataDir: "/srv", Backend: "docker"},
-	}, nil, nil)
+	}, nil, nil, nil)
 	rec := send(t, h, "POST", "/api/convert", `{"content":"services:\n  web:\n    image: nginx\n    volumes: [./html:/usr/share/nginx/html]\n","name":"site.nix"}`)
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `containers.site = {`) || !strings.Contains(rec.Body.String(), `/srv/site/html:/usr/share/nginx/html`) {
 		t.Errorf("POST /api/convert = %d %s", rec.Code, rec.Body.String())
@@ -57,7 +57,7 @@ func TestConvert(t *testing.T) {
 
 func TestFilesAndRebuild(t *testing.T) {
 	demo := nixos.NewDemo()
-	h := New(builtUI, &fakeUnits{}, nil, nil, nil, nil, nil, Nix{Files: demo, Folder: demo, Check: demo, Rebuild: demo}, nil, nil)
+	h := New(builtUI, &fakeUnits{}, nil, nil, nil, nil, nil, Nix{Files: demo, Folder: demo, Check: demo, Rebuild: demo}, nil, nil, nil)
 
 	if rec := send(t, h, "GET", "/api/files", ""); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"docker-caddy.service":"/home/demo/nixos/containers/caddy.nix"`) {
 		t.Errorf("GET /api/files = %d %s", rec.Code, rec.Body.String())
@@ -129,7 +129,7 @@ func TestRebuildRefuses(t *testing.T) {
 		{&nixos.UnmanagedError{File: "x.nix", Reason: nixos.UnmanagedNoGroup}, `{}`, http.StatusConflict, `"unmanaged":"noGroup"`},
 		{&nixos.DependentsError{File: "x.nix", Names: []string{"app"}}, `{}`, http.StatusConflict, `"dependents":["app"]`},
 	} {
-		h := New(builtUI, &fakeUnits{}, nil, nil, nil, nil, nil, Nix{Files: demo, Folder: fakeFolder{err: c.err}, Check: demo, Rebuild: demo}, nil, nil)
+		h := New(builtUI, &fakeUnits{}, nil, nil, nil, nil, nil, Nix{Files: demo, Folder: fakeFolder{err: c.err}, Check: demo, Rebuild: demo}, nil, nil, nil)
 		rec := send(t, h, "POST", "/api/rebuild", c.body)
 		if rec.Code != c.code || !strings.Contains(rec.Body.String(), c.want) {
 			t.Errorf("Apply fails with %v: %d %s, want %d with %s", c.err, rec.Code, rec.Body.String(), c.code, c.want)

@@ -2,7 +2,7 @@
 // Each part is taken once: later the front end asks, as the data may have changed. The dev server
 // sends the page without it, and then every part is asked for.
 
-import type { Point, Sample, SystemInfo, Unit, Updates } from './api.ts';
+import type { Point, Sample, SettingsState, SystemInfo, Unit, Updates } from './api.ts';
 import type { Auth } from './session.svelte.ts';
 
 type Initial = {
@@ -14,6 +14,7 @@ type Initial = {
 	updates?: Updates;
 	/** There, maybe empty, when the app has alerts. */
 	muted?: string[];
+	settings?: SettingsState;
 };
 
 const data: Partial<Initial> = read();

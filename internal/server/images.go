@@ -129,8 +129,7 @@ func setSchedule(imgs Images) http.HandlerFunc {
 		case errors.Is(err, images.ErrSchedule):
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		default:
-			slog.Error("keep the updates' schedule", "error", err)
-			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "it could not be kept"})
+			notKept(w, "the updates' schedule", err)
 		}
 	}
 }

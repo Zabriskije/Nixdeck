@@ -42,6 +42,19 @@ describe('toasts', () => {
 		expect(keys()).toEqual(['x']);
 	});
 
+	it("brings a state's toast closed back when reminded, if it lasts", () => {
+		toasts.hold('a', [t('x'), t('y')]);
+		toasts.close('x');
+		toasts.remind('b');
+		expect(keys()).toEqual(['y']);
+		toasts.remind('a');
+		expect(keys()).toEqual(['y', 'x']);
+		toasts.close('x');
+		toasts.hold('a', []);
+		toasts.remind('a');
+		expect(keys()).toEqual([]);
+	});
+
 	it("treats a state's toast pushed out as closed", () => {
 		toasts.hold('a', [t('x')]);
 		['1', '2', '3'].forEach((k) => toasts.say(t(k)));

@@ -313,8 +313,10 @@ in
         phone.urlFile = "/run/secrets/sysdeck-phone";
       };
       description = ''
-        Channels the alerts go to, by name, besides those added in the app. The app shows them
-        and sends to them, but does not change them.
+        Channels the alerts go to, by name, besides those added in the app or in its
+        `settings.yaml`. The app shows them and sends to them, but does not change them. In
+        `settings.yaml` a channel needs no rebuild, but its secret's file must be readable by
+        `user`: here root alone can read it.
       '';
     };
 

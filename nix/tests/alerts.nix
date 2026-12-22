@@ -1,5 +1,6 @@
 # A channel the configuration declares: its URL reaches the app as a credential, the API shows
-# the channel without it, and a test goes out through it to a webhook on the machine.
+# the channel without it, and a test goes out through it to a webhook on the machine. One in
+# settings.yaml, in the state folder as there is no folder of files, with its secret's file.
 self:
 { pkgs, ... }:
 let
@@ -32,6 +33,7 @@ in
       text = "generic://127.0.0.1:8080/hook?disabletls=yes&template=json&@Authorization=Bearer+s3cr3t-t0ken";
       mode = "0600";
     };
+    environment.etc.hook-authorization.text = "Bearer s3cr3t-t0ken";
     systemd.services.hook = {
       wantedBy = [ "multi-user.target" ];
       serviceConfig = {
@@ -73,5 +75,24 @@ in
             f"curl -s -o /dev/null -w '%{{http_code}}' -X DELETE {api}/alerts/channels/{channels[0]['id']}"
         )
         assert code == "404", code
+
+    with subtest("sends to a channel of settings.yaml, its secret read from its file"):
+        settings = "/var/lib/sysdeck/settings.yaml"
+        machine.succeed(f"test -f {settings}")
+        channel = {"service": "generic", "url": "http://127.0.0.1:8080/hook", "authorizationFile": "/etc/hook-authorization"}
+        # JSON is YAML.
+        text = json.dumps({"alerts": {"channels": {"mine": channel}}})
+        machine.succeed(f"echo '{text}' > {settings}")
+        machine.wait_until_succeeds(f"curl -sf {api}/alerts | grep -F '\"name\":\"mine\"'", timeout=20)
+        out = machine.succeed(f"curl -sf {api}/alerts")
+        assert "s3cr3t" not in out and "/etc/hook" not in out, out
+        mine = json.loads(out)["channels"][0]
+        assert mine["name"] == "mine" and mine["locked"] == ["authorization"], mine
+        code = machine.succeed(
+            "curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' "
+            + f"""-d '{{"id":"{mine["id"]}"}}' {api}/alerts/test"""
+        )
+        assert code == "200", code
+        machine.wait_until_succeeds("test $(wc -l < /var/lib/hook/bodies) -ge 2")
   '';
 }

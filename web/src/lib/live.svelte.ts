@@ -7,7 +7,9 @@ import { extend } from './history.ts';
 import { take } from './initial.ts';
 import { SignInIcon } from './icons.ts';
 import { muted } from './muted.svelte.ts';
+import { failedToast } from './problems.ts';
 import { session } from './session.svelte.ts';
+import { settings } from './settings.svelte.ts';
 import { toasts } from './toasts.svelte.ts';
 
 class Live {
@@ -19,6 +21,8 @@ class Live {
 	updates = $state.raw<Updates>({ checking: false, units: {} });
 	/** The first list arrived. */
 	ready = $state(false);
+	/** How many alerts failed since the page opened. */
+	failedAlerts = $state(0);
 
 	#source: EventSource | null = null;
 	#wanted = false;
@@ -67,6 +71,15 @@ class Live {
 		});
 		source.addEventListener('muted', (e) => {
 			muted.set(JSON.parse(e.data));
+		});
+		source.addEventListener('settings', (e) => {
+			settings.state = JSON.parse(e.data);
+		});
+		// It says so once, as it happens: its channel keeps why in the settings.
+		source.addEventListener('alertFailed', (e) => {
+			const f: { id: string; name: string; error: string } = JSON.parse(e.data);
+			this.failedAlerts++;
+			toasts.say(failedToast(f, f.error));
 		});
 		// Another browser signed in: shown until closed, as it may not be the user.
 		source.addEventListener('signIn', (e) => {
@@ -134,6 +147,7 @@ class Live {
 		this.updates = take('updates') ?? this.updates;
 		const off = take('muted');
 		if (off) muted.set(off);
+		settings.state = take('settings') ?? settings.state;
 		this.ready = true;
 	}
 
