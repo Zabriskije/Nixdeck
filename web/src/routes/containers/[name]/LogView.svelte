@@ -218,20 +218,22 @@
 						{#if copied === line.id}<span class="copied">COPIED</span>{/if}
 					</span>
 					{#if group}<span class="from">{line.from}</span>{/if}
-					<span class="text"
-						>{#each line.segments as s, i (i)}<span
+					<span class="text">
+						{#each line.segments as s, i (i)}<span
 								style:color={s.color}
 								class:bold={s.bold}
-								class:dim={s.dim}>{s.text}</span
-							>{/each}</span
-					>
+								class:dim={s.dim}
+							>
+								{s.text}
+							</span>{/each}
+					</span>
 				</div>
 			{/each}
 		</LogLines>
 		{#if !following}
-			<Button class="latest" floating onclick={() => (following = true)} label="Latest"
-				><LatestIcon /></Button
-			>
+			<Button class="latest" floating onclick={() => (following = true)} label="Latest">
+				<LatestIcon />
+			</Button>
 		{/if}
 	</div>
 </Card>

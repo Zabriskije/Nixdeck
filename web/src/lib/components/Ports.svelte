@@ -23,14 +23,18 @@
 </script>
 
 <!-- No space around: a line of text puts its own. -->
-{#snippet port(p: ShownPort)}{#if p.href}<Tooltip text="Open port {p.port}"
-			><a
+{#snippet port(p: ShownPort)}{#if p.href}<Tooltip text="Open port {p.port}">
+			<a
 				class={text ? 'text-action' : 'pill pill-text pill-action'}
 				href={p.href}
 				target="_blank"
-				rel="noopener noreferrer">{p.label}</a
-			></Tooltip
-		>{:else}<span class={text ? undefined : 'pill pill-text'}>{p.label}</span>{/if}{/snippet}
+				rel="noopener noreferrer"
+			>
+				{p.label}
+			</a>
+		</Tooltip>{:else}<span class={text ? undefined : 'pill pill-text'}>
+			{p.label}
+		</span>{/if}{/snippet}
 
 {#if ports.length}
 	<span class="ports" class:text>

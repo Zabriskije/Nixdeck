@@ -29,10 +29,9 @@
 
 <div class="card-head {className}" class:described={description}>
 	<div class="heading">
-		<svelte:element this={`h${level}`} class="title card-title" class:part={level === 4}
-			><Tooltip whole={title}><span class="trim-text ellipsis">{title}</span></Tooltip
-			></svelte:element
-		>
+		<svelte:element this={`h${level}`} class="title card-title" class:part={level === 4}>
+			<Tooltip whole={title}><span class="trim-text ellipsis">{title}</span></Tooltip>
+		</svelte:element>
 		{#if description}<div class="description">{@render description()}</div>{/if}
 	</div>
 	{@render children?.()}

@@ -317,9 +317,9 @@
 {#snippet fileLine(f: FolderFile)}
 	<FileDot file={f} count={!f.group} />
 	{@const m = mark(f.name)}
-	<Tooltip text={m && pendingText(m)}
-		><span class="ellipsis {m ? `pending-${m}` : ''}">{fileTitle(f.name)}</span></Tooltip
-	>{#if m}<span class="sr-only">{pendingText(m)}</span>{/if}
+	<Tooltip text={m && pendingText(m)}>
+		<span class="ellipsis {m ? `pending-${m}` : ''}">{fileTitle(f.name)}</span>
+	</Tooltip>{#if m}<span class="sr-only">{pendingText(m)}</span>{/if}
 	{#if f.group}<GroupMark file={f} />{/if}
 	<StateMark state={f.state} />
 	{@const notice = blocker(f)}
@@ -342,8 +342,10 @@
 				variant="primary"
 				disabled={!files.folder || busy || !!wrong || blocked || run?.state === 'running'}
 				onclick={apply}
-				label="Rebuild"><RebuildIcon /></Button
+				label="Rebuild"
 			>
+				<RebuildIcon />
+			</Button>
 		{/snippet}
 	</InfoCard>
 	{#if problem}<p class="error-text">{problem}</p>{/if}
@@ -372,9 +374,9 @@
 			{/snippet}
 			{#snippet tools()}
 				<Tooltip text="New file">
-					<Button size="square" onclick={() => (naming = true)} aria-label="New file"
-						><NewFileIcon /></Button
-					>
+					<Button size="square" onclick={() => (naming = true)} aria-label="New file">
+						<NewFileIcon />
+					</Button>
 				</Tooltip>
 			{/snippet}
 
@@ -399,16 +401,20 @@
 										size="square"
 										disabled={!pending(file.name)}
 										onclick={() => (restoring = true)}
-										aria-label="Discard the changes"><UndoIcon /></Button
+										aria-label="Discard the changes"
 									>
+										<UndoIcon />
+									</Button>
 								</Tooltip>
 								<Tooltip text="Delete the file">
 									<Button
 										size="square"
 										disabled={deleted(file.name) || created(file.name)}
 										onclick={() => (deleting = true)}
-										aria-label="Delete the file"><DeleteIcon /></Button
+										aria-label="Delete the file"
 									>
+										<DeleteIcon />
+									</Button>
 								</Tooltip>
 								<span id="state-label" class="sr-only">State</span>
 								<Select
@@ -442,8 +448,9 @@
 									disabled={converting}
 									onclick={() => convert(file.name)}
 									label="Convert to Nix"
-									>{#if converting}<Spinner />{:else}<ConvertIcon />{/if}</Button
 								>
+									{#if converting}<Spinner />{:else}<ConvertIcon />{/if}
+								</Button>
 							{/if}
 						{/if}
 						<Rebuild bind:run bind:closed={outputClosed} />

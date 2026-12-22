@@ -66,13 +66,13 @@
 {#snippet actions()}
 	<span class="theme"><ThemeButton /></span>
 	{#if files.paths}
-		<span class="stacks"
-			><Tooltip text="Stacks">
+		<span class="stacks">
+			<Tooltip text="Stacks">
 				<Button href="/stacks" variant="ghost" size="square" aria-label="Stacks">
 					<span class="glyph"><StackIcon /></span>
 				</Button>
-			</Tooltip></span
-		>
+			</Tooltip>
+		</span>
 	{/if}
 	<Tooltip text="Settings">
 		<Button href="/settings" variant="ghost" size="square" aria-label="Settings">

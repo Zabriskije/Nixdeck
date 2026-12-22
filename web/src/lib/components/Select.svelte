@@ -80,13 +80,13 @@
 	{#if option && value !== null}<span class="option">{@render option(value)}</span>{:else if fit}
 		<!-- Every label in one place, only the chosen one seen: the widest sets the width. The others
 		     are drawn by CSS, so the button's text is the chosen one's alone. -->
-		<span class="labels"
-			><span>{label}</span>{#each options as [v, text] (v)}{#if v !== value}<span
+		<span class="labels">
+			<span>{label}</span>{#each options as [v, text] (v)}{#if v !== value}<span
 						class="hidden"
 						aria-hidden="true"
 						data-label={text}
-					></span>{/if}{/each}</span
-		>
+					></span>{/if}{/each}
+		</span>
 	{:else}<span class="ellipsis">{label}</span>{/if}
 	<Caret />
 </button>
@@ -112,9 +112,9 @@
 			onclick={() => pick(v)}
 		>
 			{#if option}<span class="option">{@render option(v)}</span>{:else}{text}{/if}
-			<span class="check"
-				>{#if v === value}<SelectedIcon />{/if}</span
-			>
+			<span class="check">
+				{#if v === value}<SelectedIcon />{/if}
+			</span>
 		</button>
 	{/each}
 </div>

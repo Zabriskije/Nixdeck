@@ -90,8 +90,10 @@ it in view; once it ends, it can be closed. -->
 				size="square"
 				floating
 				aria-label="Close"
-				onclick={() => (closed = true)}><CloseIcon /></Button
+				onclick={() => (closed = true)}
 			>
+				<CloseIcon />
+			</Button>
 		{/if}
 	</div>
 {/if}

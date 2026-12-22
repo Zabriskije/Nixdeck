@@ -119,16 +119,18 @@
 									<span
 										class="action-icon"
 										role="img"
-										aria-label="Managed in the NixOS configuration"><LockIcon /></span
+										aria-label="Managed in the NixOS configuration"
 									>
+										<LockIcon />
+									</span>
 								</Tooltip>
 							{:else}
 								<Menu label="Open menu for {c.name}">
 									{#snippet trigger()}<MenuIcon />{/snippet}
 									<MenuItem icon={EditIcon} onclick={() => edit(c)}>Edit</MenuItem>
-									<MenuItem icon={DeleteIcon} onclick={() => ((deleting = c), (asking = true))}
-										>Delete</MenuItem
-									>
+									<MenuItem icon={DeleteIcon} onclick={() => ((deleting = c), (asking = true))}>
+										Delete
+									</MenuItem>
 								</Menu>
 							{/if}
 						</td>

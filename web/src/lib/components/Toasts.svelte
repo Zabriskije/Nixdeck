@@ -21,19 +21,21 @@
 		{@const Icon = toast.icon ?? WarnIcon}
 		<div class="popover toast" role={toast.kind === 'error' ? 'alert' : 'status'}>
 			<span class="icon-line {toast.kind}"><Icon /></span>
-			<span class="text"
-				><CodeText text={toast.text} />
-				{#if toast.link}<a href={toast.link.href} onclick={() => toasts.close(toast.key)}
-						>{toast.link.text}</a
-					>{/if}</span
-			>
+			<span class="text">
+				<CodeText text={toast.text} />
+				{#if toast.link}<a href={toast.link.href} onclick={() => toasts.close(toast.key)}>
+						{toast.link.text}
+					</a>{/if}
+			</span>
 			<Button
 				variant="ghost"
 				size="small-square"
 				class="close"
 				aria-label="Close"
-				onclick={() => toasts.close(toast.key)}><CloseIcon /></Button
+				onclick={() => toasts.close(toast.key)}
 			>
+				<CloseIcon />
+			</Button>
 		</div>
 	{/each}
 </div>

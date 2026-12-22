@@ -105,37 +105,39 @@
 <Card class="info-card {wrap ? 'wrap' : ''} {folded ? 'folded' : ''}">
 	<div class="main" bind:this={main}>
 		<svelte:element this={`h${level}`} class="heading card-title" bind:this={heading}>
-			{#if lead}{@render lead()}{/if}<span class="title"
-				><Tooltip whole={title} text={pending && pendingText(pending)}
-					><span class="trim-text-x ellipsis {pending ? `pending-${pending}` : ''}">{title}</span
-					></Tooltip
-				></span
-			>{#if pending}<span class="sr-only">{pendingText(pending)}</span
-				>{/if}{#if after}{@render after()}{/if}
+			{#if lead}{@render lead()}{/if}<span class="title">
+				<Tooltip whole={title} text={pending && pendingText(pending)}>
+					<span class="trim-text-x ellipsis {pending ? `pending-${pending}` : ''}">{title}</span>
+				</Tooltip>
+			</span>{#if pending}<span class="sr-only">
+					{pendingText(pending)}
+				</span>{/if}{#if after}{@render after()}{/if}
 		</svelte:element>
 		<div class="details">
 			<div class="row">
 				{#each facts as fact (fact.icon)}
-					<span class="fact {fact.tone ?? ''}"
-						><span class="separator"></span>{#if fact.body}<span class="body"
-								><Tooltip text={fact.label}
-									><span class="fact-icon" role="img" aria-label={fact.label ?? fact.value}
-										><fact.icon /></span
-									></Tooltip
-								><span class="content">{@render fact.body()}</span></span
-							>{:else}<Tooltip
+					<span class="fact {fact.tone ?? ''}">
+						<span class="separator"></span>{#if fact.body}<span class="body">
+								<Tooltip text={fact.label}>
+									<span class="fact-icon" role="img" aria-label={fact.label ?? fact.value}>
+										<fact.icon />
+									</span>
+								</Tooltip><span class="content">{@render fact.body()}</span>
+							</span>{:else}<Tooltip
 								text={fact.label}
 								whole={fact.label ? `${fact.label}: ${fact.value}` : fact.value}
-								>{#if fact.onclick}<button
+							>
+								{#if fact.onclick}<button
 										type="button"
 										class="body text-action"
 										onclick={fact.onclick}
-										><fact.icon /><span class="ellipsis">{fact.value}</span></button
-									>{:else}<span class="body"
-										><fact.icon /><span class="ellipsis">{fact.value}</span></span
-									>{/if}</Tooltip
-							>{/if}</span
-					>
+									>
+										<fact.icon /><span class="ellipsis">{fact.value}</span>
+									</button>{:else}<span class="body">
+										<fact.icon /><span class="ellipsis">{fact.value}</span>
+									</span>{/if}
+							</Tooltip>{/if}
+					</span>
 				{/each}
 			</div>
 			{#if shown.length}<div class="notices">

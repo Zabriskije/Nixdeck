@@ -23,9 +23,9 @@
 		}}
 	>
 		{#key theme.current}
-			<span class="theme-icon" class:picked class:system={theme.current === 'system'}
-				><ThemeIcon /></span
-			>
+			<span class="theme-icon" class:picked class:system={theme.current === 'system'}>
+				<ThemeIcon />
+			</span>
 		{/key}
 	</Button>
 </Tooltip>

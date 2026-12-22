@@ -128,10 +128,9 @@
 				{#each list ?? [] as s (s.id)}
 					<tr>
 						<td>
-							<span class="name"
-								>{s.browser}{#if s.current}<span class="pill pill-text">This browser</span
-									>{/if}</span
-							>
+							<span class="name">
+								{s.browser}{#if s.current}<span class="pill pill-text">This browser</span>{/if}
+							</span>
 						</td>
 						<td>{s.ip}</td>
 						<td>{day(s.created)}</td>

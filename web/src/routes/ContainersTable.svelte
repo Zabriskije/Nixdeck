@@ -304,12 +304,12 @@
 	{@const reason = unknownWhy(units)}
 	{@const use = reason === 'engine' ? undefined : given}
 	{@const bars = !live.stats?.engines?.length}
-	<td class="col-cpu"
-		>{#if use}<Meter value={use.cpu} widest={widest.cpu} />{:else}{@render missing(
+	<td class="col-cpu">
+		{#if use}<Meter value={use.cpu} widest={widest.cpu} />{:else}{@render missing(
 				reason,
 				bars ? widest.cpu : undefined
-			)}{/if}</td
-	>
+			)}{/if}
+	</td>
 	<td class="col-memory">
 		{#if use}
 			<Meter
@@ -401,9 +401,9 @@
 							<td class="col-actions actions-cell">
 								<span class="off-actions">
 									<Tooltip text="Edit">
-										<Button {href} variant="ghost" size="small-square" aria-label="Edit"
-											><EditIcon /></Button
-										>
+										<Button {href} variant="ghost" size="small-square" aria-label="Edit">
+											<EditIcon />
+										</Button>
 									</Tooltip>
 								</span>
 							</td>
@@ -433,8 +433,10 @@
 												? `Hide ${name}’s containers`
 												: `Show ${name}’s containers`}
 											aria-expanded={isOpen}
-											onclick={() => toggle(row.unit.name)}><Caret /></Button
+											onclick={() => toggle(row.unit.name)}
 										>
+											<Caret />
+										</Button>
 									</Tooltip>
 								</span>
 							</td>

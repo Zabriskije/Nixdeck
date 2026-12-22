@@ -118,9 +118,9 @@
 
 	{#each service?.fields ?? [] as f (`${serviceID}-${f.key}`)}
 		<div class="field">
-			<label for="{f.key}-{id}"
-				>{f.label}{#if f.optional}<span class="optional">Optional</span>{/if}</label
-			>
+			<label for="{f.key}-{id}">
+				{f.label}{#if f.optional}<span class="optional">Optional</span>{/if}
+			</label>
 			<Input
 				id="{f.key}-{id}"
 				type={f.secret ? 'password' : 'text'}

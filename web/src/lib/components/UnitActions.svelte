@@ -70,8 +70,10 @@
 		icon={Icon}
 		disabled={pending.has(unit.name)}
 		busy={pending.get(unit.name) === what}
-		onclick={() => run(unit.name, what)}>{name}</MenuItem
+		onclick={() => run(unit.name, what)}
 	>
+		{name}
+	</MenuItem>
 {/snippet}
 
 <div class="actions" class:fold>
@@ -92,8 +94,10 @@
 					size="small-square"
 					aria-label={alerts.label}
 					disabled={alerts.disabled}
-					onclick={() => muted.toggle(unit.name, containers)}><alerts.icon /></Button
+					onclick={() => muted.toggle(unit.name, containers)}
 				>
+					<alerts.icon />
+				</Button>
 			</Tooltip>
 			<!-- Without a file, still there, so the rows' buttons stay in line. -->
 			<Tooltip text={file ? 'Edit' : 'Not in the stacks folder'}>
@@ -102,8 +106,10 @@
 					size="small-square"
 					aria-label="Edit"
 					href={file ? stacksPath(file.name) : undefined}
-					disabled={!file}><EditIcon /></Button
+					disabled={!file}
 				>
+					<EditIcon />
+				</Button>
 			</Tooltip>
 		</span>
 	</span>
@@ -121,8 +127,10 @@
 				<MenuItem
 					icon={alerts.icon}
 					disabled={alerts.disabled}
-					onclick={() => muted.toggle(unit.name, containers)}>{alerts.label}</MenuItem
+					onclick={() => muted.toggle(unit.name, containers)}
 				>
+					{alerts.label}
+				</MenuItem>
 				{#if file}
 					<MenuItem icon={EditIcon} href={stacksPath(file.name)}>Edit</MenuItem>
 				{/if}

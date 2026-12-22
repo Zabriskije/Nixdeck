@@ -126,8 +126,10 @@
 		id="tooltip-{id}"
 		role="tooltip"
 		popover="manual"
-		style:position-anchor="--tooltip-{id}"><CodeText text={shown ?? text ?? ''} /></span
+		style:position-anchor="--tooltip-{id}"
 	>
+		<CodeText text={shown ?? text ?? ''} />
+	</span>
 {:else}
 	{@render children()}
 {/if}
