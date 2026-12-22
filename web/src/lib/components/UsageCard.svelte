@@ -57,8 +57,7 @@
 	<div class="stats" bind:this={grid} bind:clientWidth={width} style:--columns={layout.columns}>
 		{#each stats as stat, i (stat.label)}
 			<div
-				class="stat"
-				class:row-start={layout.cells[i]?.start}
+				class={['stat', { 'row-start': layout.cells[i]?.start }]}
 				style:grid-column="span {layout.cells[i]?.span ?? 1}"
 			>
 				<span class="head">

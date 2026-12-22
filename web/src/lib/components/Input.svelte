@@ -30,13 +30,7 @@
 	}: Props = $props();
 </script>
 
-<div
-	class="input {className}"
-	class:fit={fit || chars}
-	class:chars
-	class:with-icon={Icon}
-	class:with-end={end}
->
+<div class={['input', className, { fit: fit || chars, chars, 'with-icon': Icon, 'with-end': end }]}>
 	<!-- As wide as that many digits in the field's own font, its padding and borders around. -->
 	{#if chars}<span class="sizer" aria-hidden="true">{'0'.repeat(chars)}</span>{/if}
 	{#if Icon}<span class="start"><Icon /></span>{/if}

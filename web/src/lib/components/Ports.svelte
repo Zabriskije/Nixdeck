@@ -37,7 +37,7 @@
 		</span>{/if}{/snippet}
 
 {#if ports.length}
-	<span class="ports" class:text>
+	<span class={['ports', { text }]}>
 		{#each shown as p, i (p.port)}{text && i ? ', ' : ''}{@render port(p)}{/each}
 		{#if rest.length}
 			<Menu pill label="More ports" tip="More ports">

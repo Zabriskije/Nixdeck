@@ -28,7 +28,7 @@
 </script>
 
 {#snippet daily(key: 'update' | 'prune', label: string)}
-	{@const d: Daily | undefined = schedule?.[key]}
+	{const d: Daily | undefined = $derived(schedule?.[key])}
 	<Setting {label} control="before" error={errorOf(`${key}.on`)}>
 		{#snippet children(id)}
 			<Switch

@@ -301,9 +301,9 @@
 <!-- The numbers' cells, of a row's containers: none at all when their engine does not answer,
      running or not; and no empty bars in any row while an engine does not answer. -->
 {#snippet numbers(given: Usage | undefined, units: Unit[] = [])}
-	{@const reason = unknownWhy(units)}
-	{@const use = reason === 'engine' ? undefined : given}
-	{@const bars = !live.stats?.engines?.length}
+	{const reason = $derived(unknownWhy(units))}
+	{const use = $derived(reason === 'engine' ? undefined : given)}
+	{const bars = $derived(!live.stats?.engines?.length)}
 	<td class="col-cpu">
 		{#if use}<Meter value={use.cpu} widest={widest.cpu} />{:else}{@render missing(
 				reason,
@@ -388,7 +388,7 @@
 			<tbody>
 				{#each rows as row (rowKey(row))}
 					{#if row.kind === 'off'}
-						{@const href = stacksPath(row.file.name)}
+						{const href = $derived(stacksPath(row.file.name))}
 						<tr class="idle" onclick={(e) => open(e, href)}>
 							<td class="col-name">
 								<span class="name">
@@ -409,11 +409,11 @@
 							</td>
 						</tr>
 					{:else if row.kind === 'group'}
-						{@const href = groupPath(row.unit.name, live.units.values())}
-						{@const name = groupName(row.unit.name)}
-						{@const isOpen = opened.has(row.unit.name)}
+						{const href = $derived(groupPath(row.unit.name, live.units.values()))}
+						{const name = $derived(groupName(row.unit.name))}
+						{const isOpen = $derived(opened.has(row.unit.name))}
 						<tr
-							class:idle={!row.members.some((u) => u.active === 'active')}
+							class={{ idle: !row.members.some((u) => u.active === 'active') }}
 							onclick={(e) => open(e, href)}
 						>
 							<td class="col-name">
@@ -444,12 +444,11 @@
 							<td class="col-actions actions-cell"><UnitActions unit={row.unit} fold /></td>
 						</tr>
 					{:else}
-						{@const unit = row.unit}
-						{@const state = unitState(unit)}
-						{@const href = detailPath(unit, live.units.values())}
+						{const unit = $derived(row.unit)}
+						{const state = $derived(unitState(unit))}
+						{const href = $derived(detailPath(unit, live.units.values()))}
 						<tr
-							class:idle={state === 'idle'}
-							class:member={row.member}
+							class={{ idle: state === 'idle', member: row.member }}
 							onclick={(e) => open(e, href)}
 						>
 							<td class="col-name">

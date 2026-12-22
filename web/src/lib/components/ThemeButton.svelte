@@ -23,7 +23,7 @@
 		}}
 	>
 		{#key theme.current}
-			<span class="theme-icon" class:picked class:system={theme.current === 'system'}>
+			<span class={['theme-icon', { picked, system: theme.current === 'system' }]}>
 				<ThemeIcon />
 			</span>
 		{/key}

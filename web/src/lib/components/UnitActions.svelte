@@ -76,7 +76,7 @@
 	</MenuItem>
 {/snippet}
 
-<div class="actions" class:fold>
+<div class={['actions', { fold }]}>
 	<span class="buttons">
 		<span class="group">
 			{#if running}

@@ -67,8 +67,7 @@
 <button
 	bind:this={trigger}
 	type="button"
-	class="trigger"
-	class:fit
+	class={['trigger', { fit }]}
 	{id}
 	{disabled}
 	aria-labelledby={labelledby}

@@ -52,7 +52,7 @@
 </script>
 
 {#snippet threshold(key: Key, label: string, unit: string, most: number)}
-	{@const t: Threshold | undefined = events[key]}
+	{const t: Threshold | undefined = $derived(events[key])}
 	<div class="threshold">
 		<Setting {label} control="before" error={errorOf(`${key}.on`)}>
 			{#snippet children(id)}

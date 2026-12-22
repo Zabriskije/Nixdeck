@@ -42,10 +42,7 @@
 {#if href}
 	<a
 		{href}
-		class="button {variant} {size} {className}"
-		class:floating
-		class:failed
-		class:warned
+		class={['button', variant, size, className, { floating, failed, warned }]}
 		aria-label={rest['aria-label']}
 	>
 		{@render content()}
@@ -53,10 +50,7 @@
 {:else}
 	<button
 		{type}
-		class="button {variant} {size} {className}"
-		class:floating
-		class:failed
-		class:warned
+		class={['button', variant, size, className, { floating, failed, warned }]}
 		{...rest}
 	>
 		{@render content()}

@@ -18,7 +18,7 @@
 <div bind:this={box} class="toasts" popover="manual">
 	<!-- The newest on top. -->
 	{#each toasts.shown.toReversed() as toast (toast.key)}
-		{@const Icon = toast.icon ?? WarnIcon}
+		{const Icon = $derived(toast.icon ?? WarnIcon)}
 		<div class="popover toast" role={toast.kind === 'error' ? 'alert' : 'status'}>
 			<span class="icon-line {toast.kind}"><Icon /></span>
 			<span class="text">

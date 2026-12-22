@@ -316,20 +316,20 @@
 <!-- A file as the list and the choice on a narrow screen show it. -->
 {#snippet fileLine(f: FolderFile)}
 	<FileDot file={f} count={!f.group} />
-	{@const m = mark(f.name)}
+	{const m = $derived(mark(f.name))}
 	<Tooltip text={m && pendingText(m)}>
 		<span class="ellipsis {m ? `pending-${m}` : ''}">{fileTitle(f.name)}</span>
 	</Tooltip>{#if m}<span class="sr-only">{pendingText(m)}</span>{/if}
 	{#if f.group}<GroupMark file={f} />{/if}
 	<StateMark state={f.state} />
-	{@const notice = blocker(f)}
+	{const notice = $derived(blocker(f))}
 	{#if notice}
 		<Notice text={notice} />
 	{/if}
 {/snippet}
 
 {#snippet fileChoice(name: string)}
-	{@const f = list.find((x) => x.name === name)}
+	{const f = $derived(list.find((x) => x.name === name))}
 	{#if f}{@render fileLine(f)}{/if}
 {/snippet}
 

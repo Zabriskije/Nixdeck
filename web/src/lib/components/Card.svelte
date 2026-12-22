@@ -18,7 +18,7 @@
 	} = $props();
 </script>
 
-<section class="card {padding} {className}" class:sections {...rest}>
+<section class={['card', padding, className, { sections }]} {...rest}>
 	{@render children()}
 </section>
 

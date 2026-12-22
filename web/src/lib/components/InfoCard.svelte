@@ -142,7 +142,7 @@
 			</div>
 			{#if shown.length}<div class="notices">
 					{#each shown as notice (notice.text)}
-						{@const Icon = noticeIcons[notice.tone]}
+						{const Icon = $derived(noticeIcons[notice.tone])}
 						<p class="notice {notice.tone}"><Icon /><span><CodeText text={notice.text} /></span></p>
 					{/each}
 				</div>{/if}

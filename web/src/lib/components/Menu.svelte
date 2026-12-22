@@ -48,8 +48,7 @@
 	{/if}
 </Tooltip>
 <div
-	class="menu popover dropdown"
-	class:start={pill}
+	class={['menu popover dropdown', { start: pill }]}
 	id="menu-{id}"
 	popover="auto"
 	style:position-anchor="--menu-{id}"

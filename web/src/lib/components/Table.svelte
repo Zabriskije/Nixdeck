@@ -23,7 +23,7 @@
 	} = $props();
 </script>
 
-<div class="frame" class:sortable>
+<div class={['frame', { sortable }]}>
 	<table class={className}>
 		{@render children()}
 	</table>

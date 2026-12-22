@@ -225,8 +225,7 @@
 </script>
 
 <div
-	class="chart"
-	class:alone={!stack.length}
+	class={['chart', { alone: !stack.length }]}
 	bind:this={box}
 	{onpointermove}
 	{onpointerleave}
@@ -237,14 +236,14 @@
 >
 	<svg viewBox="0 0 {width} {height}" preserveAspectRatio="none" aria-hidden="true">
 		{#each drawn as s, n (n)}
-			<path class="area" class:part={n >= series.length} d={s.area} fill={s.color} />
+			<path class={['area', { part: n >= series.length }]} d={s.area} fill={s.color} />
 			<path class="line" d={s.line} stroke={s.color} />
 		{/each}
 	</svg>
 	{#if index !== undefined}
 		<span class="cursor" style:left={pct(times[index])} style:anchor-name="--chart-{id}"></span>
 		{#each series as s (s.label)}
-			{@const v = s.values[index]}
+			{const v = $derived(s.values[index])}
 			{#if v !== undefined}
 				<span
 					class="dot"
@@ -254,7 +253,7 @@
 				></span>
 			{/if}
 		{/each}
-		{@const top = whole?.values[index]}
+		{const top = $derived(whole?.values[index])}
 		{#if top !== undefined}
 			<span
 				class="dot"
@@ -268,7 +267,7 @@
 		{#if index !== undefined}
 			<span class="when">{time(times[index])}</span>
 			{#each series as s (s.label)}
-				{@const v = s.values[index]}
+				{const v = $derived(s.values[index])}
 				<span class="row">
 					<span class="swatch area" style:--swatch={s.color}></span>
 					<span class="label">{s.label}</span>
@@ -278,7 +277,7 @@
 			{#if parts.length}
 				<span class="parts">
 					{#if whole}
-						{@const v = whole.values[index]}
+						{const v = $derived(whole.values[index])}
 						<span class="row">
 							<span class="swatch part" style:--swatch={whole.color}></span>
 							<span class="label">{whole.label}</span>
@@ -287,8 +286,8 @@
 					{/if}
 					{#each parts as p (p.label)}
 						<span class="row">
-							<span class="swatch" class:blank={!p.color} style:--swatch={p.color}></span>
-							<span class="label" class:failed={p.failed}>{p.label}</span>
+							<span class={['swatch', { blank: !p.color }]} style:--swatch={p.color}></span>
+							<span class={['label', { failed: p.failed }]}>{p.label}</span>
 							{#if p.value === undefined}
 								<span class="value label">{none}</span>
 							{:else}

@@ -14,7 +14,7 @@
 	}: { value: number; label?: string; widest?: string; idle?: boolean } = $props();
 </script>
 
-<div class="meter" class:idle>
+<div class={['meter', { idle }]}>
 	<span class="label">
 		<span>{label ?? percent(value)}</span>
 		{#if widest}<span class="sizer" aria-hidden="true">{widest}</span>{/if}

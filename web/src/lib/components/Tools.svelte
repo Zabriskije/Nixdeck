@@ -14,7 +14,7 @@
 	} = $props();
 </script>
 
-<div class="tools {className}" class:reverse>{@render children()}</div>
+<div class={['tools', className, { reverse }]}>{@render children()}</div>
 
 <style>
 	.tools {

@@ -214,15 +214,14 @@
 					onclick={() => onclick(line)}
 				>
 					<span class="time">
-						<span class:gone={copied === line.id}>{time(line.t)}</span>
+						<span class={{ gone: copied === line.id }}>{time(line.t)}</span>
 						{#if copied === line.id}<span class="copied">COPIED</span>{/if}
 					</span>
 					{#if group}<span class="from">{line.from}</span>{/if}
 					<span class="text">
 						{#each line.segments as s, i (i)}<span
 								style:color={s.color}
-								class:bold={s.bold}
-								class:dim={s.dim}
+								class={{ bold: s.bold, dim: s.dim }}
 							>
 								{s.text}
 							</span>{/each}

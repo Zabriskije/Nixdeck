@@ -18,7 +18,7 @@
 </script>
 
 {#snippet line(href: string)}
-	{@const section = sections.find((s) => s.href === href)}
+	{const section = $derived(sections.find((s) => s.href === href))}
 	{#if section}<section.icon /><span>{section.title}</span>{/if}
 {/snippet}
 

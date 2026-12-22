@@ -13,7 +13,7 @@
 </script>
 
 <!-- The loading glyph, which moves by itself; sized by the font like every icon. -->
-<span class="spinner" class:placeholder role="status" aria-label="Loading"><LoadingIcon /></span>
+<span class={['spinner', { placeholder }]} role="status" aria-label="Loading"><LoadingIcon /></span>
 
 <style>
 	.spinner {

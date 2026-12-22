@@ -9,7 +9,7 @@
 	} = $props();
 </script>
 
-<span class="dot" class:hollow style:--dot="var(--color-{state})"></span>
+<span class={['dot', { hollow }]} style:--dot="var(--color-{state})"></span>
 
 <style>
 	.dot {
