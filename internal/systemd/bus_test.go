@@ -21,6 +21,8 @@ func TestToChange(t *testing.T) {
 	}{
 		{"known service let go of", dbus.Signal{Name: managerIface + ".UnitRemoved", Body: []any{"docker-caddy.service", path}},
 			Change{}, false},
+		{"known service loaded", dbus.Signal{Name: managerIface + ".UnitNew", Body: []any{"docker-caddy.service", path}},
+			Change{}, false},
 		{"other service new", dbus.Signal{Name: managerIface + ".UnitNew", Body: []any{"sshd.service", path}},
 			Change{}, false},
 		{"other service changed", dbus.Signal{

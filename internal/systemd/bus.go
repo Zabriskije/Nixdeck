@@ -188,7 +188,8 @@ func (b *Bus) Watch(ctx context.Context) (<-chan Change, error) {
 
 // toChange turns a signal into the change it means, if it means one for a known service.
 // UnitRemoved means none: a stopped service systemd lets go of was already reported stopped, and
-// stays in the list.
+// stays in the list. Neither does UnitNew: a service that starts also changes its properties, and
+// reading a stopped one loads it, which sends UnitNew again, without end.
 func toChange(ctx context.Context, conn *dbus.Conn, s *dbus.Signal, known map[string]bool) (Change, bool) {
 	switch s.Name {
 	case "org.freedesktop.DBus.Properties.PropertiesChanged":
@@ -201,16 +202,6 @@ func toChange(ctx context.Context, conn *dbus.Conn, s *dbus.Signal, known map[st
 			return Change{}, false // let go of between the signal and the read
 		}
 		return Change{Unit: u}, true
-	case managerIface + ".UnitNew":
-		name, path, ok := idAndPath(s.Body)
-		if !ok || !known[name] {
-			return Change{}, false
-		}
-		u, err := unit(ctx, conn, path)
-		if err != nil {
-			return Change{}, false
-		}
-		return Change{Unit: u}, true
 	case managerIface + ".Reloading":
 		// Sent with true as the reload starts and false once it is done.
 		if len(s.Body) == 1 && s.Body[0] == false {
@@ -218,16 +209,6 @@ func toChange(ctx context.Context, conn *dbus.Conn, s *dbus.Signal, known map[st
 		}
 	}
 	return Change{}, false
-}
-
-// idAndPath reads the (s id, o path) body of UnitNew.
-func idAndPath(body []any) (string, dbus.ObjectPath, bool) {
-	if len(body) != 2 {
-		return "", "", false
-	}
-	id, ok1 := body[0].(string)
-	path, ok2 := body[1].(dbus.ObjectPath)
-	return id, path, ok1 && ok2
 }
 
 // methods are the Manager's calls for each action.

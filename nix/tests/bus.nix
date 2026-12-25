@@ -92,6 +92,11 @@ in
     with subtest("sends the list first"):
         wait_event("snapshot", "docker-ticker.service", "active")
 
+    # Reading a stopped service systemd let go of loads it, which must not lead to reading it again.
+    with subtest("leaves a stopped container alone"):
+        machine.sleep(5)
+        machine.fail("grep -A1 '^event: unit$' /tmp/events | grep -q docker-idle")
+
     with subtest("follows a stop and a start, and nothing else"):
         machine.succeed("systemd-run --unit=fresh sleep 600")
         machine.succeed("systemctl stop docker-ticker.service")
@@ -114,6 +119,7 @@ in
         )
         assert act("docker-idle.service", "start") == "202"
         machine.wait_until_succeeds("systemctl is-active docker-idle.service", timeout=60)
+        wait_event("unit", "docker-idle.service", "active")
 
     with subtest("streams a container's log, and no other service's"):
         out = machine.succeed(
