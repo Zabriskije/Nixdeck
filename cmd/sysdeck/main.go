@@ -33,6 +33,19 @@ import (
 	"github.com/zabriskije/sysdeck/internal/ui"
 )
 
+const defaultListen = "127.0.0.1:9898"
+
+// help leaves out the flags only the NixOS module sets: nobody types them.
+const help = meta.Name + ` is configured in your NixOS flake.
+
+Commands:
+  sysdeck hash-password    Create a password hash for your flake
+  sysdeck -demo            Try the app with sample data
+
+Options:
+  -listen    Address and port (default ` + defaultListen + `)
+`
+
 func main() {
 	if len(os.Args) > 1 && os.Args[1] == "hash-password" {
 		if err := hashPassword(); err != nil {
@@ -42,34 +55,30 @@ func main() {
 		return
 	}
 
-	listen := flag.String("listen", "127.0.0.1:9898", "address to listen on")
-	demo := flag.Bool("demo", false, "show made-up containers instead of the system's (no systemd needed)")
-	demoEngine := flag.String("demo-engine", "", "with -demo, Docker does not answer: stopped, denied or failed (for tests)")
-	units := flag.String("containers", "", "the containers' services, comma separated (docker-caddy.service,...); the NixOS module sets it")
-	needs := flag.String("needs", "", "what each container's service needs, comma separated (docker-app.service=docker-db.service+docker-redis.service,...); the NixOS module sets it")
-	imageList := flag.String("images", "", "each container's image, comma separated (docker-caddy.service=caddy:2,...), kept by a prune and checked for updates; the NixOS module sets it")
-	built := flag.String("built", "", "the containers whose image Nix builds, comma separated, which a rebuild updates, not a pull; the NixOS module sets it")
-	logins := flag.String("logins", "", "the registries' logins, comma separated (ghcr.io=user=file,...), the file holding the password or token; the NixOS module sets it")
-	alertChannels := flag.String("alert-channels", "", "the channels alerts go to that the configuration declares, comma separated (phone=file,...), the file holding the Shoutrrr URL; the NixOS module sets it")
-	groups := flag.String("groups", "", "the groups' targets, comma separated, which the app may start, stop and restart; the NixOS module sets it")
-	authMode := flag.String("auth", "password", "`password` to sign in with one, proxy through the one in front (-proxy-header), or none: anyone who reaches the app has full control of the containers")
-	passwordFile := flag.String("password-file", "", "`file` with the password's hash, as hash-password prints it; empty: chosen in the browser")
-	proxyHeader := flag.String("proxy-header", "Remote-User", "with -auth proxy, the `header` the proxy names the signed-in user in, believed only from -trusted-proxies")
-	proxyUsers := flag.String("proxy-users", "", "with -auth proxy, the users let in, comma separated; empty: anyone the proxy lets through")
-	proxyLogout := flag.String("proxy-logout", "", "with -auth proxy, the `URL` of the proxy's page to sign out")
-	trusted := flag.String("trusted-proxies", "127.0.0.1,::1", "the proxies in front, comma separated addresses and networks (172.17.0.0/16): only from them is X-Forwarded-For believed")
-	stacksDir := flag.String("stacks-dir", "", "`folder` of the containers' Nix files the app may edit and apply, from where the flake's copy in the store starts; empty: none (the NixOS module sets it)")
-	files := flag.String("files", "", "`file` naming each editable container's Nix file, a JSON object from service to file; the NixOS module writes it")
-	flake := flag.String("flake", "", "`folder` of the flake the system is built from, which -stacks-dir and -files are in")
-	dataDir := flag.String("data-dir", "/srv", "`folder` a Compose file converted in the editor puts its data in: its relative paths start from <folder>/<project>; the NixOS module sets it")
-	backend := flag.String("backend", "docker", "the containers' engine, docker or podman, as virtualisation.oci-containers.backend; the NixOS module sets it")
-	stateDir := flag.String("state-dir", "", "`folder` the app keeps its data in, so sign-ins, a password chosen in the browser and the last hour's numbers outlive a restart")
-	pciIDs := flag.String("pci-ids", "", "`file` of the PCI names, to name the GPU; empty: looked for in the usual places (the NixOS module sets it)")
-	flag.Usage = func() {
-		out := flag.CommandLine.Output()
-		_, _ = fmt.Fprintf(out, "Usage:\n  %[1]s [flags]\n  %[1]s hash-password    print the hash of a password, for -password-file\n\nFlags:\n", os.Args[0])
-		flag.PrintDefaults()
-	}
+	listen := flag.String("listen", defaultListen, "address and port")
+	demo := flag.Bool("demo", false, "try the app with sample data")
+	demoEngine := flag.String("demo-engine", "", "with -demo, simulate a Docker failure: stopped, denied or failed")
+	units := flag.String("containers", "", "containers to manage: docker-caddy.service,...")
+	needs := flag.String("needs", "", "containers each one depends on: docker-app.service=docker-db.service+docker-redis.service,...")
+	imageList := flag.String("images", "", "image of each container: docker-caddy.service=caddy:2,...")
+	built := flag.String("built", "", "containers whose image is built by Nix")
+	logins := flag.String("logins", "", "private registry logins: ghcr.io=user=password-file,...")
+	alertChannels := flag.String("alert-channels", "", "alert channels set in the configuration: phone=url-file,...")
+	groups := flag.String("groups", "", "groups of containers: their systemd targets")
+	authMode := flag.String("auth", "password", "sign-in type: password, proxy or none")
+	passwordFile := flag.String("password-file", "", "file with the password hash")
+	proxyHeader := flag.String("proxy-header", "Remote-User", "header with the user name")
+	proxyUsers := flag.String("proxy-users", "", "users allowed in through the proxy (empty: all)")
+	proxyLogout := flag.String("proxy-logout", "", "sign-out page of the proxy")
+	trusted := flag.String("trusted-proxies", "127.0.0.1,::1", "addresses or networks of the proxies to trust")
+	stacksDir := flag.String("stacks-dir", "", "folder of the containers' Nix files")
+	files := flag.String("files", "", "JSON file that maps each container to its Nix file")
+	flake := flag.String("flake", "", "folder of the flake")
+	dataDir := flag.String("data-dir", "/srv", "folder for the data of converted Compose files")
+	backend := flag.String("backend", "docker", "docker or podman")
+	stateDir := flag.String("state-dir", "", "folder where the app saves its own data")
+	pciIDs := flag.String("pci-ids", "", "file used to find the GPU name")
+	flag.Usage = func() { _, _ = fmt.Fprint(flag.CommandLine.Output(), help) }
 	flag.Parse()
 
 	proxies, err := server.ParseProxies(*trusted)

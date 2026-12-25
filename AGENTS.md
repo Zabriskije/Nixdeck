@@ -24,7 +24,7 @@ Go (version in `go.mod`), Node 24+, pnpm, `just`, `golangci-lint`. Run `just che
 
 ## Layout
 
-- `cmd/sysdeck/`: the binary's entry point (flags, start, shutdown).
+- `cmd/sysdeck/`: the binary's entry point (flags, start, shutdown). Its help shows only what is typed in a terminal, never the flags the NixOS module sets.
 - `internal/server/`: HTTP: the API under `/api/`, the front end everywhere else. Unless sign-in is off, everything under `/api/` but `health`, `session`, `login`, `logout` and `setup` answers 401 until signed in: with the password, or by the proxy in front (`-auth proxy`: the user in its header, believed only from a trusted proxy's own connection). The page itself (`index.html`) carries, once signed in, the session and the first of `/api/system` and `/api/events`, so the first view needs no request.
   - **System and containers**: `/api/system` says what the machine is, `/api/units` lists the containers' services, `POST /api/units/{name}/{start|stop|restart}` acts on one (or on a group's target, for the groups the app manages: their containers).
   - **Event stream** (`/api/events`, Server-Sent Events): `snapshot`, `unit`, `history` with the last hour once (or only after `?after=`), then `stats` at each reading; `updates` (the images' updates) and `muted` (the containers whose alerts are off) and `settings` (how the settings' file is), each at once and on each change; `alertFailed` when a channel could not send an alert; `signIn` when another browser signs in.
