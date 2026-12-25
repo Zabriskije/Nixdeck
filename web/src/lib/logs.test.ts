@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { level, plain, segments } from './logs.ts';
+import { append, level, plain, segments } from './logs.ts';
 
 describe('level', () => {
 	it.each([
@@ -17,6 +17,13 @@ describe('level', () => {
 		['plain line', undefined]
 	])('%s', (line, want) => {
 		expect(level(line)).toBe(want);
+	});
+});
+
+describe('append', () => {
+	it('drops the oldest only while the newest are in view', () => {
+		expect(append([1, 2, 3], [4], 3, true)).toEqual([2, 3, 4]);
+		expect(append([1, 2, 3], [4], 3, false)).toEqual([1, 2, 3, 4]);
 	});
 });
 

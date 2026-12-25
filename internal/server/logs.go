@@ -14,24 +14,21 @@ import (
 	"github.com/zabriskije/sysdeck/internal/systemd"
 )
 
-// How many lines a log starts with, and each older page; how far back it may reach.
-const (
-	logLines = 1000
-	logReach = 7 * 24 * time.Hour
-)
+// logLines is how many lines a log starts with, and each older page: more would slow the page,
+// which draws them all.
+const logLines = 300
 
-// logsOf streams a container's log as Server-Sent Events: past (journal.Page), the lines since
-// the time asked (?since=, a duration, 1h when not given; at most the last logLines), even when
-// there are none; then lines, the new ones as they come. Only the containers' services are read,
+// logsOf streams a container's log as Server-Sent Events: past (journal.Page), the last logLines
+// lines, whenever they are from, even when there are none; then lines, the new ones as they come. Only the containers' services are read,
 // and the targets of the groups in the folder, whose log is their containers' together.
 func logsOf(units systemd.Manager, reader journal.Reader, folder nixos.Folder) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		name, read, since, ok := logRequest(w, r, units, reader, folder)
+		name, read, ok := logRequest(w, r, units, reader, folder)
 		if !ok {
 			return
 		}
 		ctx := r.Context()
-		past, lines, err := reader.Follow(ctx, read, since, logLines)
+		past, lines, err := reader.Follow(ctx, read, time.Time{}, logLines)
 		if !logRead(w, name, err) {
 			return
 		}
@@ -74,11 +71,10 @@ func logsOf(units systemd.Manager, reader journal.Reader, folder nixos.Folder) h
 	}
 }
 
-// olderLogs answers a page of a container's log older than the line at ?cursor=, back to ?since=
-// as the stream takes it.
+// olderLogs answers a page of a container's log older than the line at ?cursor=.
 func olderLogs(units systemd.Manager, reader journal.Reader, folder nixos.Folder) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		name, read, since, ok := logRequest(w, r, units, reader, folder)
+		name, read, ok := logRequest(w, r, units, reader, folder)
 		if !ok {
 			return
 		}
@@ -87,41 +83,33 @@ func olderLogs(units systemd.Manager, reader journal.Reader, folder nixos.Folder
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "cursor: where to read back from"})
 			return
 		}
-		page, err := reader.Before(r.Context(), read, cursor, since, logLines)
+		page, err := reader.Before(r.Context(), read, cursor, logLines)
 		if logRead(w, name, err) {
 			writeJSON(w, http.StatusOK, page)
 		}
 	}
 }
 
-// logRequest checks a request for a log: there are logs here, the name is a container's service
-// or a group's target, and since is a duration in reach. It gives the units to read: the
-// service, or the group's containers' ones. When it is not, it answers and reports false.
-func logRequest(w http.ResponseWriter, r *http.Request, units systemd.Manager, reader journal.Reader, folder nixos.Folder) (string, []string, time.Time, bool) {
+// logRequest checks a request for a log: there are logs here, and the name is a container's
+// service or a group's target. It gives the units to read: the service, or the group's
+// containers' ones. When it is not, it answers and reports false.
+func logRequest(w http.ResponseWriter, r *http.Request, units systemd.Manager, reader journal.Reader, folder nixos.Folder) (string, []string, bool) {
 	if reader == nil {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "no logs here"})
-		return "", nil, time.Time{}, false
+		return "", nil, false
 	}
 	name := r.PathValue("name")
 	read, err := logUnits(r.Context(), name, units, folder)
 	if err != nil {
 		slog.Error("list the services", "error", err)
 		writeJSON(w, http.StatusBadGateway, map[string]string{"error": "systemd did not answer"})
-		return "", nil, time.Time{}, false
+		return "", nil, false
 	}
 	if read == nil {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "no such service"})
-		return "", nil, time.Time{}, false
+		return "", nil, false
 	}
-	back := time.Hour
-	if s := r.URL.Query().Get("since"); s != "" {
-		back, err = time.ParseDuration(s)
-		if err != nil || back <= 0 || back > logReach {
-			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "since: a duration up to 168h"})
-			return "", nil, time.Time{}, false
-		}
-	}
-	return name, read, time.Now().Add(-back), true
+	return name, read, true
 }
 
 // logUnits is the units whose log name is: a container's service, or the containers of a group

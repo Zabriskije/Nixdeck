@@ -61,6 +61,8 @@
 	.log-lines {
 		padding-bottom: var(--card-padding);
 		overflow: auto;
+		/* Who adds lines above keeps the ones in view in place: the browser would move them again. */
+		overflow-anchor: none;
 		color: var(--color-code-text);
 		font-family: var(--font-mono);
 		font-size: var(--text-mono);

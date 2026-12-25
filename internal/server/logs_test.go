@@ -29,8 +29,8 @@ func (f *fakeLogs) Follow(_ context.Context, units []string, since time.Time, la
 	return f.past, f.lines, nil
 }
 
-func (f *fakeLogs) Before(_ context.Context, units []string, cursor string, since time.Time, n int) (journal.Page, error) {
-	f.units, f.cursor, f.since, f.last = units, cursor, since, n
+func (f *fakeLogs) Before(_ context.Context, units []string, cursor string, n int) (journal.Page, error) {
+	f.units, f.cursor, f.last = units, cursor, n
 	return f.past, nil
 }
 
@@ -43,8 +43,6 @@ func TestLogsRefused(t *testing.T) {
 	}{
 		{"no reader", "/api/units/sshd.service/logs", nil, http.StatusNotFound},
 		{"not a container", "/api/units/other.service/logs", &fakeLogs{}, http.StatusNotFound},
-		{"bad since", "/api/units/sshd.service/logs?since=forever", &fakeLogs{}, http.StatusBadRequest},
-		{"too far", "/api/units/sshd.service/logs?since=200h", &fakeLogs{}, http.StatusBadRequest},
 		{"older without a cursor", "/api/units/sshd.service/logs/older", &fakeLogs{}, http.StatusBadRequest},
 		{"older, not a container", "/api/units/other.service/logs/older?cursor=x", &fakeLogs{}, http.StatusNotFound},
 	} {
@@ -61,7 +59,7 @@ func TestLogsStream(t *testing.T) {
 	defer srv.Close()
 
 	client := http.Client{Timeout: 5 * time.Second}
-	res, err := client.Get(srv.URL + "/api/units/sshd.service/logs?since=15m")
+	res, err := client.Get(srv.URL + "/api/units/sshd.service/logs")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,19 +81,19 @@ func TestLogsStream(t *testing.T) {
 	if got, want := next(), `[{"t":1797145209072,"msg":"one","c":"c1"}]`; got != want {
 		t.Errorf("new: got %s, want %s", got, want)
 	}
-	if ago := time.Since(logs.since); !slices.Equal(logs.units, []string{"sshd.service"}) || logs.last != logLines || ago < 15*time.Minute || ago > 16*time.Minute {
-		t.Errorf("followed %v since %v ago, last %d", logs.units, ago, logs.last)
+	if !slices.Equal(logs.units, []string{"sshd.service"}) || logs.last != logLines || !logs.since.IsZero() {
+		t.Errorf("followed %v since %v, last %d: want its last %d, whenever they are from", logs.units, logs.since, logs.last, logLines)
 	}
 }
 
 func TestLogsOlder(t *testing.T) {
 	logs := &fakeLogs{past: journal.Page{Lines: []journal.Entry{{Time: time.UnixMilli(1), Message: "old", Cursor: "c0"}}}}
-	rec := get(t, New(builtUI, &fakeUnits{units: []systemd.Unit{sshd}}, nil, logs, nil, nil, nil, Nix{}, nil, nil, nil), "/api/units/sshd.service/logs/older?cursor=c1&since=6h")
+	rec := get(t, New(builtUI, &fakeUnits{units: []systemd.Unit{sshd}}, nil, logs, nil, nil, nil, Nix{}, nil, nil, nil), "/api/units/sshd.service/logs/older?cursor=c1")
 	if want := `{"lines":[{"t":1,"msg":"old","c":"c0"}],"more":false}`; rec.Code != http.StatusOK || strings.TrimSpace(rec.Body.String()) != want {
 		t.Errorf("got %d %s, want %s", rec.Code, rec.Body, want)
 	}
-	if ago := time.Since(logs.since); logs.cursor != "c1" || logs.last != logLines || ago < 6*time.Hour || ago > 6*time.Hour+time.Minute {
-		t.Errorf("read before %q since %v ago, %d lines", logs.cursor, ago, logs.last)
+	if logs.cursor != "c1" || logs.last != logLines {
+		t.Errorf("read before %q, %d lines", logs.cursor, logs.last)
 	}
 }
 

@@ -27,7 +27,7 @@ func (e Entry) MarshalJSON() ([]byte, error) {
 	}{e.Time.UnixMilli(), e.Message, e.Cursor, e.Unit})
 }
 
-// Page is some lines in order, and whether there are older ones in the time asked.
+// Page is some lines in order, and whether there are older ones.
 type Page struct {
 	Lines []Entry `json:"lines"`
 	More  bool    `json:"more"`
@@ -36,9 +36,9 @@ type Page struct {
 // Reader is what sysdeck needs from the journal. With more than one unit, their entries come
 // together in time order, each with its Unit.
 type Reader interface {
-	// Follow gives units' entries since a time, at most the last of them, then sends the new
+	// Follow gives units' entries since a time (zero: any), at most the last of them, then sends the new
 	// ones as they come, until ctx ends or reading fails; then it closes the channel.
 	Follow(ctx context.Context, units []string, since time.Time, last int) (Page, <-chan []Entry, error)
-	// Before gives at most n of units' entries older than the one at cursor, and since a time.
-	Before(ctx context.Context, units []string, cursor string, since time.Time, n int) (Page, error)
+	// Before gives at most n of units' entries older than the one at cursor.
+	Before(ctx context.Context, units []string, cursor string, n int) (Page, error)
 }

@@ -1,5 +1,5 @@
 <!-- A container's log, or a group's (its containers' together, each line led by its container's
-     name): the latest lines since a chosen time, older ones a page at a time when
+     name): the latest lines, whenever they are from, older ones a page at a time when
      scrolled to the top, then each new one as it comes. A click on a line copies it, unless it
      ends a selection. -->
 <script lang="ts">
@@ -9,13 +9,12 @@
 	import Filter from '#lib/components/Filter.svelte';
 	import LogLines from '#lib/components/LogLines.svelte';
 	import TrimmedText from '#lib/components/TrimmedText.svelte';
-	import Select from '#lib/components/Select.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
 	import { copy } from '#lib/clipboard.ts';
 	import { dayName } from '#lib/format.ts';
 	import { LatestIcon } from '#lib/icons.ts';
 	import { tick } from 'svelte';
-	import { level, plain, segments, type Level, type Segment } from '#lib/logs.ts';
+	import { append, level, plain, segments, type Level, type Segment } from '#lib/logs.ts';
 	import { now } from '#lib/now.svelte.ts';
 	import { displayName } from '#lib/units.ts';
 
@@ -40,22 +39,16 @@
 
 	/** The most lines kept as new ones come; the oldest go first. */
 	const keep = 20_000;
+	/** How many lines a filter reads back through: all show again once it is cleared. */
+	const reach = 5_000;
 
-	const choices: ['15m' | '1h' | '6h' | '24h' | '168h', string][] = [
-		['15m', 'Last 15 minutes'],
-		['1h', 'Last hour'],
-		['6h', 'Last 6 hours'],
-		['24h', 'Last day'],
-		['168h', 'Last week']
-	];
-	let since = $state<(typeof choices)[number][0]>('1h');
 	let filter = $state('');
 
 	let lines = $state.raw<Line[]>([]);
-	/** There are older lines in the time chosen. */
+	/** There are older lines. */
 	let more = $state(false);
 	let loaded = $state(false);
-	let loadingOlder = $state(false);
+	let loadingOlder = false;
 	let failed = $state(false);
 
 	let next = 0;
@@ -73,7 +66,7 @@
 	const base = $derived(`/api/units/${encodeURIComponent(unit)}/logs`);
 
 	$effect(() => {
-		const source = new EventSource(`${base}?since=${encodeURIComponent(since)}`);
+		const source = new EventSource(base);
 		lines = [];
 		loaded = false;
 		failed = false;
@@ -89,9 +82,9 @@
 			loaded = true;
 		});
 		source.addEventListener('lines', (e) => {
-			const all = [...lines, ...read(JSON.parse(e.data))];
-			if (all.length > keep) more = true;
-			lines = all.slice(-keep);
+			const oldest = lines[0];
+			lines = append(lines, read(JSON.parse(e.data)), keep, following);
+			if (oldest && lines[0] !== oldest) more = true;
 		});
 		return () => source.close();
 	});
@@ -99,13 +92,11 @@
 	/** Reads the page before the oldest line, and keeps the lines in view where they were. */
 	async function older() {
 		const oldest = lines[0];
-		if (loadingOlder || !more || !oldest || !box) return;
+		if (loadingOlder || !more || searched || !oldest || !box) return;
 		loadingOlder = true;
 		const at = base;
 		try {
-			const res = await fetch(
-				`${at}/older?cursor=${encodeURIComponent(oldest.cursor)}&since=${encodeURIComponent(since)}`
-			);
+			const res = await fetch(`${at}/older?cursor=${encodeURIComponent(oldest.cursor)}`);
 			if (!res.ok || at !== base || lines[0] !== oldest) return;
 			const page: Page = await res.json();
 			const height = box.scrollHeight;
@@ -121,6 +112,10 @@
 
 	/** As wide as the longest container's name, so the texts start in one column. */
 	const fromWidth = $derived(lines.reduce((w, l) => Math.max(w, l.from?.length ?? 0), 0));
+
+	/** The filter has read back as far as it goes: a word that is nowhere would read the whole log. */
+	const searched = $derived(!!filter.trim() && more && lines.length >= reach);
+	const latest = $derived(`the latest ${lines.length.toLocaleString()} lines`);
 
 	const shown = $derived.by(() => {
 		const needle = filter.trim().toLowerCase();
@@ -176,10 +171,6 @@
 <Card class="log-view" padding="none" style="--from-width: {fromWidth}ch">
 	<CardHead title="Live Logs" class="log-head">
 		{#snippet tools()}
-			<span id="log-since" class="sr-only">Since</span>
-			<div class="since">
-				<Select labelledby="log-since" options={choices} bind:value={since} />
-			</div>
 			<Filter bind:value={filter} />
 		{/snippet}
 	</CardHead>
@@ -195,12 +186,19 @@
 				<p class="empty">Could not read the logs. Reload the page to try again.</p>
 			{:else if !loaded}
 				<p class="empty"><Spinner placeholder /></p>
+			{:else if searched}
+				<p class={shown.length ? 'edge' : 'empty'}>
+					<TrimmedText
+						text={shown.length ? `Searched ${latest}` : `No lines match in ${latest}.`}
+					/>
+				</p>
 			{:else if !shown.length && !more}
-				<p class="empty">{lines.length ? 'No lines match.' : 'Nothing logged in this period.'}</p>
-			{:else if loadingOlder}
+				<p class="empty">{lines.length ? 'No lines match.' : 'Nothing logged yet.'}</p>
+			{:else if more}
+				<!-- Always there while older lines are: coming only as they load, it would move the lines. -->
 				<p class="edge"><Spinner /></p>
-			{:else if !more}
-				<p class="edge"><TrimmedText text="Nothing older in this period" /></p>
+			{:else}
+				<p class="edge"><TrimmedText text="Nothing older" /></p>
 			{/if}
 			{#each shown as line, i (line.id)}
 				{#if i === 0 || dayOf(line.t) !== dayOf(shown[i - 1].t)}
@@ -245,13 +243,6 @@
 	/* The card has no padding, so the lines below reach its edges. */
 	:global(.log-head) {
 		padding: var(--card-padding) var(--card-padding) 0;
-	}
-
-	/* As wide as its longest choice. */
-	.since {
-		--since-width: 11.5rem;
-
-		width: var(--since-width);
 	}
 
 	.frame {

@@ -245,6 +245,9 @@ func applied(w http.ResponseWriter, err error) bool {
 // rebuildCheck is how often a running rebuild's state is read.
 const rebuildCheck = time.Second
 
+// rebuildLines is how much of a rebuild's output is shown: at most its last lines.
+const rebuildLines = 1000
+
 // followRebuild streams the last rebuild as Server-Sent Events: run, its state; past, its output
 // so far, and lines, the new output as it comes, unless it never ran; run again when it ends,
 // and then the stream ends too.
@@ -267,7 +270,7 @@ func followRebuild(n Nix) http.HandlerFunc {
 		if !send("run", toRun(last)) || last.State == systemd.Idle {
 			return
 		}
-		past, lines, err := n.Rebuild.Follow(ctx, last.Started, logLines)
+		past, lines, err := n.Rebuild.Follow(ctx, last.Started, rebuildLines)
 		if err != nil {
 			slog.Error("read the rebuild's output", "error", err)
 			return

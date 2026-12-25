@@ -1,5 +1,12 @@
 // Reading log lines: how serious one is, and the colors an app wrote into it.
 
+/** The lines with those that just came. While the newest are in view, at most `keep` stay, the
+ *  oldest going first; scrolled up, none goes: they may be the ones being read. */
+export function append<T>(lines: T[], batch: T[], keep: number, following: boolean): T[] {
+	const all = [...lines, ...batch];
+	return following ? all.slice(-keep) : all;
+}
+
 export type Level = 'error' | 'warn';
 
 const levels: Record<string, Level> = {

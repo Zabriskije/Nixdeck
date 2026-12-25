@@ -20,13 +20,20 @@ type Journalctl struct{}
 
 func (Journalctl) Follow(ctx context.Context, units []string, since time.Time, last int) (Page, <-chan []Entry, error) {
 	// First what is there, to know where it ends; then what comes after it.
+	from := func(t time.Time) string { return "--since=@" + strconv.FormatInt(t.Unix(), 10) }
+	args := []string{"--lines=" + strconv.Itoa(last)}
+	if since.IsZero() {
+		// With nothing there, what comes after is what comes from now.
+		since = time.Now()
+	} else {
+		args = append(args, from(since))
+	}
 	var past []Entry
-	err := run(ctx, []string{"--since=@" + strconv.FormatInt(since.Unix(), 10), "--lines=" + strconv.Itoa(last)}, units,
-		func(e Entry) { past = append(past, e) })
+	err := run(ctx, args, units, func(e Entry) { past = append(past, e) })
 	if err != nil {
 		return Page{}, nil, err
 	}
-	after := "--since=@" + strconv.FormatInt(since.Unix(), 10)
+	after := from(since)
 	if len(past) > 0 {
 		after = "--after-cursor=" + past[len(past)-1].Cursor
 	}
@@ -46,14 +53,13 @@ func (Journalctl) Follow(ctx context.Context, units []string, since time.Time, l
 	return Page{Lines: nonNil(past), More: len(past) == last}, out, nil
 }
 
-func (Journalctl) Before(ctx context.Context, units []string, cursor string, since time.Time, n int) (Page, error) {
-	// Backwards from the cursor, which comes first; journalctl takes no --since with it.
+func (Journalctl) Before(ctx context.Context, units []string, cursor string, n int) (Page, error) {
+	// Backwards from the cursor, which comes first.
 	var older []Entry
 	more := false
 	err := run(ctx, []string{"--cursor=" + cursor, "--reverse", "--lines=" + strconv.Itoa(n+2)}, units, func(e Entry) {
 		switch {
 		case e.Cursor == cursor:
-		case e.Time.Before(since):
 		case len(older) == n:
 			more = true
 		default:

@@ -117,13 +117,13 @@ in
 
     with subtest("streams a container's log, and no other service's"):
         out = machine.succeed(
-            "curl -sN -b /tmp/jar --max-time 4 'http://127.0.0.1:9898/api/units/docker-ticker.service/logs?since=15m' || true"
+            "curl -sN -b /tmp/jar --max-time 4 'http://127.0.0.1:9898/api/units/docker-ticker.service/logs' || true"
         )
         assert out.startswith("event: past") and '"msg":"tick"' in out, out[:500]
         cursor = json.loads(out.split("data: ", 1)[1].split("\n", 1)[0])["lines"][-1]["c"]
         older = json.loads(machine.succeed(
             f"curl -sf -b /tmp/jar -G --data-urlencode 'cursor={cursor}' "
-            + "'http://127.0.0.1:9898/api/units/docker-ticker.service/logs/older?since=15m'"
+            + "'http://127.0.0.1:9898/api/units/docker-ticker.service/logs/older'"
         ))
         assert older["lines"] and older["lines"][-1]["c"] != cursor, older
         assert code("-b /tmp/jar http://127.0.0.1:9898/api/units/sample.service/logs") == "404"

@@ -24,6 +24,9 @@ func NewDemo(units systemd.Manager) *Demo {
 	return &Demo{units: units}
 }
 
+// reach is how far back the made-up past goes.
+const reach = 7 * 24 * time.Hour
+
 // step is how far apart the made-up past lines are, before their jitter.
 const step = 20 * time.Second
 
@@ -34,8 +37,12 @@ func at(unit string, n int64) Entry {
 	return Entry{Time: t, Message: line(r, systemd.DisplayName(unit), t), Cursor: strconv.FormatInt(n, 10)}
 }
 
-// past is unit's lines from line n down to since, at most count, oldest first.
+// past is unit's lines from line n down to since (zero: as far as they go), at most count,
+// oldest first.
 func past(unit string, n int64, since time.Time, count int) Page {
+	if since.IsZero() {
+		since = time.Now().Add(-reach)
+	}
 	var lines []Entry
 	for ; len(lines) < count; n-- {
 		e := at(unit, n)
@@ -164,9 +171,9 @@ func (d *Demo) follow(ctx context.Context, unit string, since time.Time, last in
 	return page, out, nil
 }
 
-func (d *Demo) Before(ctx context.Context, units []string, cursor string, since time.Time, n int) (Page, error) {
+func (d *Demo) Before(ctx context.Context, units []string, cursor string, n int) (Page, error) {
 	if len(units) == 1 {
-		return d.before(ctx, units[0], cursor, since, n)
+		return d.before(ctx, units[0], cursor, n)
 	}
 	from, pos, ok := strings.Cut(cursor, ":")
 	if !ok || !slices.Contains(units, from) {
@@ -183,14 +190,14 @@ func (d *Demo) Before(ctx context.Context, units []string, cursor string, since 
 		if _, err := d.state(ctx, unit); err != nil {
 			return Page{}, err
 		}
-		p := past(unit, until.UnixNano()/int64(step), since, n+1)
+		p := past(unit, until.UnixNano()/int64(step), time.Time{}, n+1)
 		p.Lines = slices.DeleteFunc(p.Lines, func(e Entry) bool { return !e.Time.Before(until) })
 		pages = append(pages, labelled(unit, p))
 	}
 	return merged(pages, n), nil
 }
 
-func (d *Demo) before(ctx context.Context, unit, cursor string, since time.Time, n int) (Page, error) {
+func (d *Demo) before(ctx context.Context, unit, cursor string, n int) (Page, error) {
 	if _, err := d.state(ctx, unit); err != nil {
 		return Page{}, err
 	}
@@ -198,7 +205,7 @@ func (d *Demo) before(ctx context.Context, unit, cursor string, since time.Time,
 	if err != nil {
 		return Page{}, fmt.Errorf("not a cursor: %q", cursor)
 	}
-	return past(unit, at-1, since, n), nil
+	return past(unit, at-1, time.Time{}, n), nil
 }
 
 func (d *Demo) state(ctx context.Context, unit string) (string, error) {

@@ -44,22 +44,25 @@ func TestDemoBefore(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	d := NewDemo(systemd.NewDemo(ctx, time.Millisecond))
-	since := time.Now().Add(-10 * time.Minute)
-	first, _, err := d.Follow(ctx, []string{"docker-caddy.service"}, since, 10)
+	first, _, err := d.Follow(ctx, []string{"docker-caddy.service"}, time.Time{}, 10)
 	if err != nil {
 		t.Fatal(err)
 	}
-	older, err := d.Before(ctx, []string{"docker-caddy.service"}, first.Lines[0].Cursor, since, 100)
+	older, err := d.Before(ctx, []string{"docker-caddy.service"}, first.Lines[0].Cursor, 100)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if older.More || len(older.Lines) == 0 {
-		t.Fatalf("got %d older lines, more %v: want the rest of the 10 minutes, no more", len(older.Lines), older.More)
+	if !older.More || len(older.Lines) != 100 {
+		t.Fatalf("got %d older lines, more %v: want 100, and more", len(older.Lines), older.More)
 	}
-	if last := older.Lines[len(older.Lines)-1]; !last.Time.Before(first.Lines[0].Time) || older.Lines[0].Time.Before(since) {
-		t.Errorf("older lines from %v to %v, want between %v and %v", older.Lines[0].Time, last.Time, since, first.Lines[0].Time)
+	if last := older.Lines[len(older.Lines)-1]; !last.Time.Before(first.Lines[0].Time) {
+		t.Errorf("an older line at %v, not before %v", last.Time, first.Lines[0].Time)
 	}
-	again, _ := d.Before(ctx, []string{"docker-caddy.service"}, first.Lines[0].Cursor, since, 100)
+	const all = int(reach / step)
+	if whole, err := d.Before(ctx, []string{"docker-caddy.service"}, first.Lines[0].Cursor, 2*all); err != nil || whole.More || len(whole.Lines) > all {
+		t.Errorf("read back to the start: %d lines, more %v, %v; want at most %d, and no more", len(whole.Lines), whole.More, err, all)
+	}
+	again, _ := d.Before(ctx, []string{"docker-caddy.service"}, first.Lines[0].Cursor, 100)
 	if again.Lines[0] != older.Lines[0] {
 		t.Error("the past changed between two reads")
 	}
@@ -70,15 +73,14 @@ func TestDemoGroup(t *testing.T) {
 	defer cancel()
 	d := NewDemo(systemd.NewDemo(ctx, time.Millisecond))
 	units := []string{"docker-caddy.service", "docker-glance.service"}
-	since := time.Now().Add(-10 * time.Minute)
-	first, _, err := d.Follow(ctx, units, since, 10)
+	first, _, err := d.Follow(ctx, units, time.Time{}, 10)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(first.Lines) != 10 || !first.More {
 		t.Fatalf("got %d lines, more %v: want the last 10, and more", len(first.Lines), first.More)
 	}
-	older, err := d.Before(ctx, units, first.Lines[0].Cursor, since, 1000)
+	older, err := d.Before(ctx, units, first.Lines[0].Cursor, 1000)
 	if err != nil {
 		t.Fatal(err)
 	}

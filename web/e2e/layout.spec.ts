@@ -537,11 +537,6 @@ test('a card head’s tools sit as close as a field’s buttons', async ({ page,
 	// Narrow, on a line of their own, the buttons go after the filter.
 	if (isMobile) expect(await gap(filter, check)).toBeCloseTo(8, 0);
 	else expect(await gap(prune, filter)).toBeCloseTo(8, 0);
-
-	await page.goto('/containers/caddy');
-	const logs = page.locator('.card-head', { hasText: 'Live Logs' });
-	if (!isMobile)
-		expect(await gap(logs.locator('.since'), logs.locator('.filter'))).toBeCloseTo(8, 0);
 });
 
 test('the settings list their sections beside the page, and as a choice above it when narrow', async ({
