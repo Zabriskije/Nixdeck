@@ -205,6 +205,8 @@ func TestEventsAreChecked(t *testing.T) {
 		func(e *Events) { e.CPU.Minutes = 1000 },
 		func(e *Events) { e.Disk.Minutes = 5 },
 		func(e *Events) { e.Temp.Above = 101 },
+		func(e *Events) { e.Restarts.Times = 0 },
+		func(e *Events) { e.Restarts.Minutes = 1000 },
 	} {
 		e = DefaultEvents
 		bad(&e)

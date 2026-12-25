@@ -121,6 +121,14 @@ type Threshold struct {
 	Minutes int  `json:"minutes"`
 }
 
+// Restarts alerts on a container that systemd restarted by itself, after it stopped with an error,
+// Times or more in Minutes.
+type Restarts struct {
+	On      bool `json:"on"`
+	Times   int  `json:"times"`
+	Minutes int  `json:"minutes"`
+}
+
 // Events are what alerts.
 type Events struct {
 	// Failed: a container fails (systemd's failed state). Unhealthy: its health check fails.
@@ -135,6 +143,8 @@ type Events struct {
 	Memory Threshold `json:"memory"`
 	Temp   Threshold `json:"temp"`
 	Disk   Threshold `json:"disk"`
+
+	Restarts Restarts `json:"restarts"`
 }
 
 // DefaultEvents are those at first: what breaks, and nothing about the numbers.
@@ -144,16 +154,20 @@ var DefaultEvents = Events{
 	Memory: Threshold{Above: 90, Minutes: 5},
 	Temp:   Threshold{Above: 80, Minutes: 5},
 	Disk:   Threshold{Above: 90},
+
+	// Long, for one that fails now and then: one that fails over and over gets there at once.
+	Restarts: Restarts{On: true, Times: 5, Minutes: 60},
 }
 
 // ErrEvents is a threshold out of its range.
-var ErrEvents = errors.New("use 1 to 100 for CPU, memory, temperature and disk, and 1 to 999 for minutes")
+var ErrEvents = errors.New("use 1 to 100 for CPU, memory, temperature and disk, and 1 to 999 for restarts and minutes")
 
-// The highest a threshold may be, and how long it may wait. The page keeps the temperature under
+// The highest a threshold may be, how long it may wait, and the most restarts. The page keeps the temperature under
 // its sensor's limit too, which the app does not know when the events change.
 const (
 	MaxAbove   = 100
 	MaxMinutes = 999
+	MaxTimes   = 999
 )
 
 func (e Events) valid() bool {
@@ -161,7 +175,9 @@ func (e Events) valid() bool {
 		return t.Above >= 1 && t.Above <= MaxAbove && t.Minutes >= 1 && t.Minutes <= MaxMinutes
 	}
 	return in(e.CPU) && in(e.Memory) && in(e.Temp) &&
-		e.Disk.Above >= 1 && e.Disk.Above <= MaxAbove && e.Disk.Minutes == 0
+		e.Disk.Above >= 1 && e.Disk.Above <= MaxAbove && e.Disk.Minutes == 0 &&
+		e.Restarts.Times >= 1 && e.Restarts.Times <= MaxTimes &&
+		e.Restarts.Minutes >= 1 && e.Restarts.Minutes <= MaxMinutes
 }
 
 // ErrNoChannel: there is no channel with that ID, or it is declared and may not change.

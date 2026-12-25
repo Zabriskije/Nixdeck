@@ -499,6 +499,9 @@ export type AlertChannel = {
  * minutes. */
 export type Threshold = { on: boolean; above: number; minutes: number };
 
+/** A container that restarted by itself as many times in some minutes. */
+export type Restarts = { on: boolean; times: number; minutes: number };
+
 export type AlertEvents = {
 	failed: boolean;
 	unhealthy: boolean;
@@ -509,6 +512,7 @@ export type AlertEvents = {
 	memory: Threshold;
 	temp: Threshold;
 	disk: Threshold;
+	restarts: Restarts;
 };
 
 /** temp: the machine reads a temperature; tempLimit: its sensor's, when it says one. */

@@ -127,6 +127,85 @@ func TestAnOpenPageDoesNotChangeTheAlerts(t *testing.T) {
 	}
 }
 
+func TestRestartsAlertOnceUntilTheyStop(t *testing.T) {
+	e := DefaultEvents
+	e.Restarts = Restarts{On: true, Times: 3, Minutes: 30}
+	w, out, now := testWatcher(t, e)
+	const app = "docker-app.service"
+	count := 7
+	w.restarts = func() map[string]int { return map[string]int{app: count} }
+	expect := func(what string, want ...string) {
+		t.Helper()
+		if got := texts(out); !slices.Equal(got, want) {
+			t.Fatalf("%s: got %q, want %q", what, got, want)
+		}
+	}
+	// Those before the app started do not count.
+	minutes(w, now, 2, nil, app)
+	expect("at first")
+
+	// One every 10 minutes: the third is within 30, and those after it say nothing more.
+	for range 2 {
+		count++
+		minutes(w, now, 10, nil, app)
+	}
+	expect("two")
+	count++
+	minutes(w, now, 1, nil, app)
+	expect("three", "app keeps restarting: 3 times in the last 30 minutes.")
+	for range 6 {
+		minutes(w, now, 14, nil, app)
+		count++
+	}
+	minutes(w, now, 1, nil, app)
+	expect("slower, but still")
+	minutes(w, now, 29, nil, app)
+	expect("almost over")
+	minutes(w, now, 1, nil, app)
+	expect("over")
+
+	// Many at once alert at the next check. The user's own start begins again, quietly.
+	count += 12
+	minutes(w, now, 1, nil, app)
+	expect("many", "app keeps restarting: 12 times in the last 30 minutes.")
+	count = 0
+	minutes(w, now, 40, nil, app)
+	expect("started by the user")
+	count = 2
+	minutes(w, now, 1, nil, app)
+	expect("two since")
+}
+
+func TestRestartsThatDoNotAlert(t *testing.T) {
+	const app = "docker-app.service"
+	for name, c := range map[string]struct {
+		on     bool
+		muted  []string
+		states map[string]string
+	}{
+		"off":   {on: false},
+		"muted": {on: true, muted: []string{app}},
+		// Systemd gave up: that it failed says it.
+		"failed": {on: true, states: map[string]string{app: "failed"}},
+	} {
+		e := DefaultEvents
+		e.Failed = false
+		e.Restarts.On = c.on
+		w, out, now := testWatcher(t, e)
+		if err := w.a.SetMuted(c.muted, true); err != nil {
+			t.Fatal(err)
+		}
+		count := 0
+		w.restarts = func() map[string]int { return map[string]int{app: count} }
+		minutes(w, now, 1, nil, app)
+		count = 9
+		minutes(w, now, 5, c.states)
+		if got := texts(out); len(got) != 0 {
+			t.Errorf("%s: got %q", name, got)
+		}
+	}
+}
+
 func TestEventOffDoesNotAlert(t *testing.T) {
 	e := DefaultEvents
 	e.Failed = false

@@ -81,6 +81,7 @@ alerts:
     memory: {on: false, above: 90, minutes: 5}
     temp: {on: false, above: 80, minutes: 5}
     disk: {on: false, above: 90}
+    restarts: {on: true, times: 5, minutes: 60}
   muted: []
   channels: {}
 `

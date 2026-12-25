@@ -272,6 +272,8 @@ func run(cfg config, gate *auth.Gate, proxies server.Proxies, proxyAuth *server.
 	// folder is the containers' folder on disk; empty: none.
 	var folder string
 	var runner images.Runner
+	// restarts is nil in the demo, where nothing restarts by itself.
+	var restarts alerts.RestartCounter
 	if cfg.demo {
 		n := nixos.NewDemo()
 		nix = server.Nix{Files: n, Folder: n, Check: n, Rebuild: n, Compose: cfg.compose}
@@ -290,7 +292,7 @@ func run(cfg config, gate *auth.Gate, proxies server.Proxies, proxyAuth *server.
 			return fmt.Errorf("%w (no systemd here? run with -demo)", err)
 		}
 		defer func() { _ = bus.Close() }()
-		units = bus
+		units, restarts = bus, bus
 		if cfg.stacksDir != "" {
 			dir, err := nixos.NewFiles(nixos.SourceRoot(ctx, cfg.flake), cfg.stacksDir, cfg.files, nixos.GitCLI{})
 			if err != nil {
@@ -333,7 +335,7 @@ func run(cfg config, gate *auth.Gate, proxies server.Proxies, proxyAuth *server.
 			return err
 		}
 	}
-	sources := alerts.Sources{Stats: stats, Updates: imgs}
+	sources := alerts.Sources{Stats: stats, Updates: imgs, Restarts: restarts}
 	// A nil gate in the interface would not read as none.
 	if gate != nil {
 		sources.SignIns = gate

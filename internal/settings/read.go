@@ -82,6 +82,10 @@ func leaves(s *Settings) []leaf {
 	threshold("temp", &e.Temp)
 	minutes("temp", &e.Temp)
 	threshold("disk", &e.Disk)
+	event("restarts.on", &e.Restarts.On)
+	out = append(out,
+		leaf{path: "alerts.events.restarts.times", ptr: &e.Restarts.Times, most: alerts.MaxTimes},
+		leaf{path: "alerts.events.restarts.minutes", ptr: &e.Restarts.Minutes, most: alerts.MaxMinutes})
 	return out
 }
 

@@ -3,6 +3,7 @@ package alerts
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"maps"
 	"os"
 	"slices"
@@ -27,6 +28,13 @@ type Sources struct {
 	SignIns interface {
 		WatchSignIns(ctx context.Context) <-chan auth.Session
 	}
+	Restarts RestartCounter
+}
+
+// RestartCounter says how many times each service was restarted by itself, counted since it was
+// last started otherwise.
+type RestartCounter interface {
+	Restarts(ctx context.Context) (map[string]int, error)
 }
 
 // cooldown is how long an alert keeps from sending again: a container that fails over and over
@@ -69,14 +77,34 @@ type watcher struct {
 	// read is when the last reading was, checked when the last check; means are the numbers since.
 	read, checked time.Time
 	means         map[string]*mean
+	// restarts reads the counts (nil: not known), counted is the last read, and restarted what was
+	// added to each since.
+	restarts  func() map[string]int
+	counted   map[string]int
+	restarted map[string][]restarted
 	// updates is the last, nil before the first.
 	updates *images.Updates
+}
+
+// restarted is how many restarts a check found.
+type restarted struct {
+	at    time.Time
+	times int
 }
 
 // Watch alerts through a on what the sources say, until ctx ends.
 func Watch(ctx context.Context, a *Alerts, src Sources) {
 	out := make(chan Message, 64)
 	w := newWatcher(a, hostname(ctx, src), out)
+	if src.Restarts != nil {
+		w.restarts = func() map[string]int {
+			counts, err := src.Restarts.Restarts(ctx)
+			if err != nil && ctx.Err() == nil {
+				slog.Warn("could not read the containers' restarts", "error", err)
+			}
+			return counts
+		}
+	}
 	// One at a time, in order, so a recovery never arrives before its problem.
 	go func() {
 		for {
@@ -129,6 +157,7 @@ func newWatcher(a *Alerts, title string, out chan<- Message) *watcher {
 		a: a, title: title, out: out, now: time.Now,
 		active: map[string]bool{}, sent: map[string]bool{}, last: map[string]time.Time{}, above: map[string]time.Time{},
 		found: map[string]int{}, means: map[string]*mean{},
+		restarts: func() map[string]int { return nil }, counted: map[string]int{}, restarted: map[string][]restarted{},
 	}
 }
 
@@ -252,6 +281,9 @@ func (w *watcher) check(r metrics.Reading, first bool) {
 			w.end(key, text)
 		}
 	}
+	for unit, n := range w.restarts() {
+		w.onRestarts(unit, n, r, e.Restarts, slices.Contains(muted, unit))
+	}
 
 	for _, n := range []struct {
 		key, label string
@@ -266,6 +298,54 @@ func (w *watcher) check(r metrics.Reading, first bool) {
 			w.threshold(n.key, n.label, n.t, m.sum/m.weight, r.Time)
 		}
 	}
+}
+
+// onRestarts alerts when a container's count grew by t's times within its minutes, until it has
+// not grown for as long: one that keeps failing at about that pace alerts once.
+func (w *watcher) onRestarts(unit string, count int, r metrics.Reading, t Restarts, muted bool) {
+	key := "restarts:" + unit
+	before, known := w.counted[unit]
+	w.counted[unit] = count
+	if count < before {
+		// Started by the user, an update or a rebuild: a new beginning.
+		before = 0
+		delete(w.restarted, unit)
+		w.end(key, "")
+	}
+	if known && count > before {
+		w.restarted[unit] = append(w.restarted[unit], restarted{r.Time, count - before})
+	}
+	total := 0
+	w.restarted[unit] = slices.DeleteFunc(w.restarted[unit], func(s restarted) bool {
+		// Rounded, as the checks are not a minute apart to the second.
+		old := r.Time.Sub(s.at).Round(time.Minute) >= time.Duration(t.Minutes)*time.Minute
+		if !old {
+			total += s.times
+		}
+		return old
+	})
+	switch {
+	case !t.On, total == 0:
+		// Quietly: that long after the last restart, it is no news.
+		w.end(key, "")
+	case total >= t.Times && r.States[unit] != "failed":
+		times := "times"
+		if total == 1 {
+			times = "time"
+		}
+		last := minutesText(t.Minutes)
+		if t.Minutes == 1 {
+			last = "minute"
+		}
+		w.start(key, !muted, fmt.Sprintf("%s keeps restarting: %d %s in the last %s.", systemd.DisplayName(unit), total, times, last))
+	}
+}
+
+func minutesText(n int) string {
+	if n == 1 {
+		return "1 minute"
+	}
+	return fmt.Sprintf("%d minutes", n)
 }
 
 // mark starts a problem found holdsFor checks in a row; one there at the first holds without
@@ -308,11 +388,7 @@ func (w *watcher) threshold(key, label string, t Threshold, value float64, at ti
 	}
 	text := fmt.Sprintf("%s is above %d%s: now %.0f%s.", label, t.Above, unit, value, unit)
 	if t.Minutes > 0 {
-		minutes := "minutes"
-		if t.Minutes == 1 {
-			minutes = "minute"
-		}
-		text = fmt.Sprintf("%s has been above %d%s for %d %s: now %.0f%s.", label, t.Above, unit, t.Minutes, minutes, value, unit)
+		text = fmt.Sprintf("%s has been above %d%s for %s: now %.0f%s.", label, t.Above, unit, minutesText(t.Minutes), value, unit)
 	}
 	w.start(key, true, text)
 }

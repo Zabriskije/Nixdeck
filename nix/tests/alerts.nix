@@ -1,9 +1,11 @@
 # A channel the configuration declares: its URL reaches the app as a credential, the API shows
 # the channel without it, and a test goes out through it to a webhook on the machine. One in
-# settings.yaml, in the state folder as there is no folder of files, with its secret's file.
+# settings.yaml, in the state folder as there is no folder of files, with its secret's file. A
+# container that keeps failing alerts by systemd's count of its restarts.
 self:
 { pkgs, ... }:
 let
+  image = import ./image.nix pkgs;
   # Keeps the body of each POST it gets, one per line.
   hook = pkgs.writeText "hook.py" ''
     import http.server
@@ -42,6 +44,21 @@ in
       };
     };
     environment.systemPackages = [ pkgs.curl ];
+    virtualisation.memorySize = 1536;
+    virtualisation.oci-containers = {
+      backend = "docker";
+      # Slow enough that systemd does not give up on it.
+      containers.crasher = {
+        image = "ticker:latest";
+        imageFile = image;
+        autoStart = false;
+        cmd = [
+          "sh"
+          "-c"
+          "sleep 3; exit 1"
+        ];
+      };
+    };
   };
 
   testScript = ''
@@ -94,5 +111,9 @@ in
         )
         assert code == "200", code
         machine.wait_until_succeeds("test $(wc -l < /var/lib/hook/bodies) -ge 2")
+
+    with subtest("alerts on a container that keeps restarting"):
+        machine.succeed("systemctl start docker-crasher.service")
+        machine.wait_until_succeeds("grep -F 'crasher keeps restarting' /var/lib/hook/bodies", timeout=240)
   '';
 }

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"slices"
 
 	"github.com/godbus/dbus/v5"
 )
@@ -14,6 +15,7 @@ const (
 	managerPath  = dbus.ObjectPath("/org/freedesktop/systemd1")
 	managerIface = "org.freedesktop.systemd1.Manager"
 	unitIface    = "org.freedesktop.systemd1.Unit"
+	serviceIface = "org.freedesktop.systemd1.Service"
 	unitPaths    = dbus.ObjectPath("/org/freedesktop/systemd1/unit")
 )
 
@@ -63,8 +65,43 @@ type unitRow struct {
 // Units asks by name, which also loads a stopped service systemd had let go of: a container
 // that does not start with the machine is still listed.
 func (b *Bus) Units(ctx context.Context) ([]Unit, error) {
+	rows, err := b.rows(ctx)
+	if err != nil {
+		return nil, err
+	}
+	units := make([]Unit, 0, len(rows))
+	for _, r := range rows {
+		units = append(units, Unit{r.Name, r.Description, r.LoadState, r.ActiveState, r.SubState, b.needs[r.Name]})
+	}
+	sortUnits(units)
+	return units, nil
+}
+
+// Restarts is how many times systemd restarted each service by itself since it was last started
+// otherwise, which starts the count over.
+func (b *Bus) Restarts(ctx context.Context) (map[string]int, error) {
+	rows, err := b.rows(ctx)
+	if err != nil {
+		return nil, err
+	}
+	counts := make(map[string]int, len(rows))
+	for _, r := range rows {
+		var n uint32
+		err := b.conn.Object(busName, r.Path).
+			CallWithContext(ctx, "org.freedesktop.DBus.Properties.Get", 0, serviceIface, "NRestarts").
+			Store(&n)
+		if err != nil {
+			return nil, fmt.Errorf("read the restarts of %s: %w", r.Name, err)
+		}
+		counts[r.Name] = int(n)
+	}
+	return counts, nil
+}
+
+// rows is what systemd says of the services it knows.
+func (b *Bus) rows(ctx context.Context) ([]unitRow, error) {
 	if len(b.names) == 0 {
-		return []Unit{}, nil
+		return nil, nil
 	}
 	var rows []unitRow
 	err := b.conn.Object(busName, managerPath).
@@ -73,15 +110,7 @@ func (b *Bus) Units(ctx context.Context) ([]Unit, error) {
 	if err != nil {
 		return nil, fmt.Errorf("list the services: %w", err)
 	}
-	units := make([]Unit, 0, len(rows))
-	for _, r := range rows {
-		if r.LoadState == "not-found" {
-			continue
-		}
-		units = append(units, Unit{r.Name, r.Description, r.LoadState, r.ActiveState, r.SubState, b.needs[r.Name]})
-	}
-	sortUnits(units)
-	return units, nil
+	return slices.DeleteFunc(rows, func(r unitRow) bool { return r.LoadState == "not-found" }), nil
 }
 
 // unit reads one unit's state from its object.

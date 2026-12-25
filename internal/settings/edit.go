@@ -19,7 +19,7 @@ func firstText() []byte {
 		set(root, strings.Split(l.path, "."), l.value())
 	}
 	// What holds only single values goes on one line.
-	for _, path := range []string{"images.update", "images.prune", "alerts.events.cpu", "alerts.events.memory", "alerts.events.temp", "alerts.events.disk"} {
+	for _, path := range []string{"images.update", "images.prune", "alerts.events.cpu", "alerts.events.memory", "alerts.events.temp", "alerts.events.disk", "alerts.events.restarts"} {
 		mapping(root, strings.Split(path, ".")).Style = yaml.FlowStyle
 	}
 	a := mapping(root, []string{"alerts"})

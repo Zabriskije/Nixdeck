@@ -1,7 +1,7 @@
 <!-- What alerts: the thresholds, each with its fields, and the events a switch turns on, each
      kept as it changes. -->
 <script lang="ts">
-	import { setAlertEvents, type AlertEvents, type Threshold } from '#lib/api.ts';
+	import { setAlertEvents, type AlertEvents } from '#lib/api.ts';
 	import { session } from '#lib/session.svelte.ts';
 	import { settings } from '#lib/settings.svelte.ts';
 	import NumberInput from '#lib/components/NumberInput.svelte';
@@ -41,19 +41,29 @@
 		['updateFailed', 'Update failed'],
 		...(session.password ? [['signIn', 'New sign-in'] as [keyof AlertEvents, string]] : [])
 	];
-	type Key = 'cpu' | 'memory' | 'temp' | 'disk';
-	// Each threshold's unit and highest value: the temperature's is its sensor's limit, up to 100, and
-	// it shows only with a sensor to read.
-	const thresholds = $derived<[Key, string, string, number][]>([
-		['cpu', 'CPU above', '%', 100],
-		['memory', 'Memory above', '%', 100],
-		['temp', 'Temperature above', '°C', Math.min(100, Math.floor(tempLimit ?? 100))],
-		['disk', 'Disk space above', '%', 100]
+	type Key = 'cpu' | 'memory' | 'temp' | 'disk' | 'restarts';
+	type Field = { name: 'above' | 'times' | 'minutes'; label: string; most: number };
+	const above = (label: string, most = 100): Field => ({ name: 'above', label, most });
+	const minutes: Field = { name: 'minutes', label: 'minutes', most: 999 };
+	// Each threshold's fields, with their unit and highest value: the temperature's is its sensor's
+	// limit, up to 100, and it shows only with a sensor to read.
+	const thresholds = $derived<[Key, string, Field[]][]>([
+		['cpu', 'CPU above', [above('%'), minutes]],
+		['memory', 'Memory above', [above('%'), minutes]],
+		[
+			'temp',
+			'Temperature above',
+			[above('°C', Math.min(100, Math.floor(tempLimit ?? 100))), minutes]
+		],
+		['disk', 'Disk space above', [above('%')]],
+		['restarts', 'Container restarted', [{ name: 'times', label: 'times', most: 999 }, minutes]]
 	]);
 </script>
 
-{#snippet threshold(key: Key, label: string, unit: string, most: number)}
-	{const t: Threshold | undefined = $derived(events[key])}
+{#snippet threshold(key: Key, label: string, fields: Field[])}
+	{const t: ({ on: boolean } & { [name in Field['name']]?: number }) | undefined = $derived(
+		events[key]
+	)}
 	<div class="threshold">
 		<Setting {label} control="before" error={errorOf(`${key}.on`)}>
 			{#snippet children(id)}
@@ -65,41 +75,29 @@
 				/>
 			{/snippet}
 		</Setting>
-		<Setting label={unit} control="before" error={errorOf(`${key}.above`)}>
-			{#snippet children(id)}
-				<NumberInput
-					{id}
-					min={1}
-					max={most}
-					value={t?.above ?? 1}
-					disabled={!t?.on || settings.broken}
-					onchange={(n) => t && save(`${key}.above`, { [key]: { ...t, above: n } })}
-				/>
-			{/snippet}
-		</Setting>
-		{#if key !== 'disk'}
-			<Setting label="minutes" control="before" error={errorOf(`${key}.minutes`)}>
+		{#each fields as f (f.name)}
+			<Setting label={f.label} control="before" error={errorOf(`${key}.${f.name}`)}>
 				{#snippet children(id)}
 					<NumberInput
 						{id}
 						min={1}
-						max={999}
-						value={t?.minutes ?? 1}
+						max={f.most}
+						value={t?.[f.name] ?? 1}
 						disabled={!t?.on || settings.broken}
-						onchange={(n) => t && save(`${key}.minutes`, { [key]: { ...t, minutes: n } })}
+						onchange={(n) => t && save(`${key}.${f.name}`, { [key]: { ...t, [f.name]: n } })}
 					/>
 				{/snippet}
 			</Setting>
-		{/if}
+		{/each}
 	</div>
 {/snippet}
 
 <div class="events-box">
 	<div class="events">
 		<SettingList>
-			{#each thresholds as [key, label, unit, most] (key)}
+			{#each thresholds as [key, label, fields] (key)}
 				{#if key !== 'temp' || temp || events.temp.on}
-					{@render threshold(key, label, unit, most)}
+					{@render threshold(key, label, fields)}
 				{/if}
 			{/each}
 			{#each toggles as [key, label] (key)}
@@ -136,6 +134,11 @@
 
 	.threshold {
 		display: contents;
+
+		/* Its own row, also after one with fewer fields. */
+		& > :global(:first-child) {
+			grid-column-start: 1;
+		}
 	}
 
 	/* Narrower than the grid with its longest name: each threshold's switch alone, its fields under
