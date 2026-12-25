@@ -153,6 +153,11 @@ in
         # A flake sees only what git knows.
         machine.succeed("runuser -u alice -- git -C /srv/repo ls-files --error-unmatch nix/tests/folder/sysdeck.json")
 
+    with subtest("makes the folder's files known to git, but the hidden ones"):
+        machine.succeed("runuser -u alice -- git -C /srv/repo ls-files --error-unmatch nix/tests/folder/cond.nix")
+        machine.succeed(f"test -e {folder}/.hidden.nix")
+        machine.fail("runuser -u alice -- git -C /srv/repo ls-files --error-unmatch nix/tests/folder/.hidden.nix")
+
     with subtest("creates a file in the folder, known to git, with a name Nix reads"):
         assert rebuild({"create": ["../out.nix"], "files": {"../out.nix": ""}})[1] == "400"
         assert rebuild({"create": ["idle.nix"], "files": {"idle.nix": ""}})[1] == "409"

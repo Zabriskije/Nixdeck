@@ -11,7 +11,9 @@ import (
 	"testing"
 )
 
-type fakeGit struct{ tracked []string }
+type fakeGit struct{ tracked, unknown []string }
+
+func (g *fakeGit) Unknown(context.Context, string) ([]string, error) { return g.unknown, nil }
 
 func (g *fakeGit) Track(_ context.Context, path string) error {
 	g.tracked = append(g.tracked, path)
@@ -402,5 +404,63 @@ func TestFolderOwnStart(t *testing.T) {
 	}
 	if files, _ := d.List(); files[0].State != Disabled {
 		t.Errorf("state = %s, want Disabled over the file's own", files[0].State)
+	}
+}
+
+func TestFolderLeavesHiddenFilesAlone(t *testing.T) {
+	d, dir, git := folder(t, []string{"glance.nix", "._glance.nix", ".old.nix"}, list)
+	files, err := d.List()
+	if err != nil || len(files) != 1 || files[0].Name != "glance.nix" {
+		t.Errorf("List = %+v, %v; want glance.nix only", files, err)
+	}
+	var outside *NotInFolderError
+	if _, err := d.Read("._glance.nix"); !errors.As(err, &outside) {
+		t.Errorf("Read = %v, want a NotInFolderError", err)
+	}
+	// A state one had goes: the module would stop on it.
+	if err := os.WriteFile(filepath.Join(dir, StatesFile), []byte(`{"disabled": [".old.nix"]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	git.unknown = []string{".old.nix", "glance.nix", "notes.txt"}
+	if err := set(t, d, "glance.nix", Manual); err != nil {
+		t.Fatal(err)
+	}
+	if got := statesJSON(t, dir); strings.Contains(got, ".old.nix") {
+		t.Errorf("sysdeck.json = %s, want no .old.nix", got)
+	}
+	// Of those git does not know, only the folder's.
+	if want := []string{filepath.Join(dir, "glance.nix"), filepath.Join(dir, StatesFile)}; !slices.Equal(git.tracked, want) {
+		t.Errorf("tracked %v, want %v", git.tracked, want)
+	}
+}
+
+func TestRebuildTracksFilesMadeByHand(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("no git")
+	}
+	d, dir, _ := folder(t, []string{"glance.nix", "ignored.nix", "with space.nix"}, list)
+	d.git = GitCLI{}
+	// Outside a repository there is nothing to do.
+	if err := d.Apply(t.Context(), Changes{}); err != nil {
+		t.Fatalf("outside a repository: %v", err)
+	}
+	if out, err := exec.Command("git", "init", "-q", filepath.Dir(dir)).CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v: %s", err, out)
+	}
+	if err := os.WriteFile(filepath.Join(dir, ".gitignore"), []byte("ignored.nix\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(dir, "lib"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "lib", "helper.nix"), []byte("{ }\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.Apply(t.Context(), Changes{}); err != nil {
+		t.Fatal(err)
+	}
+	out, err := exec.Command("git", "-C", dir, "ls-files").Output()
+	if want := "glance.nix\nwith space.nix\n"; err != nil || string(out) != want {
+		t.Errorf("git knows %q, %v; want %q", out, err, want)
 	}
 }

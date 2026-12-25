@@ -1,6 +1,6 @@
 # `sysdeck.lib.stacks ./folder`: a module that imports every `.nix` file of the folder, but
-# those sysdeck.json disables, keeps the containers of the Manual ones from starting at boot, and
-# tells the app the folder. sysdeck.json, written by the app, names files of the folder:
+# the hidden ones and those sysdeck.json disables, keeps the containers of the Manual ones from
+# starting at boot, and tells the app the folder. sysdeck.json, written by the app, names files of the folder:
 #   { "disabled": [ "file.nix" ], "manual": [ "file.nix" ] }
 dir:
 { lib, ... }@args:
@@ -9,10 +9,11 @@ let
   state = if builtins.pathExists json then builtins.fromJSON (builtins.readFile json) else { };
   disabled = state.disabled or [ ];
   manual = state.manual or [ ];
-  # Subfolders are left alone: helpers that are not modules go there.
-  nixFiles = lib.filterAttrs (name: type: type == "regular" && lib.hasSuffix ".nix" name) (
-    builtins.readDir dir
-  );
+  # Subfolders are left alone: helpers that are not modules go there. So are hidden files (macOS's
+  # ._name.nix), as in the app (isFile).
+  nixFiles = lib.filterAttrs (
+    name: type: type == "regular" && lib.hasSuffix ".nix" name && !(lib.hasPrefix "." name)
+  ) (builtins.readDir dir);
   imported = lib.filter (name: !(lib.elem name disabled)) (lib.attrNames nixFiles);
 
   declares = name: (import ./lib.nix { inherit lib; }).declares args (dir + "/${name}");

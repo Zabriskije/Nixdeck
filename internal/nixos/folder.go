@@ -100,7 +100,7 @@ type Folder interface {
 	// Read gives a file of the folder.
 	Read(name string) (string, error)
 	// Apply checks every change, then writes them all: the files' texts, the files deleted, and
-	// the states in sysdeck.json, for the next rebuild.
+	// the states in sysdeck.json, for the next rebuild, with the folder's files known to git.
 	Apply(ctx context.Context, c Changes) error
 }
 
@@ -209,6 +209,12 @@ func (s states) of(name string) State {
 	return Autostart
 }
 
+// isFile says whether a name is one of the files `sysdeck.lib.stacks` imports: every .nix but the
+// hidden ones, which are not the user's (macOS's ._name.nix, an editor's).
+func isFile(name string) bool {
+	return strings.HasSuffix(name, ".nix") && !strings.HasPrefix(name, ".")
+}
+
 func (d *Dir) List() ([]File, error) {
 	s, err := readStates(d.dir)
 	if err != nil {
@@ -221,7 +227,7 @@ func (d *Dir) List() ([]File, error) {
 	var out []File
 	for _, e := range entries {
 		name := e.Name()
-		if !e.Type().IsRegular() || !strings.HasSuffix(name, ".nix") {
+		if !e.Type().IsRegular() || !isFile(name) {
 			continue
 		}
 		f, built := d.files[name]
@@ -235,7 +241,7 @@ func (d *Dir) Path() string { return d.dir }
 // inFolder is the path of a file of the folder by its name, when it is one.
 func (d *Dir) inFolder(name string) (string, error) {
 	path := filepath.Join(d.dir, name)
-	if strings.ContainsRune(name, filepath.Separator) || !strings.HasSuffix(name, ".nix") {
+	if strings.ContainsRune(name, filepath.Separator) || !isFile(name) {
 		return "", &NotInFolderError{name}
 	}
 	if info, err := os.Stat(path); err != nil || !info.Mode().IsRegular() {
@@ -303,6 +309,18 @@ func (d *Dir) Apply(ctx context.Context, c Changes) error {
 			return err
 		}
 	}
+	// One made by hand and not added to git would be left out of the rebuild without a word.
+	unknown, err := d.git.Unknown(ctx, d.dir)
+	if err != nil {
+		return err
+	}
+	for _, name := range unknown {
+		if path, err := d.inFolder(name); err == nil {
+			if err := d.git.Track(ctx, path); err != nil {
+				return err
+			}
+		}
+	}
 	if len(c.States) == 0 && len(c.Delete) == 0 {
 		return nil
 	}
@@ -310,11 +328,11 @@ func (d *Dir) Apply(ctx context.Context, c Changes) error {
 	if err != nil {
 		return err
 	}
-	// Files no longer in the folder (renamed or deleted by hand) go too: the rebuild would stop on
+	// Files not in the folder (renamed or deleted by hand) go too: the rebuild would stop on
 	// them.
 	drop := func(n string) bool {
 		_, changed := c.States[n]
-		_, err := os.Stat(filepath.Join(d.dir, n))
+		_, err := d.inFolder(n)
 		return changed || err != nil
 	}
 	s.Disabled = slices.DeleteFunc(s.Disabled, drop)
@@ -427,6 +445,9 @@ func (d *Dir) writeStates(ctx context.Context, s states) error {
 type Git interface {
 	// Track adds a file git does not know yet; outside a repository it does nothing.
 	Track(ctx context.Context, path string) error
+	// Unknown names the files in dir git does not know yet, but those it ignores; outside a
+	// repository, none.
+	Unknown(ctx context.Context, dir string) ([]string, error)
 	// Remove deletes a file, from git too when git knows it.
 	Remove(ctx context.Context, path string) error
 }
@@ -462,6 +483,17 @@ func (GitCLI) Track(ctx context.Context, path string) error {
 		return nil
 	}
 	return git("add")
+}
+
+func (GitCLI) Unknown(ctx context.Context, dir string) ([]string, error) {
+	if exec.CommandContext(ctx, "git", "-C", dir, "rev-parse", "--is-inside-work-tree").Run() != nil {
+		return nil, nil
+	}
+	out, err := exec.CommandContext(ctx, "git", "-C", dir, "ls-files", "--others", "--exclude-standard", "-z").Output()
+	if err != nil {
+		return nil, fmt.Errorf("git ls-files: %w", err)
+	}
+	return strings.FieldsFunc(string(out), func(r rune) bool { return r == 0 }), nil
 }
 
 func (GitCLI) Remove(ctx context.Context, path string) error {
