@@ -99,6 +99,18 @@ in
             assert s["containers"]["total"] == 2, s["containers"]
             assert "busy.service" not in s["units"], s["units"]
 
+        with subtest(f"{backend}: the history outlives a restart"):
+            def first():
+                out = machine.succeed("curl -sN --max-time 3 http://127.0.0.1:9898/api/events || true")
+                lines = out.splitlines()
+                return json.loads(lines[lines.index("event: history") + 1].removeprefix("data: "))[0]["t"]
+
+            before = first()
+            machine.succeed("systemctl restart sysdeck.service")
+            machine.wait_for_open_port(9898)
+            assert first() == before, before
+            machine.fail("test -e /var/lib/sysdeck/history.json")
+
         stubborn = f"{backend}-stubborn.service"
         machine.wait_for_unit(stubborn)
 

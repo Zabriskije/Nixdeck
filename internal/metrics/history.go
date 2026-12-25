@@ -46,6 +46,20 @@ func (p Point) MarshalJSON() ([]byte, error) {
 	}{p.Time.UnixMilli(), point(p)})
 }
 
+// UnmarshalJSON reads what MarshalJSON writes.
+func (p *Point) UnmarshalJSON(b []byte) error {
+	type point Point
+	v := struct {
+		T int64 `json:"t"`
+		*point
+	}{point: (*point)(p)}
+	if err := json.Unmarshal(b, &v); err != nil {
+		return err
+	}
+	p.Time = time.UnixMilli(v.T)
+	return nil
+}
+
 // PointOf keeps of s what the history needs.
 func PointOf(at time.Time, s Sample) Point {
 	p := Point{
@@ -108,15 +122,20 @@ type Recorder struct {
 
 // NewRecorder starts from past (oldest first, may be nil) and records until ctx ends.
 func NewRecorder(ctx context.Context, src Source, pace Pace, past []Point) *Recorder {
-	r := &Recorder{Source: src, pace: pace, points: past, opened: make(chan struct{}, 1)}
+	r := &Recorder{Source: src, pace: pace, opened: make(chan struct{}, 1)}
 	r.take(ctx)
+	// The first reading has no rates yet: after a past it would show as a dip.
+	if len(past) > 0 {
+		r.points = past
+	}
 	go r.run(ctx, time.Now())
 	return r
 }
 
 // run reads at the pace the open pages ask for; taken is when the last reading was.
 func (r *Recorder) run(ctx context.Context, taken time.Time) {
-	next := time.NewTimer(r.every())
+	// The second reading comes soon, page open or not: it is the first with rates.
+	next := time.NewTimer(r.pace.Live)
 	defer next.Stop()
 	for {
 		select {

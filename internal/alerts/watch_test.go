@@ -97,7 +97,7 @@ func TestFailedAndBackDoesNotAlert(t *testing.T) {
 	}
 }
 
-// With a page open the readings come every second: what alerts, and when, is the same.
+// With a page open the readings come every 2 seconds: what alerts, and when, is the same.
 func TestAnOpenPageDoesNotChangeTheAlerts(t *testing.T) {
 	e := DefaultEvents
 	e.CPU = Threshold{On: true, Above: 80, Minutes: 5}
@@ -105,7 +105,7 @@ func TestAnOpenPageDoesNotChangeTheAlerts(t *testing.T) {
 	const app = "docker-app.service"
 	start := *now
 	var when []time.Duration
-	for second := range 7 * 60 {
+	for second := 0; second < 7*60; second += 2 {
 		*now = start.Add(time.Duration(second) * time.Second)
 		states, running := map[string]string{app: "failed"}, []string(nil)
 		if second < 30 {
@@ -114,7 +114,7 @@ func TestAnOpenPageDoesNotChangeTheAlerts(t *testing.T) {
 		r := reading(*now, states, running...)
 		// Busy but for a moment now and then.
 		r.System.CPU = 95
-		if second%10 == 9 {
+		if second%20 == 18 {
 			r.System.CPU = 20
 		}
 		w.onReading(r)

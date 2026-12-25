@@ -63,7 +63,7 @@ func main() {
 	flake := flag.String("flake", "", "`folder` of the flake the system is built from, which -stacks-dir and -files are in")
 	dataDir := flag.String("data-dir", "/srv", "`folder` a Compose file converted in the editor puts its data in: its relative paths start from <folder>/<project>; the NixOS module sets it")
 	backend := flag.String("backend", "docker", "the containers' engine, docker or podman, as virtualisation.oci-containers.backend; the NixOS module sets it")
-	stateDir := flag.String("state-dir", "", "`folder` the app keeps its data in, so sign-ins and a password chosen in the browser outlive a restart")
+	stateDir := flag.String("state-dir", "", "`folder` the app keeps its data in, so sign-ins, a password chosen in the browser and the last hour's numbers outlive a restart")
 	pciIDs := flag.String("pci-ids", "", "`file` of the PCI names, to name the GPU; empty: looked for in the usual places (the NixOS module sets it)")
 	flag.Usage = func() {
 		out := flag.CommandLine.Output()
@@ -144,7 +144,7 @@ func main() {
 }
 
 // pace reads often only for who is looking; the charts show an hour.
-var pace = metrics.Pace{Live: time.Second, Idle: time.Minute, Keep: 5 * time.Second, Span: time.Hour}
+var pace = metrics.Pace{Live: 2 * time.Second, Idle: time.Minute, Keep: 5 * time.Second, Span: time.Hour}
 
 // checkEvery is how often the images are checked for updates.
 const checkEvery = 6 * time.Hour
@@ -301,7 +301,18 @@ func run(cfg config, gate *auth.Gate, proxies server.Proxies, proxyAuth *server.
 		}
 		engines := containers.System()
 		src := metrics.NewLinux(os.DirFS("/"), cfg.pciIDs, units, engines)
-		stats = metrics.NewRecorder(ctx, src, pace, nil)
+		var past []metrics.Point
+		if cfg.stateDir != "" {
+			past = metrics.Restore(cfg.stateDir, pace.Span)
+		}
+		stats = metrics.NewRecorder(ctx, src, pace, past)
+		if cfg.stateDir != "" {
+			defer func() {
+				if err := stats.Save(cfg.stateDir); err != nil {
+					slog.Warn("could not keep the last hour's numbers", "error", err)
+				}
+			}()
+		}
 		byKind := map[string]images.Engine{}
 		for _, e := range engines {
 			if e, ok := e.(*containers.Engine); ok {

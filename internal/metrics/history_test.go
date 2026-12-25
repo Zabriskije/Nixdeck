@@ -33,7 +33,8 @@ func TestRecorderReadsOftenOnlyForAnOpenPage(t *testing.T) {
 			}
 		}
 		// Half a second off, so no reading falls on a check.
-		readings("closed", 2*time.Minute+30*time.Second+500*time.Millisecond, 2)
+		readings("just started", time.Second+500*time.Millisecond, 1)
+		readings("closed", 2*time.Minute+30*time.Second, 2)
 
 		page, leave := context.WithCancel(ctx)
 		r.Live(page)
