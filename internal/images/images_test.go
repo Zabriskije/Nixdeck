@@ -30,6 +30,20 @@ type engine struct {
 	broken map[string]error
 	// base is the images others are built on: each goes only after the one named.
 	base map[string]string
+	// cache is the build cache's size, cacheErr why it cannot be read.
+	cache    int64
+	cacheErr error
+}
+
+func (e *engine) BuildCache(context.Context) (int64, error) { return e.cache, e.cacheErr }
+
+func (e *engine) RemoveBuildCache(context.Context) (int64, error) {
+	if err := e.broken["cache"]; err != nil {
+		return 0, err
+	}
+	freed := e.cache
+	e.cache = 0
+	return freed, nil
 }
 
 func (e *engine) Image(_ context.Context, ref string) (containers.LocalImage, error) {
@@ -352,6 +366,52 @@ func TestPrunableKeepsWhatAContainerNeeds(t *testing.T) {
 	e.base = map[string]string{"big": "small"}
 	if _, err = m.Prune(ctx, []string{"big", "small"}); err != nil || !slices.Equal(e.removedIDs(), []string{"small", "big"}) {
 		t.Errorf("removed %v, %v, want small then big", e.removedIDs(), err)
+	}
+}
+
+func TestPruneTakesTheBuildCacheWhenToldTo(t *testing.T) {
+	ctx := t.Context()
+	e := &engine{all: []containers.Image{{ID: "old", Size: 30}}, cache: 100}
+	m := New(ctx, map[string]Engine{"docker": e}, &remote{}, &units{}, nil, nil, nil, time.Hour)
+	prunable := func() (ids []string) {
+		list, err := m.Prunable(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, p := range list {
+			ids = append(ids, p.ID)
+		}
+		return ids
+	}
+	const cache = "build-cache:docker"
+
+	if got := prunable(); !slices.Equal(got, []string{"old"}) {
+		t.Errorf("prunable %v, want the image alone until told to", got)
+	}
+	if freed, err := m.Prune(ctx, []string{cache}); freed != 0 || err != nil || e.cache != 100 {
+		t.Errorf("freed %d, %v, want the cache left until told to", freed, err)
+	}
+
+	m.PruneBuildCache(true)
+	if got := prunable(); !slices.Equal(got, []string{"old", cache}) {
+		t.Errorf("prunable %v, want the image, then the cache", got)
+	}
+	e.broken = map[string]error{"cache": errors.New("broken")}
+	if _, err := m.Prune(ctx, []string{cache}); err == nil || err.Error() != "Could not remove the build cache: Docker did not answer" {
+		t.Errorf("said %v, want the build cache named", err)
+	}
+	e.broken = nil
+	if freed, err := m.Prune(ctx, []string{"old", cache}); freed != 130 || err != nil {
+		t.Errorf("freed %d, %v, want 130", freed, err)
+	}
+
+	// Empty, there is nothing to name; unknown, the images are still listed.
+	if got := prunable(); !slices.Equal(got, []string{"old"}) {
+		t.Errorf("prunable %v, want no empty cache", got)
+	}
+	e.cache, e.cacheErr = 100, errors.New("no answer")
+	if got := prunable(); !slices.Equal(got, []string{"old"}) {
+		t.Errorf("prunable %v, want the images without the cache", got)
 	}
 }
 

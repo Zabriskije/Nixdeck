@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bytes, dayName, decimal, duration, level, rate } from './format.ts';
+import { bytes, dayName, decimal, duration, level, rate, minutesOf, timeOf } from './format.ts';
 
 describe('decimal', () => {
 	it('keeps three digits, so numbers keep one width', () => {
@@ -56,5 +56,26 @@ describe('dayName', () => {
 	it('names older days by their date, with a capital', () => {
 		expect(dayName(at(11), now, 'en-US')).toBe('Fri, Dec 11');
 		expect(dayName(at(11), now, 'it-IT')).toBe('Ven 11 dic');
+	});
+});
+
+describe('minutesOf and timeOf', () => {
+	it('read a time as it is typed, and write it on 24 hours', () => {
+		const said = (t: string) => {
+			const n = minutesOf(t);
+			return n === undefined ? undefined : timeOf(n);
+		};
+		expect(['04:30', '4:30', '0430', '430', '4', '23:59', '00:00'].map(said)).toEqual([
+			'04:30',
+			'04:30',
+			'04:30',
+			'04:30',
+			'04:00',
+			'23:59',
+			'00:00'
+		]);
+		expect(['', '24:00', '04:60', '4:3', ':30', '04:30:00'].map(said)).toEqual(
+			Array(6).fill(undefined)
+		);
 	});
 });

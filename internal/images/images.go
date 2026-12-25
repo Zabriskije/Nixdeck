@@ -53,12 +53,19 @@ type Updates struct {
 	Unchecked []Unchecked `json:"unchecked,omitempty"`
 }
 
-// Prunable is an image no container needs: Name is its first tag, empty for one left without.
+// Prunable is an image no container needs: Name is its first tag, empty for one left without. With
+// BuildCache it is an engine's build cache instead.
 type Prunable struct {
 	ID     string `json:"id"`
 	Engine string `json:"engine"`
 	Name   string `json:"name,omitempty"`
 	Size   int64  `json:"size"`
+
+	BuildCache bool `json:"buildCache,omitempty"`
+}
+
+func buildCache(engine string, size int64) Prunable {
+	return Prunable{ID: "build-cache:" + engine, Engine: engine, Size: size, BuildCache: true}
 }
 
 // Engine is what the images need of an engine (containers.Engine).
@@ -68,6 +75,8 @@ type Engine interface {
 	ImagesInUse(ctx context.Context) (map[string]bool, error)
 	Pull(ctx context.Context, name, tag string, login *containers.Login) error
 	RemoveImage(ctx context.Context, id string, names bool) error
+	BuildCache(ctx context.Context) (int64, error)
+	RemoveBuildCache(ctx context.Context) (int64, error)
 }
 
 // Units is what an update needs of systemd: whether the container runs, and its restart.
@@ -91,6 +100,8 @@ type Manager struct {
 
 	// keep leaves the image an update replaced.
 	keep atomic.Bool
+	// cache has a prune take the build cache too.
+	cache atomic.Bool
 	// work lets updates run together, and a prune alone: one would remove the image another just
 	// pulled, not in use until its restart.
 	work sync.RWMutex
@@ -344,7 +355,8 @@ func (m *Manager) remove(e Engine, name, id string) {
 
 // Prunable lists the images no container needs: none of the engine's containers uses it, the
 // stopped ones' included, and no container of the configuration names it (the image of a
-// stopped one, whose container is gone until it starts again).
+// stopped one, whose container is gone until it starts again). The build cache comes last, when a
+// prune takes it and there is any.
 func (m *Manager) Prunable(ctx context.Context) ([]Prunable, error) {
 	free, _, err := m.split(ctx)
 	return free, err
@@ -393,6 +405,15 @@ func (m *Manager) split(ctx context.Context) (free, needed []Prunable, err error
 				free = append(free, p)
 			}
 		}
+		if !m.cache.Load() {
+			continue
+		}
+		// Unknown, it is left: the images go all the same.
+		if size, err := e.BuildCache(ctx); err != nil {
+			slog.Warn("could not read the build cache's size", "engine", kind, "error", err)
+		} else if size > 0 {
+			free = append(free, buildCache(kind, size))
+		}
 	}
 	sortPrunable(free)
 	sortPrunable(needed)
@@ -436,18 +457,25 @@ func (e *NotRemoved) Error() string {
 func names(list []Prunable) string {
 	var parts []string
 	untagged := 0
+	cache := false
 	for _, p := range list {
-		if p.Name == "" {
+		switch {
+		case p.BuildCache:
+			cache = true
+		case p.Name == "":
 			untagged++
-			continue
+		default:
+			parts = append(parts, "`"+p.Name+"`")
 		}
-		parts = append(parts, "`"+p.Name+"`")
 	}
 	switch {
 	case untagged == 1:
 		parts = append(parts, "1 untagged image")
 	case untagged > 1:
 		parts = append(parts, fmt.Sprintf("%d untagged images", untagged))
+	}
+	if cache {
+		parts = append(parts, "the build cache")
 	}
 	return strings.Join(parts, ", ")
 }
@@ -468,10 +496,10 @@ func (m *Manager) Prune(ctx context.Context, ids []string) (int64, error) {
 	for todo := slices.DeleteFunc(free, other); len(todo) > 0; {
 		var busy []Prunable
 		for _, p := range todo {
-			err := m.engines[p.Engine].RemoveImage(ctx, p.ID, true)
+			size, err := m.pruneOne(ctx, p)
 			switch {
 			case err == nil:
-				freed += p.Size
+				freed += size
 			case errors.Is(err, containers.ErrInUse):
 				busy = append(busy, p)
 			default:
@@ -493,6 +521,18 @@ func (m *Manager) Prune(ctx context.Context, ids []string) (int64, error) {
 	}
 	return freed, nil
 }
+
+// pruneOne deletes p, and says how much room it held.
+func (m *Manager) pruneOne(ctx context.Context, p Prunable) (int64, error) {
+	e := m.engines[p.Engine]
+	if p.BuildCache {
+		return e.RemoveBuildCache(ctx)
+	}
+	return p.Size, e.RemoveImage(ctx, p.ID, true)
+}
+
+// PruneBuildCache says whether a prune takes the build cache too.
+func (m *Manager) PruneBuildCache(on bool) { m.cache.Store(on) }
 
 // KeepReplaced says whether an update leaves the image it replaced, or removes it once free.
 func (m *Manager) KeepReplaced(keep bool) { m.keep.Store(keep) }
@@ -534,9 +574,16 @@ func without(units map[string]State, unit string) map[string]State {
 	return out
 }
 
-// sortPrunable puts the named images first, by name, then the others, the largest first.
+// sortPrunable puts the named images first, by name, then the others, the largest first, then the
+// build cache.
 func sortPrunable(list []Prunable) {
 	slices.SortFunc(list, func(a, b Prunable) int {
+		if a.BuildCache != b.BuildCache {
+			if a.BuildCache {
+				return 1
+			}
+			return -1
+		}
 		if (a.Name == "") != (b.Name == "") {
 			if a.Name == "" {
 				return 1

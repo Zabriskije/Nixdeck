@@ -55,7 +55,10 @@ type leaf struct {
 }
 
 func leaves(s *Settings) []leaf {
-	out := []leaf{{path: "images.removeReplaced", ptr: &s.Images.RemoveReplaced}}
+	out := []leaf{
+		{path: "images.removeReplaced", ptr: &s.Images.RemoveReplaced},
+		{path: "images.removeBuildCache", ptr: &s.Images.RemoveBuildCache},
+	}
 	daily := func(name string, d *images.Daily) {
 		out = append(out, leaf{path: "images." + name + ".on", ptr: &d.On}, leaf{path: "images." + name + ".at", ptr: &d.At})
 	}

@@ -182,24 +182,40 @@ test('the updates’ schedule is chosen, and kept', async ({ open }, info) => {
 	const server = await startServer(info.parallelIndex, ['-auth', 'none']);
 	const own = await open({ baseURL: server.origin });
 	await own.goto('/settings/images');
-	const replaced = own.getByRole('switch', { name: 'Delete the old image after updating' });
-	const update = own.getByRole('switch', { name: 'Update automatically' });
-	const prune = own.getByRole('switch', { name: 'Clean up automatically' });
-	const [updateAt, pruneAt] = [0, 1].map((i) => own.getByLabel('At', { exact: true }).nth(i));
+	const replaced = own.getByRole('switch', { name: 'Delete old images after updating' });
+	const cache = own.getByRole('switch', { name: 'Delete the build cache when cleaning up' });
+	const update = own.getByRole('switch', { name: 'Update containers' });
+	const prune = own.getByRole('switch', { name: 'Delete unused images' });
+	const [updateAt, pruneAt] = [0, 1].map((i) => own.getByLabel('Time', { exact: true }).nth(i));
 	await expect(replaced).toBeChecked();
+	await expect(cache).not.toBeChecked();
 	await expect(update).not.toBeChecked();
 	await expect(updateAt).toBeDisabled();
 	await expect(pruneAt).toBeDisabled();
 
 	await replaced.click();
+	await cache.click();
 	await update.click();
 	await updateAt.fill('03:30');
 	await updateAt.blur();
+	// What is not a time goes back; the steps are half hours, around midnight too.
+	await updateAt.fill('25:00');
+	await updateAt.blur();
+	await expect(updateAt).toHaveValue('03:30');
+	await updateAt.fill('2350');
+	await updateAt.press('ArrowUp');
+	await expect(updateAt).toHaveValue('00:00');
+	await own.getByRole('button', { name: 'Decrease' }).first().click();
+	await expect(updateAt).toHaveValue('23:30');
+	await updateAt.fill('330');
+	await updateAt.press('Enter');
+	await expect(updateAt).toHaveValue('03:30');
 	await prune.click();
-	await expect(pruneAt).toHaveValue('05:00');
+	await expect(pruneAt).toHaveValue('05:30');
 
 	await own.reload();
 	await expect(replaced).not.toBeChecked();
+	await expect(cache).toBeChecked();
 	await expect(update).toBeChecked();
 	await expect(updateAt).toHaveValue('03:30');
 	await expect(prune).toBeChecked();

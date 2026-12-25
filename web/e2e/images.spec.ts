@@ -63,6 +63,29 @@ test('a clean up deletes what it listed, and names what it could not', async ({ 
 	await server.stop(own);
 });
 
+test('a clean up takes the build cache once the settings say so', async ({ open }, info) => {
+	const server = await startServer(info.parallelIndex, ['-auth', 'none']);
+	const own = await open({ baseURL: server.origin });
+
+	await own.goto('/settings/images');
+	const cache = own.getByRole('switch', { name: 'Delete the build cache when cleaning up' });
+	const kept = own.waitForResponse((r) => r.url().endsWith('/api/updates/schedule') && r.ok());
+	await cache.click();
+	await kept;
+
+	await own.goto('/');
+	const button = own.getByRole('button', { name: 'Clean up images' });
+	await button.click();
+	const dialog = own.getByRole('dialog', { name: 'Clean up images?' });
+	await expect(dialog).toContainText('and the build cache, freeing up to 1.90 GB');
+	await dialog.getByRole('button', { name: 'Delete' }).click();
+	await expect(dialog).toBeHidden();
+	await expect(button).toBeEnabled();
+	await button.click();
+	await expect(dialog).toContainText('This deletes postgres:15, freeing up to');
+	await server.stop(own);
+});
+
 test('a check that could not ask about an image is drawn as a warning, and says why', async ({
 	open
 }, info) => {

@@ -2,6 +2,7 @@ package images
 
 import (
 	"context"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -62,6 +63,29 @@ func TestScheduleKeepsTheReplacedImages(t *testing.T) {
 	// grafana's and paperless' updates go through; caddy's fails.
 	if len(after) != len(before)+2 {
 		t.Errorf("%d to prune, want the 2 replaced images more than %d", len(after), len(before))
+	}
+}
+
+func TestScheduleHasAPruneTakeTheBuildCache(t *testing.T) {
+	a := newAuto(t)
+	cached := func() bool {
+		list, _ := a.Prunable(t.Context())
+		return slices.ContainsFunc(list, func(p Prunable) bool { return p.BuildCache })
+	}
+	if cached() {
+		t.Error("the build cache is prunable at first")
+	}
+	s := DefaultSchedule
+	s.RemoveBuildCache = true
+	if err := a.SetSchedule(s); err != nil {
+		t.Fatal(err)
+	}
+	if !cached() {
+		t.Error("the build cache is not prunable once chosen")
+	}
+	a.PruneAll(t.Context())
+	if cached() {
+		t.Error("the build cache was left")
 	}
 }
 

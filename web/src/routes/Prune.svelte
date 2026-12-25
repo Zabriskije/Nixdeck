@@ -1,5 +1,5 @@
 <!-- Deletes the images no container needs, after naming them: those of the containers declared
-     stay, even stopped, as their next start needs them. -->
+     stay, even stopped, as their next start needs them. The build cache too, when the settings say. -->
 <script lang="ts">
 	import { prunable, prune, type Prunable } from '#lib/api.ts';
 	import Button from '#lib/components/Button.svelte';
@@ -15,7 +15,7 @@
 	let working = false;
 	/** Working long enough to notice: the button spins. */
 	let busy = $state(false);
-	/** The images to delete; a string when listing them failed. */
+	/** What to delete; a string when listing them failed. */
 	let list = $state<Prunable[] | string>([]);
 
 	/** Waits for work, the button spinning only once the wait is long enough to notice. */

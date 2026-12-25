@@ -149,3 +149,51 @@ func (e *Engine) RemoveImage(ctx context.Context, id string, names bool) error {
 	}
 	return resp.Body.Close()
 }
+
+// BuildCache is how much room the engine's build cache would free, leaving what a build uses. Podman
+// keeps none of its own: its layers are images.
+func (e *Engine) BuildCache(ctx context.Context) (int64, error) {
+	if e.Kind != "docker" {
+		return 0, nil
+	}
+	var df struct {
+		BuildCacheUsage *struct {
+			Reclaimable int64 `json:"Reclaimable"`
+		} `json:"BuildCacheUsage"`
+		// Before API 1.52, each piece instead.
+		BuildCache []struct {
+			Size   int64 `json:"Size"`
+			InUse  bool  `json:"InUse"`
+			Shared bool  `json:"Shared"`
+		} `json:"BuildCache"`
+	}
+	if err := e.get(ctx, "/system/df?type=build-cache", &df); err != nil {
+		return 0, err
+	}
+	if df.BuildCacheUsage != nil {
+		return df.BuildCacheUsage.Reclaimable, nil
+	}
+	var size int64
+	for _, c := range df.BuildCache {
+		if !c.InUse && !c.Shared {
+			size += c.Size
+		}
+	}
+	return size, nil
+}
+
+// RemoveBuildCache deletes the build cache no build uses, and says how much room it held.
+func (e *Engine) RemoveBuildCache(ctx context.Context) (int64, error) {
+	resp, err := e.do(ctx, e.long, http.MethodPost, "/build/prune?all=1", nil)
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	var body struct {
+		SpaceReclaimed int64 `json:"SpaceReclaimed"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		return 0, fmt.Errorf("%s: %w", e.Socket, err)
+	}
+	return body.SpaceReclaimed, nil
+}

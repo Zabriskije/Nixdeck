@@ -76,6 +76,14 @@ describe('pruneText', () => {
 		);
 	});
 
+	it('names the build cache last', () => {
+		const cache = { id: 'build-cache:docker', engine: 'docker', size: 50 << 20, buildCache: true };
+		expect(pruneText([image('nginx:1.25', 100), image(undefined, 30), cache])).toBe(
+			'This deletes `nginx:1.25`, 1 untagged image, and the build cache, freeing up to 180 MB.'
+		);
+		expect(pruneText([cache])).toBe('This deletes the build cache, freeing up to 50.0 MB.');
+	});
+
 	it('says why there is no list', () => {
 		expect(pruneText([])).toBe('Nothing to clean up: every image is in use.');
 		expect(pruneText('the server did not answer')).toBe(

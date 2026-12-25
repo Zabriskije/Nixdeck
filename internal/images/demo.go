@@ -22,6 +22,9 @@ type Demo struct {
 	mu sync.Mutex
 	// keep leaves the image an update replaced, untagged, to prune.
 	keep bool
+	// cache has a prune take the build cache too, cached its size.
+	cache  bool
+	cached int64
 	// newer is the containers with an update.
 	newer    map[string]State
 	updates  Updates
@@ -32,7 +35,7 @@ type Demo struct {
 // NewDemo starts with a check done an hour ago.
 func NewDemo(ctx context.Context, units Units, took time.Duration) *Demo {
 	d := &Demo{
-		ctx: ctx, units: units, took: took,
+		ctx: ctx, units: units, took: took, cached: 1200 << 20,
 		newer: map[string]State{
 			"docker-caddy.service": {Status: "available", Image: "caddy:2", Version: "2.10.2"},
 			// An image that says no version.
@@ -124,8 +127,17 @@ func (d *Demo) Prunable(context.Context) ([]Prunable, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	list := slices.Clone(d.prunable)
+	if d.cache && d.cached > 0 {
+		list = append(list, buildCache("docker", d.cached))
+	}
 	sortPrunable(list)
 	return list, nil
+}
+
+func (d *Demo) PruneBuildCache(on bool) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.cache = on
 }
 
 func (d *Demo) KeepReplaced(keep bool) {
@@ -151,6 +163,10 @@ func (d *Demo) Prune(_ context.Context, ids []string) (int64, error) {
 		freed += p.Size
 		return true
 	})
+	if d.cache && slices.Contains(ids, buildCache("docker", 0).ID) {
+		freed += d.cached
+		d.cached = 0
+	}
 	if failed != nil {
 		return freed, &NotRemoved{Failed: failed, Reasons: []string{"read-only file system"}}
 	}

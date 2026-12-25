@@ -227,3 +227,24 @@ func TestReasonIsTheEnginesOwnWords(t *testing.T) {
 		}
 	}
 }
+
+func TestEngineSaysAndRemovesItsBuildCache(t *testing.T) {
+	for name, c := range map[string]struct {
+		kind, df string
+		want     int64
+	}{
+		"since API 1.52":  {"docker", `{"BuildCache":[{"Size":7}],"BuildCacheUsage":{"TotalSize":50,"Reclaimable":40}}`, 40},
+		"none":            {"docker", `{"BuildCache":[],"BuildCacheUsage":{}}`, 0},
+		"before":          {"docker", `{"BuildCache":[{"Size":10},{"Size":20,"InUse":true},{"Size":30,"Shared":true},{"Size":5}]}`, 15},
+		"podman has none": {"podman", `not asked`, 0},
+	} {
+		e := NewEngine(c.kind, serve(t, map[string]string{"/system/df": c.df}))
+		if got, err := e.BuildCache(t.Context()); got != c.want || err != nil {
+			t.Errorf("%s: %d, %v, want %d", name, got, err, c.want)
+		}
+	}
+	e := NewEngine("docker", serve(t, map[string]string{"/build/prune": `{"CachesDeleted":["a"],"SpaceReclaimed":40}`}))
+	if freed, err := e.RemoveBuildCache(t.Context()); freed != 40 || err != nil {
+		t.Errorf("freed %d, %v, want 40", freed, err)
+	}
+}

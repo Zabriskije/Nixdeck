@@ -11,7 +11,7 @@ const pages: [string, (page: Page) => Locator][] = [
 	['/containers/paperless', (page) => page.locator('.log-view .line').first()],
 	['/stacks', (page) => page.locator('.cm-content')],
 	['/settings/account', (page) => page.getByText('This browser')],
-	['/settings/images', (page) => page.getByRole('switch', { name: 'Update automatically' })],
+	['/settings/images', (page) => page.getByRole('switch', { name: 'Update containers' })],
 	['/settings/alerts', (page) => page.getByRole('switch', { name: 'Container failed' })]
 ];
 
@@ -664,6 +664,29 @@ test('an alerts threshold’s fields go under its switch when narrow, each on it
 		else expect(m.y, `at ${width}px`).toBeGreaterThan(p.y + p.height);
 		expect(await fromTop(), `at ${width}px`).toBeCloseTo(wide, 0);
 	}
+});
+
+test('the images’ times are in a column beside their switches, and under them when narrow', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 1300, height: 900 });
+	await page.goto('/settings/images');
+	const update = page.getByRole('switch', { name: 'Update containers' });
+	const at = page.getByLabel('Time', { exact: true });
+	await expect(update).toBeVisible();
+	const boxes = async () => [
+		(await update.boundingBox())!,
+		(await at.nth(0).boundingBox())!,
+		(await at.nth(1).boundingBox())!
+	];
+	let [s, first, second] = await boxes();
+	expect(first.y + first.height / 2).toBeCloseTo(s.y + s.height / 2, 0);
+	expect(second.x).toBeCloseTo(first.x, 0);
+
+	await page.setViewportSize({ width: 390, height: 900 });
+	[s, first, second] = await boxes();
+	expect(first.y).toBeGreaterThan(s.y + s.height);
+	expect(second.x).toBeCloseTo(first.x, 0);
 });
 
 test('a dialog sits above the middle, and fills a short window before it scrolls', async ({

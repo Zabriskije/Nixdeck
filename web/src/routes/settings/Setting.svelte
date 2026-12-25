@@ -11,8 +11,9 @@
 		children
 	}: {
 		label: string;
-		/** Where the control is: below its name, or beside it, before (a switch) or after. */
-		control?: 'below' | 'before' | 'after';
+		/** Where the control is: below its name, or beside it, before (a switch) or after; or alone, its
+		 *  name only read out, as what is before it already says it. */
+		control?: 'below' | 'before' | 'after' | 'alone';
 		/** What went wrong saving it. */
 		error?: string | null;
 		/** The control, given the id its name labels. */
@@ -25,7 +26,7 @@
 <div class="setting">
 	<div class="line {control}">
 		{#if control === 'before'}{@render children(`setting-${id}`)}{/if}
-		<label for="setting-{id}">{label}</label>
+		<label class={{ 'sr-only': control === 'alone' }} for="setting-{id}">{label}</label>
 		{#if control !== 'before'}{@render children(`setting-${id}`)}{/if}
 	</div>
 	{#if error}<p class="error-text"><CodeText text={because('Could not save it', error)} /></p>{/if}

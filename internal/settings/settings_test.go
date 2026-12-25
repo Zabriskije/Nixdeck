@@ -68,8 +68,9 @@ func TestTheFirstFileSaysEveryDefault(t *testing.T) {
 	want := `
 images:
   removeReplaced: true
-  update: {on: false, at: "04:00"}
-  prune: {on: false, at: "05:00"}
+  removeBuildCache: false
+  update: {on: false, at: "05:00"}
+  prune: {on: false, at: "05:30"}
 alerts:
   events:
     failed: true
@@ -112,7 +113,7 @@ func TestWhatTheFileDoesNotSayIsTheDefault(t *testing.T) {
 		}
 	}
 	s := open(t, "images:\n  update: { on: true }\n")
-	if want := (images.Schedule{RemoveReplaced: true, Update: images.Daily{On: true, At: "04:00"}, Prune: images.Daily{At: "05:00"}}); s.Schedule() != want {
+	if want := (images.Schedule{RemoveReplaced: true, Update: images.Daily{On: true, At: "05:00"}, Prune: images.Daily{At: "05:30"}}); s.Schedule() != want {
 		t.Errorf("got %+v", s.Schedule())
 	}
 }
@@ -272,7 +273,7 @@ func TestAChangeByHandNotSeenYetStays(t *testing.T) {
 	if err := s.SetSchedule(sc); err != nil {
 		t.Fatal(err)
 	}
-	if want := (images.Schedule{Update: images.Daily{On: true, At: "01:00"}, Prune: images.Daily{At: "05:00"}}); s.Schedule() != want {
+	if want := (images.Schedule{Update: images.Daily{On: true, At: "01:00"}, Prune: images.Daily{At: "05:30"}}); s.Schedule() != want {
 		t.Errorf("got %+v", s.Schedule())
 	}
 }

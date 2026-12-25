@@ -69,3 +69,17 @@ export function dayName(t: number, now: number, locale?: string): string {
 					});
 	return name.charAt(0).toLocaleUpperCase(locale) + name.slice(1);
 }
+
+/** The minutes from midnight of a time of day, typed with or without its colon or its minutes (`4:30`,
+ *  `0430`, `4`); undefined when it is none. */
+export function minutesOf(time: string): number | undefined {
+	const [, h, m = '0'] = /^(\d{1,2})(?::?(\d{2}))?$/.exec(time.trim()) ?? [];
+	if (h === undefined || Number(h) > 23 || Number(m) > 59) return undefined;
+	return Number(h) * 60 + Number(m);
+}
+
+/** The time of day (`04:30`) that many minutes from midnight. */
+export function timeOf(minutes: number): string {
+	const two = (n: number) => String(n).padStart(2, '0');
+	return `${two(Math.floor(minutes / 60))}:${two(minutes % 60)}`;
+}

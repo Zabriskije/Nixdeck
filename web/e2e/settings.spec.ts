@@ -12,7 +12,7 @@ test('a change by hand to settings.yaml applies at once, and one not valid says 
 	const file = path.join(server.dir, 'settings.yaml');
 	const page = await open({ baseURL: server.origin });
 	await page.goto('/settings/images');
-	const update = page.getByRole('switch', { name: 'Update automatically' });
+	const update = page.getByRole('switch', { name: 'Update containers' });
 	await expect(update).not.toBeChecked();
 
 	fs.writeFileSync(file, '# mine\nimages:\n  update: { on: true }\n');

@@ -167,5 +167,20 @@ in
         machine.succeed(f"curl -sf -b /tmp/jar -d '{ids}' http://127.0.0.1:9898/api/images/prune")
         machine.fail("docker image inspect spare:1")
         machine.succeed("docker image inspect ticker:latest")
+
+    with subtest("prunes the build cache only once told to"):
+        machine.succeed("mkdir /tmp/build && head -c 3M /dev/urandom > /tmp/build/data")
+        machine.succeed("printf 'FROM scratch\\nCOPY data /data\\n' > /tmp/build/Dockerfile")
+        machine.succeed("docker build -t built:1 /tmp/build && docker image rm built:1")
+        listed = "curl -sf -b /tmp/jar http://127.0.0.1:9898/api/images/prunable"
+        assert json.loads(machine.succeed(listed)) == [], machine.succeed(listed)
+        schedule = json.loads(machine.succeed("curl -sf -b /tmp/jar http://127.0.0.1:9898/api/updates/schedule"))
+        schedule["removeBuildCache"] = True
+        machine.succeed(f"curl -sf -b /tmp/jar -X PUT -d '{json.dumps(schedule)}' http://127.0.0.1:9898/api/updates/schedule")
+        cache = json.loads(machine.succeed(listed))
+        assert [p["id"] for p in cache] == ["build-cache:docker"] and cache[0]["size"] >= 3 * 1000**2, cache
+        freed = json.loads(machine.succeed("curl -sf -b /tmp/jar -d '{\"ids\":[\"build-cache:docker\"]}' http://127.0.0.1:9898/api/images/prune"))
+        assert freed["freed"] >= 3 * 1000**2, freed
+        assert json.loads(machine.succeed(listed)) == [], machine.succeed(listed)
   '';
 }

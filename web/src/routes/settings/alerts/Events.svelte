@@ -7,6 +7,7 @@
 	import NumberInput from '#lib/components/NumberInput.svelte';
 	import Switch from '#lib/components/Switch.svelte';
 	import SettingList from '#lib/components/SettingList.svelte';
+	import SettingRow from '#lib/components/SettingRow.svelte';
 	import Setting from '../Setting.svelte';
 
 	let {
@@ -64,7 +65,7 @@
 	{const t: ({ on: boolean } & { [name in Field['name']]?: number }) | undefined = $derived(
 		events[key]
 	)}
-	<div class="threshold">
+	<SettingRow>
 		<Setting {label} control="before" error={errorOf(`${key}.on`)}>
 			{#snippet children(id)}
 				<Switch
@@ -89,78 +90,29 @@
 				{/snippet}
 			</Setting>
 		{/each}
-	</div>
+	</SettingRow>
 {/snippet}
 
-<div class="events-box">
-	<div class="events">
-		<SettingList>
-			{#each thresholds as [key, label, fields] (key)}
-				{#if key !== 'temp' || temp || events.temp.on}
-					{@render threshold(key, label, fields)}
-				{/if}
-			{/each}
-			{#each toggles as [key, label] (key)}
-				<div class="toggle">
-					<Setting {label} control="before" error={errorOf(key)}>
-						{#snippet children(id)}
-							<Switch
-								{id}
-								checked={!!events[key]}
-								disabled={settings.broken}
-								onchange={(e) => save(key, { [key]: e.currentTarget.checked })}
-							/>
-						{/snippet}
-					</Setting>
-				</div>
-			{/each}
-		</SettingList>
-	</div>
+<div class="events">
+	<SettingList columns={3}>
+		{#each thresholds as [key, label, fields] (key)}
+			{#if key !== 'temp' || temp || events.temp.on}
+				{@render threshold(key, label, fields)}
+			{/if}
+		{/each}
+		{#each toggles as [key, label] (key)}
+			<SettingRow>
+				<Setting {label} control="before" error={errorOf(key)}>
+					{#snippet children(id)}
+						<Switch
+							{id}
+							checked={!!events[key]}
+							disabled={settings.broken}
+							onchange={(e) => save(key, { [key]: e.currentTarget.checked })}
+						/>
+					{/snippet}
+				</Setting>
+			</SettingRow>
+		{/each}
+	</SettingList>
 </div>
-
-<style>
-	/* The thresholds' fields in columns, under one another, and a switch alone across them. */
-	.events {
-		--setting-columns: repeat(3, max-content);
-	}
-
-	.events-box {
-		container-type: inline-size;
-	}
-
-	.toggle {
-		grid-column: 1 / -1;
-	}
-
-	.threshold {
-		display: contents;
-
-		/* Its own row, also after one with fewer fields. */
-		& > :global(:first-child) {
-			grid-column-start: 1;
-		}
-	}
-
-	/* Narrower than the grid with its longest name: each threshold's switch alone, its fields under
-	   it, and each on its own line when they do not fit on one; every line as tall as a field, apart
-	   as the list's rows, so the switches stay where they were. */
-	@container (width < 32rem) {
-		.events {
-			--setting-columns: minmax(0, 1fr);
-		}
-
-		.threshold {
-			display: flex;
-			flex-wrap: wrap;
-			gap: var(--space-2) var(--space-6);
-
-			/* Alone on its line (a setting's widest is less), centered in a field's height. */
-			& > :global(:first-child) {
-				flex-basis: 100%;
-				justify-content: center;
-				max-width: none;
-				min-height: var(--control-height);
-			}
-		}
-	}
-</style>

@@ -207,8 +207,15 @@ export type Updates = {
 	unchecked?: { image: string; error: string }[];
 };
 
-/** An image no container needs; name is its first tag, missing for one without. */
-export type Prunable = { id: string; engine: string; name?: string; size: number };
+/** An image no container needs; name is its first tag, missing for one without. With buildCache, an
+ *  engine's build cache instead. */
+export type Prunable = {
+	id: string;
+	engine: string;
+	name?: string;
+	size: number;
+	buildCache?: boolean;
+};
 
 /** Starts a check for updates; resolves with what went wrong, if anything. */
 export async function checkUpdates(): Promise<string | null> {
@@ -293,9 +300,14 @@ export async function sessionTimeout(): Promise<Timeout | null> {
 /** Something the app does by itself, every day at at (04:30) on the machine's clock. */
 export type Daily = { on: boolean; at: string };
 
-/** Whether an update, by hand or not, deletes the image it replaced, and when the images update
- * and are cleaned up by themselves. */
-export type Schedule = { removeReplaced: boolean; update: Daily; prune: Daily };
+/** Whether an update deletes the image it replaced and a clean up the build cache, both by hand or
+ * not, and when the images update and are cleaned up by themselves. */
+export type Schedule = {
+	removeReplaced: boolean;
+	removeBuildCache: boolean;
+	update: Daily;
+	prune: Daily;
+};
 
 export async function updatesSchedule(): Promise<Schedule | null> {
 	try {

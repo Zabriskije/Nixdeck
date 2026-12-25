@@ -66,10 +66,12 @@ export function pruneText(list: Prunable[] | string): string {
 	if (typeof list === 'string') return because('Could not list the images', list);
 	if (!list.length) return 'Nothing to clean up: every image is in use.';
 	const names = list.flatMap((p) => (p.name ? [code(p.name)] : []));
-	const untagged = list.length - names.length;
+	const cache = list.some((p) => p.buildCache);
+	const untagged = list.filter((p) => !p.name && !p.buildCache).length;
 	const parts = names.slice(0, named);
 	if (names.length > named) parts.push(`${names.length - named} more`);
 	if (untagged) parts.push(`${untagged} untagged ${untagged > 1 ? 'images' : 'image'}`);
+	if (cache) parts.push('the build cache');
 	const total = list.reduce((sum, p) => sum + p.size, 0);
 	return `This deletes ${and(parts)}, freeing up to ${bytes(total)}.`;
 }

@@ -13,16 +13,18 @@ type Daily struct {
 	At string `json:"at"`
 }
 
-// Schedule is what the images do by themselves: whether an update, by hand or not, removes the
-// image it replaced, and when the images update and are pruned of those no container needs.
+// Schedule is what the images do: whether an update removes the image it replaced and a prune the
+// build cache, both by hand or not, and when the images update and are pruned by themselves of
+// those no container needs.
 type Schedule struct {
-	RemoveReplaced bool  `json:"removeReplaced"`
-	Update         Daily `json:"update"`
-	Prune          Daily `json:"prune"`
+	RemoveReplaced   bool  `json:"removeReplaced"`
+	RemoveBuildCache bool  `json:"removeBuildCache"`
+	Update           Daily `json:"update"`
+	Prune            Daily `json:"prune"`
 }
 
 // DefaultSchedule is the one at first: replaced images removed, nothing by itself.
-var DefaultSchedule = Schedule{RemoveReplaced: true, Update: Daily{At: "04:00"}, Prune: Daily{At: "05:00"}}
+var DefaultSchedule = Schedule{RemoveReplaced: true, Update: Daily{At: "05:00"}, Prune: Daily{At: "05:30"}}
 
 // ErrSchedule is a schedule with a time that is not one.
 var ErrSchedule = errors.New("the time must be written as `04:30`")
@@ -44,6 +46,7 @@ type Runner interface {
 	Prunable(ctx context.Context) ([]Prunable, error)
 	Prune(ctx context.Context, ids []string) (int64, error)
 	KeepReplaced(keep bool)
+	PruneBuildCache(on bool)
 }
 
 // Schedules keeps the schedule: settings.Store.
@@ -64,9 +67,15 @@ type Auto struct {
 // NewAuto runs r as the schedule in store says, also when it changes there, until ctx ends.
 func NewAuto(ctx context.Context, r Runner, store Schedules) *Auto {
 	a := &Auto{Runner: r, ctx: ctx, store: store}
-	r.KeepReplaced(!store.Schedule().RemoveReplaced)
+	a.apply(store.Schedule())
 	go a.loop()
 	return a
+}
+
+// apply tells the runner what s says of every update and prune, by hand or not.
+func (a *Auto) apply(s Schedule) {
+	a.KeepReplaced(!s.RemoveReplaced)
+	a.PruneBuildCache(s.RemoveBuildCache)
 }
 
 // Schedule says what the images do by themselves.
@@ -80,7 +89,7 @@ func (a *Auto) SetSchedule(s Schedule) error {
 	if err := a.store.SetSchedule(s); err != nil {
 		return err
 	}
-	a.KeepReplaced(!s.RemoveReplaced)
+	a.apply(s)
 	return nil
 }
 
@@ -118,7 +127,7 @@ func (a *Auto) loop() {
 		case <-changed:
 			// What is there now: the one handed over may be older than the last set.
 			s = a.Schedule()
-			a.KeepReplaced(!s.RemoveReplaced)
+			a.apply(s)
 			stopUpdate()
 			stopPrune()
 			update, stopUpdate = timer(s.Update)
@@ -168,7 +177,7 @@ func (a *Auto) Run(ctx context.Context) {
 	}
 }
 
-// PruneAll removes every image no container needs; the runner holds it while updates run.
+// PruneAll removes all that is prunable; the runner holds it while updates run.
 func (a *Auto) PruneAll(ctx context.Context) {
 	list, err := a.Prunable(ctx)
 	if err != nil {

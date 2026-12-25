@@ -58,18 +58,18 @@ func TestUpdatesSchedule(t *testing.T) {
 	dir := t.TempDir()
 	h := New(builtUI, &fakeUnits{}, nil, nil, nil, nil, nil, Nix{}, demoImages(t, openSettings(t, dir)), nil, nil)
 
-	if rec := get(t, h, "/api/updates/schedule"); rec.Body.String() != `{"removeReplaced":true,"update":{"on":false,"at":"04:00"},"prune":{"on":false,"at":"05:00"}}`+"\n" {
+	if rec := get(t, h, "/api/updates/schedule"); rec.Body.String() != `{"removeReplaced":true,"removeBuildCache":false,"update":{"on":false,"at":"05:00"},"prune":{"on":false,"at":"05:30"}}`+"\n" {
 		t.Errorf("at first: %s", rec.Body)
 	}
 	if rec := request(h, http.MethodPut, "/api/updates/schedule", `{"removeReplaced":true,"update":{"on":true,"at":"24:00"},"prune":{"on":false,"at":"05:00"}}`); rec.Code != http.StatusBadRequest {
 		t.Errorf("24:00: %d, want 400", rec.Code)
 	}
-	if rec := request(h, http.MethodPut, "/api/updates/schedule", `{"removeReplaced":false,"update":{"on":true,"at":"03:30"},"prune":{"on":true,"at":"06:00"}}`); rec.Code != http.StatusOK {
+	if rec := request(h, http.MethodPut, "/api/updates/schedule", `{"removeReplaced":false,"removeBuildCache":true,"update":{"on":true,"at":"03:30"},"prune":{"on":true,"at":"06:00"}}`); rec.Code != http.StatusOK {
 		t.Errorf("a schedule: %d %s", rec.Code, rec.Body)
 	}
 	// Kept: the app started again reads it.
 	h = New(builtUI, &fakeUnits{}, nil, nil, nil, nil, nil, Nix{}, demoImages(t, openSettings(t, dir)), nil, nil)
-	if rec := get(t, h, "/api/updates/schedule"); rec.Body.String() != `{"removeReplaced":false,"update":{"on":true,"at":"03:30"},"prune":{"on":true,"at":"06:00"}}`+"\n" {
+	if rec := get(t, h, "/api/updates/schedule"); rec.Body.String() != `{"removeReplaced":false,"removeBuildCache":true,"update":{"on":true,"at":"03:30"},"prune":{"on":true,"at":"06:00"}}`+"\n" {
 		t.Errorf("kept: %s", rec.Body)
 	}
 
