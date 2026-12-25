@@ -122,6 +122,26 @@ func TestImagesUpdateAndPrune(t *testing.T) {
 	}
 }
 
+// noneToPrune is images all in use.
+type noneToPrune struct{ Images }
+
+func (noneToPrune) Prunable(context.Context) ([]images.Prunable, error) { return nil, nil }
+
+func TestAnEmptyListIsNeverNull(t *testing.T) {
+	h := New(builtUI, &fakeUnits{}, nil, nil, nil, nil, nil, Nix{}, noneToPrune{}, nil, nil)
+	if got := strings.TrimSpace(get(t, h, "/api/images/prunable").Body.String()); got != "[]" {
+		t.Errorf("no images to prune: %s, want []", got)
+	}
+
+	rec := httptest.NewRecorder()
+	send, done := sender(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+	send("history", map[string]any{"list": []string(nil), "none": nil, "html": "<b>"})
+	done()
+	if want := `data: {"html":"\u003cb\u003e","list":[],"none":null}`; !strings.Contains(rec.Body.String(), want) {
+		t.Errorf("sent %q, want %s", rec.Body, want)
+	}
+}
+
 func TestEventsSendTheUpdates(t *testing.T) {
 	imgs := demoImages(t, openSettings(t, ""))
 	srv := httptest.NewServer(New(builtUI, &fakeUnits{units: []systemd.Unit{sshd}, watch: make(chan systemd.Change)}, nil, nil, nil, nil, nil, Nix{}, imgs, nil, nil))

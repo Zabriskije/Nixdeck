@@ -316,6 +316,15 @@ test('the question before an update, and before a clean up', async ({ page }) =>
 	await prune.getByRole('button', { name: 'Cancel' }).click();
 });
 
+test('a clean up with nothing to delete says so', async ({ page }) => {
+	await page.route('**/api/images/prunable', (route) => route.fulfill({ json: [] }));
+	await page.goto('/');
+	await page.getByRole('button', { name: 'Clean up images' }).click();
+	const prune = page.getByRole('dialog', { name: 'Clean up images?' });
+	await expect(prune).toContainText('Nothing to clean up: every image is in use.');
+	await expect(prune.getByRole('button', { name: 'Delete' })).toBeDisabled();
+});
+
 test('a click inside the question leaves it open, one on the page around closes it', async ({
 	page
 }) => {

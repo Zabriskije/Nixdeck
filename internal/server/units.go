@@ -3,7 +3,6 @@ package server
 import (
 	"compress/gzip"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -272,7 +271,7 @@ func sender(w http.ResponseWriter, r *http.Request) (send func(event string, dat
 			_, err = fmt.Fprint(out, ": keep-alive\n\n")
 		} else {
 			var body []byte
-			body, err = json.Marshal(data)
+			body, err = encode(data)
 			if err == nil {
 				_, err = fmt.Fprintf(out, "event: %s\ndata: %s\n\n", event, body)
 			}

@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	jsonv2 "encoding/json/v2"
 	"io/fs"
 	"log/slog"
 	"net/http"
@@ -150,8 +151,8 @@ func servePage(w http.ResponseWriter, r *http.Request, page []byte, gate *auth.G
 			data.Settings = &state
 		}
 	}
-	// Marshal escapes <, > and &, so the JSON cannot close the script element.
-	body, err := json.Marshal(data)
+	// encode escapes <, > and &, so the JSON cannot close the script element.
+	body, err := encode(data)
 	if err != nil {
 		slog.Error("write the page's data", "error", err)
 		body = []byte("null")
@@ -173,8 +174,19 @@ func servePage(w http.ResponseWriter, r *http.Request, page []byte, gate *auth.G
 	_, _ = w.Write(page)
 }
 
+// encode is how all that goes to the browser is written: as json.Marshal does, but an empty list
+// is always [], never null, which the front end would not expect.
+func encode(v any) ([]byte, error) {
+	return jsonv2.Marshal(v, json.DefaultOptionsV1(), jsonv2.FormatNilSliceAsNull(false))
+}
+
 func writeJSON(w http.ResponseWriter, status int, body any) {
 	w.Header().Set("Content-Type", "application/json")
+	out, err := encode(body)
+	if err != nil {
+		slog.Error("write an answer", "error", err)
+		status, out = http.StatusInternalServerError, []byte(`{"error":"the answer could not be written"}`)
+	}
 	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(body)
+	_, _ = w.Write(append(out, '\n'))
 }
