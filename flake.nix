@@ -17,9 +17,20 @@
       forSystems = systems: f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
     in
     {
-      packages = forSystems all (pkgs: {
-        default = pkgs.callPackage ./nix/package.nix { };
-      });
+      packages = forSystems all (
+        pkgs:
+        let
+          # Only in a copy made by `just deploy`, never in the repository.
+          binary = ./. + "/prebuilt/${pkgs.stdenv.hostPlatform.system}/sysdeck";
+        in
+        {
+          default =
+            if builtins.pathExists binary then
+              pkgs.callPackage ./nix/prebuilt.nix { inherit binary; }
+            else
+              pkgs.callPackage ./nix/package.nix { };
+        }
+      );
 
       nixosModules.default = import ./nix/module.nix self;
 

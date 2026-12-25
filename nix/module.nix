@@ -482,6 +482,8 @@ in
                 oci.backend
                 "-state-dir"
                 "%S/sysdeck"
+                "-pci-ids"
+                "${pkgs.hwdata}/share/hwdata/pci.ids"
               ]
               ++ lib.optionals declared [
                 "-password-file"

@@ -10,10 +10,6 @@ import (
 	"time"
 )
 
-// pciIDs is where the PCI names database is, to name the GPU. The Nix package sets it to
-// hwdata's; elsewhere the usual places are tried.
-var pciIDs = ""
-
 // info reads what the machine is from root.
 func info(root fs.FS, gpu string) Info {
 	i := Info{
@@ -119,8 +115,8 @@ func generation(root fs.FS) (n int, rebuilt, nixpkgs time.Time) {
 }
 
 // gpus names the graphics cards: their PCI ids under /sys/class/drm, looked up in the PCI names
-// database. Empty without cards or without the database.
-func gpus(root fs.FS) string {
+// database: pciIDs, or in the usual places. Empty without cards or without the database.
+func gpus(root fs.FS, pciIDs string) string {
 	cards, _ := fs.Glob(root, "sys/class/drm/card*/device/vendor")
 	type id struct{ vendor, device string }
 	var ids []id

@@ -59,9 +59,19 @@ dev-web *vite:
     cd web && pnpm dev {{vite}}
 
 # Front end into internal/ui/dist, then one binary in bin/
-build:
-    cd web && pnpm build
+build: build-web
     go build -o bin/sysdeck ./cmd/sysdeck
+
+# Front end into internal/ui/dist
+build-web:
+    cd web && pnpm build
+
+# Build the app here and copy it, without the source, to SYSDECK_DEPLOY_DIR on the SSH host SYSDECK_DEPLOY_HOST (.env)
+deploy: _deploy-set build-web
+    nix/deploy.sh "$SYSDECK_DEPLOY_HOST" "$SYSDECK_DEPLOY_DIR"
+
+_deploy-set:
+    @[ -n "${SYSDECK_DEPLOY_HOST:-}" ] && [ -n "${SYSDECK_DEPLOY_DIR:-}" ] || { echo "Set SYSDECK_DEPLOY_HOST and SYSDECK_DEPLOY_DIR in .env (.env.example says how)"; exit 1; }
 
 # Tests, Go and front end
 test:

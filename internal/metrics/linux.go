@@ -50,15 +50,16 @@ type totals struct {
 	disk, net *counter
 }
 
-// NewLinux measures the machine whose files are under root.
-func NewLinux(root fs.FS, units unitLister, engines containers.Lister) *Linux {
+// NewLinux measures the machine whose files are under root. pciIDs is where the PCI names
+// database is, to name the GPU; without it the usual places are tried.
+func NewLinux(root fs.FS, pciIDs string, units unitLister, engines containers.Lister) *Linux {
 	return &Linux{
 		root:    root,
 		units:   units,
 		engines: engines,
 		space:   func() (uint64, uint64, error) { return diskSpace("/") },
 		threads: threads(root),
-		gpu:     gpus(root),
+		gpu:     gpus(root, pciIDs),
 		failing: map[string]bool{},
 	}
 }

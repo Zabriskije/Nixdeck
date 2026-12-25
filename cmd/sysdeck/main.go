@@ -64,6 +64,7 @@ func main() {
 	dataDir := flag.String("data-dir", "/srv", "`folder` a Compose file converted in the editor puts its data in: its relative paths start from <folder>/<project>; the NixOS module sets it")
 	backend := flag.String("backend", "docker", "the containers' engine, docker or podman, as virtualisation.oci-containers.backend; the NixOS module sets it")
 	stateDir := flag.String("state-dir", "", "`folder` the app keeps its data in, so sign-ins and a password chosen in the browser outlive a restart")
+	pciIDs := flag.String("pci-ids", "", "`file` of the PCI names, to name the GPU; empty: looked for in the usual places (the NixOS module sets it)")
 	flag.Usage = func() {
 		out := flag.CommandLine.Output()
 		_, _ = fmt.Fprintf(out, "Usage:\n  %[1]s [flags]\n  %[1]s hash-password    print the hash of a password, for -password-file\n\nFlags:\n", os.Args[0])
@@ -134,6 +135,7 @@ func main() {
 		images: parseImages(*imageList), built: list(*built), logins: registryLogins, alerts: declared,
 		flake: *flake, stacksDir: *stacksDir, files: *files, stateDir: *stateDir,
 		compose: compose.Options{DataDir: *dataDir, Backend: *backend},
+		pciIDs:  *pciIDs,
 	}
 	if err := run(cfg, gate, proxies, proxyAuth); err != nil {
 		slog.Error(meta.Name+" stopped", "error", err)
@@ -158,6 +160,7 @@ type config struct {
 	logins                  []containers.Login
 	alerts                  []alerts.Declared
 	flake, stacksDir, files string
+	pciIDs                  string
 	stateDir                string
 	compose                 compose.Options
 }
@@ -297,7 +300,7 @@ func run(cfg config, gate *auth.Gate, proxies server.Proxies, proxyAuth *server.
 			nix = server.Nix{Files: dir, Folder: dir, Check: nixos.Parser{}, Rebuild: nixos.NewRebuild(bus), Compose: cfg.compose}
 		}
 		engines := containers.System()
-		src := metrics.NewLinux(os.DirFS("/"), units, engines)
+		src := metrics.NewLinux(os.DirFS("/"), cfg.pciIDs, units, engines)
 		stats = metrics.NewRecorder(ctx, src, pace, nil)
 		byKind := map[string]images.Engine{}
 		for _, e := range engines {

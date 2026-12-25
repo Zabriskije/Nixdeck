@@ -6,12 +6,9 @@ set -euo pipefail
 host=$1
 cmd=$2
 
-# macOS's tar would add its metadata, which GNU tar warns about.
-bsd=()
-case "$(tar --version)" in *bsdtar*) bsd=(--no-xattrs --no-mac-metadata) ;; esac
 tree() {
 	git ls-files -z -co --exclude-standard | while IFS= read -r -d '' f; do [ -e "$f" ] && printf '%s\0' "$f"; done \
-		| COPYFILE_DISABLE=1 tar "${bsd[@]}" --null -T - -cf -
+		| nix/pack.sh --null -T - -cf -
 }
 
 if [ -z "$host" ]; then

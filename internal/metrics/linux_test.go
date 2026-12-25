@@ -7,6 +7,7 @@ import (
 	"maps"
 	"math"
 	"slices"
+	"strings"
 	"syscall"
 	"testing"
 	"testing/fstest"
@@ -102,7 +103,7 @@ func near(t *testing.T, what string, got, want float64) {
 
 func TestLinuxReadsTheMachine(t *testing.T) {
 	root := machine()
-	l := NewLinux(root, services, engine{{ID: "abc", Name: "app", Unit: "docker-app.service"}})
+	l := NewLinux(root, "", services, engine{{ID: "abc", Name: "app", Unit: "docker-app.service"}})
 	l.space = func() (uint64, uint64, error) { return 30, 100, nil }
 	ctx := context.Background()
 	start := time.Unix(5000, 0)
@@ -185,7 +186,7 @@ func (silent) List(context.Context) ([]containers.Container, error) {
 }
 
 func TestLinuxSaysWhichEngineDidNotAnswer(t *testing.T) {
-	l := NewLinux(machine(), services, silent{})
+	l := NewLinux(machine(), "", services, silent{})
 	l.space = func() (uint64, uint64, error) { return 0, 0, nil }
 	s, _ := l.step(context.Background(), time.Now())
 	if len(s.Engines) != 1 || s.Engines[0].Engine != "docker" || s.Engines[0].Why != "stopped" {
@@ -197,7 +198,7 @@ func TestLinuxSaysTheRunningContainersHealthPortsNetworksAndStart(t *testing.T) 
 	bad := &containers.Health{Status: "unhealthy", Output: "refused"}
 	ports := []containers.Port{{Port: 8080, Proto: "tcp"}}
 	started := time.Date(2026, 12, 20, 10, 0, 0, 0, time.UTC)
-	l := NewLinux(machine(), services, engine{
+	l := NewLinux(machine(), "", services, engine{
 		{ID: "abc", Name: "app", Unit: "docker-app.service", Health: bad, Ports: ports, Networks: []string{"bridge"}, Started: started},
 		{ID: "lost", Name: "lost", Unit: "docker-lost.service"},
 		// Still listed while its service stops: not running for the app.
@@ -220,7 +221,7 @@ func TestLinuxSaysTheRunningContainersHealthPortsNetworksAndStart(t *testing.T) 
 }
 
 func TestLinuxFirstReadingHasNoRates(t *testing.T) {
-	l := NewLinux(machine(), services, engine{})
+	l := NewLinux(machine(), "", services, engine{})
 	l.space = func() (uint64, uint64, error) { return 0, 0, nil }
 	s, _ := l.step(context.Background(), time.Now())
 	if !slices.Contains(s.System.Unknown, "cpu") || s.System.Disk != nil || s.System.Net != nil {
@@ -231,7 +232,7 @@ func TestLinuxFirstReadingHasNoRates(t *testing.T) {
 // What cannot be read is unknown, not 0, and a rate restarts only from a reading that worked.
 func TestLinuxUnreadable(t *testing.T) {
 	root := machine()
-	l := NewLinux(root, services, engine{})
+	l := NewLinux(root, "", services, engine{})
 	l.space = func() (uint64, uint64, error) { return 0, 0, errors.New("no statfs") }
 	ctx := context.Background()
 	start := time.Unix(5000, 0)
@@ -264,7 +265,7 @@ func TestLinuxUnreadable(t *testing.T) {
 }
 
 func TestLinuxNothingRunning(t *testing.T) {
-	l := NewLinux(machine(), units{{Name: "docker-off.service", ActiveState: "inactive"}}, engine{})
+	l := NewLinux(machine(), "", units{{Name: "docker-off.service", ActiveState: "inactive"}}, engine{})
 	s, _ := l.step(context.Background(), time.Unix(5000, 0))
 	if c := s.Containers; c.Disk == nil || c.Net == nil || *c.Disk != (IO{}) || *c.Net != (IO{}) {
 		t.Errorf("containers' flows %+v %+v, want 0 with nothing running", c.Disk, c.Net)
@@ -272,7 +273,7 @@ func TestLinuxNothingRunning(t *testing.T) {
 }
 
 func TestLinuxInfo(t *testing.T) {
-	l := NewLinux(machine(), services, engine{})
+	l := NewLinux(machine(), "", services, engine{})
 	i, _ := l.Info(context.Background())
 	want := Info{
 		Hostname:   "box",
@@ -301,8 +302,13 @@ func TestGPUName(t *testing.T) {
 			"8086  Intel Corporation\n\t46d2  Alder Lake-N [UHD Graphics]\n\t\t1234 5678  Subsystem\n" +
 			"10de  NVIDIA Corporation\n\t2786  AD104 [GeForce RTX 4070]\n"),
 	}
-	if got, want := gpus(root), "Intel UHD Graphics, NVIDIA GeForce RTX 4070"; got != want {
+	if got, want := gpus(root, ""), "Intel UHD Graphics, NVIDIA GeForce RTX 4070"; got != want {
 		t.Errorf("got %q, want %q", got, want)
+	}
+
+	root["nix/store/hwdata/pci.ids"] = file("8086  Intel Corporation\n\t46d2  Alder Lake-N [Given]\n")
+	if got, want := gpus(root, "/nix/store/hwdata/pci.ids"), "Intel Given"; !strings.HasPrefix(got, want) {
+		t.Errorf("with the database given: got %q, want %q first", got, want)
 	}
 }
 

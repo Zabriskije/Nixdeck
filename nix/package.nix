@@ -6,7 +6,6 @@
   pnpm,
   fetchPnpmDeps,
   pnpmConfigHook,
-  hwdata,
 }:
 
 let
@@ -87,8 +86,6 @@ buildGoModule {
   ldflags = [
     "-s"
     "-w"
-    # The PCI names, to name the GPU.
-    "-X github.com/zabriskije/sysdeck/internal/metrics.pciIDs=${hwdata}/share/hwdata/pci.ids"
   ];
 
   passthru = { inherit web; };
