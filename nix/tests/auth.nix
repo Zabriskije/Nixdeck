@@ -63,6 +63,10 @@ in
         assert session(nologin) == {"auth": "none", "setup": False, "signedIn": True}
         nologin.succeed("journalctl -u sysdeck -o cat | grep -q 'authentication disabled'")
 
+    with subtest("has the command that hashes a password"):
+        out = nologin.succeed("echo testtest | sysdeck hash-password")
+        assert out.startswith("$argon2id$"), out
+
     with subtest("serves the front end the package built"):
         nologin.succeed("curl -sf http://127.0.0.1:9898/ | grep -q '/_app/immutable/'")
 

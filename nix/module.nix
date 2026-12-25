@@ -426,6 +426,9 @@ in
       }
     ];
 
+    # For `sysdeck hash-password`.
+    environment.systemPackages = [ cfg.package ];
+
     networking.firewall.allowedTCPPorts = lib.mkIf (cfg.openFirewall && port != null) [
       (lib.toInt (lib.head port))
     ];
