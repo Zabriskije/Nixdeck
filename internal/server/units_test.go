@@ -134,6 +134,7 @@ type fakeStats struct {
 func (f *fakeStats) Info(context.Context) (metrics.Info, error)   { return f.info, nil }
 func (f *fakeStats) History() []metrics.Point                     { return f.history }
 func (f *fakeStats) Watch(context.Context) <-chan metrics.Reading { return f.readings }
+func (f *fakeStats) Live(context.Context) <-chan metrics.Reading  { return f.readings }
 
 func TestSystem(t *testing.T) {
 	rec := get(t, New(builtUI, &fakeUnits{}, &fakeStats{info: metrics.Info{Hostname: "box"}}, nil, nil, nil, nil, Nix{}, nil, nil, nil), "/api/system")

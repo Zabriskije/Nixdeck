@@ -84,34 +84,62 @@ func rounded(u Usage) Usage {
 	return Usage{CPU: math.Round(u.CPU*100) / 100, Memory: u.Memory, Disk: io(u.Disk), Net: io(u.Net)}
 }
 
-// Recorder takes a reading from a Source every interval, keeps the points of the last span and
-// hands each new reading to its watchers.
+// Pace is how often a Recorder reads, and what it keeps.
+type Pace struct {
+	// Live is the time between readings while a page is open (Recorder.Live), Idle otherwise.
+	Live, Idle time.Duration
+	// Keep is the least time between two points of the history, which goes back Span.
+	Keep, Span time.Duration
+}
+
+// Recorder takes readings from a Source at its pace, keeps the points of the last span and hands
+// each new reading to its watchers.
 type Recorder struct {
 	Source
-	span time.Duration
+	pace Pace
 
 	mu      sync.Mutex
 	points  []Point
 	reading watch.Latest[Reading]
+	// live is how many pages are open; opened says one just did.
+	live   int
+	opened chan struct{}
 }
 
 // NewRecorder starts from past (oldest first, may be nil) and records until ctx ends.
-func NewRecorder(ctx context.Context, src Source, interval, span time.Duration, past []Point) *Recorder {
-	r := &Recorder{Source: src, span: span, points: past}
+func NewRecorder(ctx context.Context, src Source, pace Pace, past []Point) *Recorder {
+	r := &Recorder{Source: src, pace: pace, points: past, opened: make(chan struct{}, 1)}
 	r.take(ctx)
-	go func() {
-		tick := time.NewTicker(interval)
-		defer tick.Stop()
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-tick.C:
-				r.take(ctx)
-			}
-		}
-	}()
+	go r.run(ctx, time.Now())
 	return r
+}
+
+// run reads at the pace the open pages ask for; taken is when the last reading was.
+func (r *Recorder) run(ctx context.Context, taken time.Time) {
+	next := time.NewTimer(r.every())
+	defer next.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-r.opened:
+			// At once, unless one was just taken: rates over a shorter time would mean little.
+			next.Reset(max(0, r.pace.Live-time.Since(taken)))
+		case <-next.C:
+			taken = time.Now()
+			r.take(ctx)
+			next.Reset(r.every())
+		}
+	}
+}
+
+func (r *Recorder) every() time.Duration {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.live > 0 {
+		return r.pace.Live
+	}
+	return r.pace.Idle
 }
 
 // take reads the source once; a failed reading leaves a gap.
@@ -129,9 +157,14 @@ func (r *Recorder) add(reading Reading) {
 	reading.Time = reading.Time.Round(0)
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	// The last point is always the latest reading: it stays once far enough from the one before
+	// (advance in the front end does the same).
+	if n := len(r.points); n > 1 && r.points[n-1].Time.Sub(r.points[n-2].Time) < r.pace.Keep {
+		r.points = r.points[:n-1]
+	}
 	r.points = append(r.points, PointOf(reading.Time, reading.Sample))
 	old := 0
-	for old < len(r.points) && reading.Time.Sub(r.points[old].Time) > r.span {
+	for old < len(r.points) && reading.Time.Sub(r.points[old].Time) > r.pace.Span {
 		old++
 	}
 	r.points = append(r.points[:0:0], r.points[old:]...)
@@ -149,4 +182,21 @@ func (r *Recorder) History() []Point {
 // that falls behind gets only the newest.
 func (r *Recorder) Watch(ctx context.Context) <-chan Reading {
 	return r.reading.Watch(ctx)
+}
+
+// Live is Watch for an open page: until ctx ends, readings come at the live pace.
+func (r *Recorder) Live(ctx context.Context) <-chan Reading {
+	r.mu.Lock()
+	r.live++
+	r.mu.Unlock()
+	context.AfterFunc(ctx, func() {
+		r.mu.Lock()
+		r.live--
+		r.mu.Unlock()
+	})
+	select {
+	case r.opened <- struct{}{}:
+	default:
+	}
+	return r.Watch(ctx)
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Point } from './api.ts';
-import { extend, historySpan } from './history.ts';
+import { advance, extend, historySpan } from './history.ts';
 
 const at = (t: number, cpu = 0) => ({ t, system: { cpu } }) as Point;
 
@@ -31,5 +31,19 @@ describe('extend', () => {
 	it('leaves the history as it is with nothing to add', () => {
 		const h = [at(1)];
 		expect(extend(h, [])).toBe(h);
+	});
+});
+
+describe('advance', () => {
+	it('keeps the points apart, the last the latest', () => {
+		let h: Point[] = [];
+		for (let s = 0; s <= 12; s++) h = advance(h, at(s * 1000));
+		expect(h.map((p) => p.t / 1000)).toEqual([0, 5, 10, 12]);
+	});
+
+	it('keeps every point of a slow pace', () => {
+		let h: Point[] = [];
+		for (let m = 0; m < 3; m++) h = advance(h, at(m * 60_000));
+		expect(h).toHaveLength(3);
 	});
 });

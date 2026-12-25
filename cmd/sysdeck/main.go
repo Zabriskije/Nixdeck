@@ -141,13 +141,11 @@ func main() {
 	}
 }
 
-// The charts show recordSpan, one point every recordEvery.
-const (
-	recordEvery = 5 * time.Second
-	recordSpan  = time.Hour
-	// checkEvery is how often the images are checked for updates.
-	checkEvery = 6 * time.Hour
-)
+// pace reads often only for who is looking; the charts show an hour.
+var pace = metrics.Pace{Live: time.Second, Idle: time.Minute, Keep: 5 * time.Second, Span: time.Hour}
+
+// checkEvery is how often the images are checked for updates.
+const checkEvery = 6 * time.Hour
 
 // config is what the flags say.
 type config struct {
@@ -276,9 +274,9 @@ func run(cfg config, gate *auth.Gate, proxies server.Proxies, proxyAuth *server.
 		nix = server.Nix{Files: n, Folder: n, Check: n, Rebuild: n, Compose: cfg.compose}
 		units = systemd.NewDemo(ctx, time.Second)
 		logs = journal.NewDemo(units)
-		d := metrics.NewDemo(ctx, units, 2*time.Second)
+		d := metrics.NewDemo(units)
 		d.Silence(cfg.demoEngine)
-		stats = metrics.NewRecorder(ctx, d, recordEvery, recordSpan, d.Past(ctx, recordSpan, recordEvery))
+		stats = metrics.NewRecorder(ctx, d, pace, d.Past(ctx, pace.Span, pace.Keep))
 		runner = images.NewDemo(ctx, units, 1500*time.Millisecond)
 	} else {
 		if len(cfg.units) == 0 {
@@ -299,8 +297,8 @@ func run(cfg config, gate *auth.Gate, proxies server.Proxies, proxyAuth *server.
 			nix = server.Nix{Files: dir, Folder: dir, Check: nixos.Parser{}, Rebuild: nixos.NewRebuild(bus), Compose: cfg.compose}
 		}
 		engines := containers.System()
-		src := metrics.NewLinux(ctx, os.DirFS("/"), units, engines, 2*time.Second)
-		stats = metrics.NewRecorder(ctx, src, recordEvery, recordSpan, nil)
+		src := metrics.NewLinux(os.DirFS("/"), units, engines)
+		stats = metrics.NewRecorder(ctx, src, pace, nil)
 		byKind := map[string]images.Engine{}
 		for _, e := range engines {
 			if e, ok := e.(*containers.Engine); ok {

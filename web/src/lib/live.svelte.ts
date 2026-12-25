@@ -3,7 +3,7 @@
 import { untrack } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
 import type { Point, Sample, Unit, Updates } from './api.ts';
-import { extend } from './history.ts';
+import { advance, extend } from './history.ts';
 import { take } from './initial.ts';
 import { SignInIcon } from './icons.ts';
 import { muted } from './muted.svelte.ts';
@@ -106,7 +106,7 @@ class Live {
 				units: s.units,
 				states: s.states
 			};
-			this.history = extend(this.history, [point]);
+			this.history = advance(this.history, point);
 		});
 		this.#source = source;
 	}

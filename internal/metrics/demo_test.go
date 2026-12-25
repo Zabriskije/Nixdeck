@@ -12,7 +12,7 @@ func TestDemoAddsUpTheServices(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	units := systemd.NewDemo(ctx, time.Hour)
-	s, err := NewDemo(ctx, units, time.Hour).Sample(ctx)
+	s, err := NewDemo(units).Sample(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,7 +45,7 @@ func TestDemoAddsUpTheServices(t *testing.T) {
 func TestDemoStaysWithinTheMachine(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	d := NewDemo(ctx, systemd.NewDemo(ctx, time.Hour), time.Hour)
+	d := NewDemo(systemd.NewDemo(ctx, time.Hour))
 	// Long enough for every service to wander to its top.
 	for _, p := range d.Past(ctx, 5000*time.Second, time.Second) {
 		if p.System.CPU > 100 || p.System.Memory > d.sample.System.MemoryTotal {

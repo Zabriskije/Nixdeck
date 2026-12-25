@@ -117,8 +117,9 @@ export type Sample = {
 		memoryTotal: number;
 		diskUsed: number;
 		diskTotal: number;
+		/** The processor's, or the hottest sensor's when none is the processor's. */
 		temp?: number;
-		/** The hottest sensor's critical temperature, or its highest. */
+		/** That sensor's critical temperature, or its highest. */
 		tempLimit?: number;
 		unknown?: Unknown[];
 	};

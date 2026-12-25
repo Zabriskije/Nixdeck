@@ -97,23 +97,9 @@ type level struct {
 	cpu, memory, disk, net float64
 }
 
-// NewDemo takes a reading every interval until ctx ends.
-func NewDemo(ctx context.Context, units systemd.Manager, interval time.Duration) *Demo {
-	d := &Demo{units: units, booted: time.Now().Add(-76 * time.Hour), levels: map[string]*level{}, started: map[string]time.Time{}, temp: 43}
-	d.step(ctx)
-	go func() {
-		tick := time.NewTicker(interval)
-		defer tick.Stop()
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-tick.C:
-				d.step(ctx)
-			}
-		}
-	}()
-	return d
+// NewDemo makes up readings of the services units lists.
+func NewDemo(units systemd.Manager) *Demo {
+	return &Demo{units: units, booted: time.Now().Add(-76 * time.Hour), levels: map[string]*level{}, started: map[string]time.Time{}, temp: 43}
 }
 
 func (d *Demo) Info(context.Context) (Info, error) {
@@ -132,7 +118,10 @@ func (d *Demo) Info(context.Context) (Info, error) {
 	}, nil
 }
 
-func (d *Demo) Sample(context.Context) (Sample, error) {
+func (d *Demo) Sample(ctx context.Context) (Sample, error) {
+	if err := d.step(ctx); err != nil {
+		return Sample{}, err
+	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if d.silent == "" {
@@ -166,7 +155,9 @@ func (d *Demo) Past(ctx context.Context, span, interval time.Duration) []Point {
 	n := int(span / interval)
 	points := make([]Point, 0, n)
 	for i := n; i > 0; i-- {
-		d.step(ctx)
+		if d.step(ctx) != nil {
+			continue
+		}
 		d.mu.Lock()
 		points = append(points, PointOf(now.Add(-time.Duration(i)*interval), d.sample))
 		d.mu.Unlock()
@@ -175,10 +166,10 @@ func (d *Demo) Past(ctx context.Context, span, interval time.Duration) []Point {
 }
 
 // step moves every running service's numbers a little and adds them up.
-func (d *Demo) step(ctx context.Context) {
+func (d *Demo) step(ctx context.Context) error {
 	units, err := d.units.Units(ctx)
 	if err != nil {
-		return
+		return err
 	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -258,6 +249,7 @@ func (d *Demo) step(ctx context.Context) {
 		s.describe(u.Name, c)
 	}
 	d.sample = s
+	return nil
 }
 
 // wander moves v by up to step either way, kept within [low, high].

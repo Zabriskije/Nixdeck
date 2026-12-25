@@ -102,11 +102,11 @@ func near(t *testing.T, what string, got, want float64) {
 
 func TestLinuxReadsTheMachine(t *testing.T) {
 	root := machine()
-	l := newLinux(root, services, engine{{ID: "abc", Name: "app", Unit: "docker-app.service"}})
+	l := NewLinux(root, services, engine{{ID: "abc", Name: "app", Unit: "docker-app.service"}})
 	l.space = func() (uint64, uint64, error) { return 30, 100, nil }
 	ctx := context.Background()
 	start := time.Unix(5000, 0)
-	l.step(ctx, start)
+	_, _ = l.step(ctx, start)
 
 	// Two seconds later: every counter has grown.
 	const cg = "sys/fs/cgroup/system.slice/"
@@ -116,8 +116,7 @@ func TestLinuxReadsTheMachine(t *testing.T) {
 	root[cg+"docker-abc.scope/cpu.stat"] = file("usage_usec 3000000\n")
 	root[cg+"docker-abc.scope/io.stat"] = file("259:0 rbytes=300 wbytes=600\n")
 	root["proc/30/net/dev"] = file("h\nh\n  eth0: 250 0 0 0 0 0 0 0 460 0 0 0 0 0 0 0\n")
-	l.step(ctx, start.Add(2*time.Second))
-	s, _ := l.Sample(ctx)
+	s, _ := l.step(ctx, start.Add(2*time.Second))
 
 	// cpu: busy 200 of 1000 jiffies.
 	near(t, "system CPU", s.System.CPU, 20)
@@ -186,10 +185,9 @@ func (silent) List(context.Context) ([]containers.Container, error) {
 }
 
 func TestLinuxSaysWhichEngineDidNotAnswer(t *testing.T) {
-	l := newLinux(machine(), services, silent{})
+	l := NewLinux(machine(), services, silent{})
 	l.space = func() (uint64, uint64, error) { return 0, 0, nil }
-	l.step(context.Background(), time.Now())
-	s, _ := l.Sample(context.Background())
+	s, _ := l.step(context.Background(), time.Now())
 	if len(s.Engines) != 1 || s.Engines[0].Engine != "docker" || s.Engines[0].Why != "stopped" {
 		t.Errorf("engines %+v, want docker stopped", s.Engines)
 	}
@@ -199,15 +197,14 @@ func TestLinuxSaysTheRunningContainersHealthPortsNetworksAndStart(t *testing.T) 
 	bad := &containers.Health{Status: "unhealthy", Output: "refused"}
 	ports := []containers.Port{{Port: 8080, Proto: "tcp"}}
 	started := time.Date(2026, 12, 20, 10, 0, 0, 0, time.UTC)
-	l := newLinux(machine(), services, engine{
+	l := NewLinux(machine(), services, engine{
 		{ID: "abc", Name: "app", Unit: "docker-app.service", Health: bad, Ports: ports, Networks: []string{"bridge"}, Started: started},
 		{ID: "lost", Name: "lost", Unit: "docker-lost.service"},
 		// Still listed while its service stops: not running for the app.
 		{ID: "off", Name: "off", Unit: "docker-off.service", Health: &containers.Health{Status: "healthy"}, Ports: ports, Networks: []string{"bridge"}, Started: started},
 	})
 	l.space = func() (uint64, uint64, error) { return 0, 0, nil }
-	l.step(context.Background(), time.Now())
-	s, _ := l.Sample(context.Background())
+	s, _ := l.step(context.Background(), time.Now())
 	if want := map[string]containers.Health{"docker-app.service": *bad}; !maps.Equal(s.Health, want) {
 		t.Errorf("health %v, want %v", s.Health, want)
 	}
@@ -223,10 +220,9 @@ func TestLinuxSaysTheRunningContainersHealthPortsNetworksAndStart(t *testing.T) 
 }
 
 func TestLinuxFirstReadingHasNoRates(t *testing.T) {
-	l := newLinux(machine(), services, engine{})
+	l := NewLinux(machine(), services, engine{})
 	l.space = func() (uint64, uint64, error) { return 0, 0, nil }
-	l.step(context.Background(), time.Now())
-	s, _ := l.Sample(context.Background())
+	s, _ := l.step(context.Background(), time.Now())
 	if !slices.Contains(s.System.Unknown, "cpu") || s.System.Disk != nil || s.System.Net != nil {
 		t.Errorf("first reading: unknown %v, disk %+v, net %+v; want the CPU unknown and no flows", s.System.Unknown, s.System.Disk, s.System.Net)
 	}
@@ -235,17 +231,16 @@ func TestLinuxFirstReadingHasNoRates(t *testing.T) {
 // What cannot be read is unknown, not 0, and a rate restarts only from a reading that worked.
 func TestLinuxUnreadable(t *testing.T) {
 	root := machine()
-	l := newLinux(root, services, engine{})
+	l := NewLinux(root, services, engine{})
 	l.space = func() (uint64, uint64, error) { return 0, 0, errors.New("no statfs") }
 	ctx := context.Background()
 	start := time.Unix(5000, 0)
-	l.step(ctx, start)
+	_, _ = l.step(ctx, start)
 
 	delete(root, "proc/stat")
 	delete(root, "proc/meminfo")
 	delete(root, "proc/diskstats")
-	l.step(ctx, start.Add(2*time.Second))
-	s, _ := l.Sample(ctx)
+	s, _ := l.step(ctx, start.Add(2*time.Second))
 	for _, want := range []string{"cpu", "memory", "space"} {
 		if !slices.Contains(s.System.Unknown, want) {
 			t.Errorf("unknown %v, want %s in it", s.System.Unknown, want)
@@ -260,27 +255,24 @@ func TestLinuxUnreadable(t *testing.T) {
 
 	// Back, but the reading before failed: still no rate.
 	root["proc/diskstats"] = machine()["proc/diskstats"]
-	l.step(ctx, start.Add(4*time.Second))
-	if s, _ = l.Sample(ctx); s.System.Disk != nil {
+	if s, _ = l.step(ctx, start.Add(4*time.Second)); s.System.Disk != nil {
 		t.Errorf("disk %+v right after failing, want unknown", s.System.Disk)
 	}
-	l.step(ctx, start.Add(6*time.Second))
-	if s, _ = l.Sample(ctx); s.System.Disk == nil || *s.System.Disk != (IO{}) {
+	if s, _ = l.step(ctx, start.Add(6*time.Second)); s.System.Disk == nil || *s.System.Disk != (IO{}) {
 		t.Errorf("disk %+v, want measured at 0", s.System.Disk)
 	}
 }
 
 func TestLinuxNothingRunning(t *testing.T) {
-	l := newLinux(machine(), units{{Name: "docker-off.service", ActiveState: "inactive"}}, engine{})
-	l.step(context.Background(), time.Unix(5000, 0))
-	s, _ := l.Sample(context.Background())
+	l := NewLinux(machine(), units{{Name: "docker-off.service", ActiveState: "inactive"}}, engine{})
+	s, _ := l.step(context.Background(), time.Unix(5000, 0))
 	if c := s.Containers; c.Disk == nil || c.Net == nil || *c.Disk != (IO{}) || *c.Net != (IO{}) {
 		t.Errorf("containers' flows %+v %+v, want 0 with nothing running", c.Disk, c.Net)
 	}
 }
 
 func TestLinuxInfo(t *testing.T) {
-	l := newLinux(machine(), services, engine{})
+	l := NewLinux(machine(), services, engine{})
 	i, _ := l.Info(context.Background())
 	want := Info{
 		Hostname:   "box",
@@ -314,32 +306,50 @@ func TestGPUName(t *testing.T) {
 	}
 }
 
-func TestHottestLimit(t *testing.T) {
+func TestTemperature(t *testing.T) {
+	const nvme, cpu = "sys/class/hwmon/hwmon0/", "sys/class/hwmon/hwmon1/"
 	for _, c := range []struct {
-		name  string
-		files fstest.MapFS
-		want  float64 // 0 for none
+		name        string
+		files       fstest.MapFS
+		temp, limit float64 // a limit of 0 for none
 	}{
 		{"its highest without a critical one", fstest.MapFS{
-			"sys/class/hwmon/hwmon0/temp1_input": file("50000\n"),
-			"sys/class/hwmon/hwmon0/temp1_max":   file("80000\n"),
-		}, 80},
-		{"none when it says neither", fstest.MapFS{
-			"sys/class/hwmon/hwmon0/temp1_input": file("50000\n"),
-		}, 0},
-		{"none when it says 0", fstest.MapFS{
-			"sys/class/hwmon/hwmon0/temp1_input": file("50000\n"),
-			"sys/class/hwmon/hwmon0/temp1_crit":  file("0\n"),
-		}, 0},
+			nvme + "temp1_input": file("50000\n"),
+			nvme + "temp1_max":   file("80000\n"),
+		}, 50, 80},
+		{"no limit when it says neither", fstest.MapFS{
+			nvme + "temp1_input": file("50000\n"),
+		}, 50, 0},
+		{"no limit when it says 0", fstest.MapFS{
+			nvme + "temp1_input": file("50000\n"),
+			nvme + "temp1_crit":  file("0\n"),
+		}, 50, 0},
+		{"no limit when it says one no sensor has", fstest.MapFS{
+			nvme + "temp1_input": file("50000\n"),
+			nvme + "temp1_max":   file("65261850\n"),
+		}, 50, 0},
+		{"the processor's hottest, though another is hotter", fstest.MapFS{
+			nvme + "name":        file("nvme\n"),
+			nvme + "temp1_input": file("50000\n"),
+			nvme + "temp1_crit":  file("84850\n"),
+			cpu + "name":         file("coretemp\n"),
+			cpu + "temp1_input":  file("41000\n"),
+			cpu + "temp1_crit":   file("105000\n"),
+			cpu + "temp2_input":  file("42000\n"),
+			cpu + "temp2_crit":   file("105000\n"),
+		}, 42, 105},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			_, limit := hottest(c.files)
+			temp, limit := temperature(c.files)
+			if temp == nil || *temp != c.temp {
+				t.Errorf("temperature %v, want %v", temp, c.temp)
+			}
 			got := 0.0
 			if limit != nil {
 				got = *limit
 			}
-			if got != c.want {
-				t.Errorf("limit %v, want %v", got, c.want)
+			if got != c.limit {
+				t.Errorf("limit %v, want %v", got, c.limit)
 			}
 		})
 	}

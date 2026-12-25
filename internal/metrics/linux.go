@@ -5,7 +5,6 @@ import (
 	"io/fs"
 	"log/slog"
 	"path"
-	"sync"
 	"time"
 
 	"github.com/zabriskije/sysdeck/internal/containers"
@@ -28,9 +27,7 @@ type Linux struct {
 	// gpu is read once: naming it reads the whole PCI database, and cards stay while running.
 	gpu string
 
-	mu     sync.Mutex
-	sample Sample
-	last   *snapshot
+	last *snapshot
 	// failing holds what could not be read last time, so the log says when that starts and ends.
 	failing map[string]bool
 	// sensed is set once the first reading has said whether there are temperature sensors.
@@ -53,26 +50,8 @@ type totals struct {
 	disk, net *counter
 }
 
-// NewLinux takes a reading every interval until ctx ends.
-func NewLinux(ctx context.Context, root fs.FS, units unitLister, engines containers.Lister, interval time.Duration) *Linux {
-	l := newLinux(root, units, engines)
-	l.step(ctx, time.Now())
-	go func() {
-		tick := time.NewTicker(interval)
-		defer tick.Stop()
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case now := <-tick.C:
-				l.step(ctx, now)
-			}
-		}
-	}()
-	return l
-}
-
-func newLinux(root fs.FS, units unitLister, engines containers.Lister) *Linux {
+// NewLinux measures the machine whose files are under root.
+func NewLinux(root fs.FS, units unitLister, engines containers.Lister) *Linux {
 	return &Linux{
 		root:    root,
 		units:   units,
@@ -107,17 +86,15 @@ func (l *Linux) Info(context.Context) (Info, error) {
 	return info(l.root, l.gpu), nil
 }
 
-func (l *Linux) Sample(context.Context) (Sample, error) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	return l.sample, nil
+func (l *Linux) Sample(ctx context.Context) (Sample, error) {
+	return l.step(ctx, time.Now())
 }
 
 // step reads everything and turns it into a Sample against the previous reading.
-func (l *Linux) step(ctx context.Context, now time.Time) {
+func (l *Linux) step(ctx context.Context, now time.Time) (Sample, error) {
 	units, err := l.units.Units(ctx)
 	if err != nil {
-		return
+		return Sample{}, err
 	}
 	// The containers of the engines that answer: without them a container's service holds only
 	// the engine's client, whose numbers would pass for the container's.
@@ -128,8 +105,6 @@ func (l *Linux) step(ctx context.Context, now time.Time) {
 	}
 	cgroups := groups(l.root)
 
-	l.mu.Lock()
-	defer l.mu.Unlock()
 	prev := l.last
 	snap := &snapshot{at: now, units: map[string]totals{}}
 	snap.cpuTotal, snap.cpuIdle = cpuTimes(l.root)
@@ -146,7 +121,7 @@ func (l *Linux) step(ctx context.Context, now time.Time) {
 	var spaceErr error
 	sys.Memory, sys.MemoryTotal = memory(l.root)
 	sys.DiskUsed, sys.DiskTotal, spaceErr = l.space()
-	sys.Temp, sys.TempLimit = hottest(l.root)
+	sys.Temp, sys.TempLimit = temperature(l.root)
 	l.note("the processors' time (/proc/stat)", snap.cpuTotal > 0)
 	l.note("the memory (/proc/meminfo)", sys.MemoryTotal > 0)
 	l.note("the disk space", spaceErr == nil)
@@ -216,8 +191,8 @@ func (l *Linux) step(ctx context.Context, now time.Time) {
 		s.Containers.Disk, s.Containers.Net = &IO{}, &IO{}
 	}
 
-	l.sample = s
 	l.last = snap
+	return s, nil
 }
 
 // read is one container's totals and memory, read only with the container known to its engine:

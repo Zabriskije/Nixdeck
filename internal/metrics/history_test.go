@@ -2,12 +2,72 @@ package metrics
 
 import (
 	"context"
+	"slices"
+	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
+// counted is a Source that counts its readings.
+type counted struct{ n atomic.Int32 }
+
+func (c *counted) Info(context.Context) (Info, error)     { return Info{}, nil }
+func (c *counted) Sample(context.Context) (Sample, error) { c.n.Add(1); return Sample{}, nil }
+
+func TestRecorderReadsOftenOnlyForAnOpenPage(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		ctx, stop := context.WithCancel(t.Context())
+		defer stop()
+		src := &counted{}
+		r := NewRecorder(ctx, src, Pace{Live: time.Second, Idle: time.Minute, Span: time.Hour}, nil)
+		// What the alerts do: it asks for no more.
+		r.Watch(ctx)
+		readings := func(what string, d time.Duration, want int32) {
+			t.Helper()
+			before := src.n.Load()
+			time.Sleep(d)
+			synctest.Wait()
+			if got := src.n.Load() - before; got != want {
+				t.Errorf("%s: %d readings in %s, want %d", what, got, d, want)
+			}
+		}
+		// Half a second off, so no reading falls on a check.
+		readings("closed", 2*time.Minute+30*time.Second+500*time.Millisecond, 2)
+
+		page, leave := context.WithCancel(ctx)
+		r.Live(page)
+		readings("just opened", time.Millisecond, 1)
+		readings("open", 10*time.Second, 10)
+
+		// Opened again right after a reading: not before the live pace.
+		r.Live(page)
+		readings("a second page", 500*time.Millisecond, 0)
+		leave()
+		synctest.Wait()
+		readings("just closed", time.Second, 1)
+		readings("closed again", 2*time.Minute, 2)
+	})
+}
+
+// The points are thinned, and the last is always the latest reading.
+func TestRecorderKeepsPointsApart(t *testing.T) {
+	r := &Recorder{pace: Pace{Keep: 5 * time.Second, Span: time.Hour}}
+	start := time.Now()
+	for i := range 13 {
+		r.add(Reading{Time: start.Add(time.Duration(i) * time.Second)})
+	}
+	var got []int
+	for _, p := range r.History() {
+		got = append(got, int(p.Time.Sub(start.Round(0)).Seconds()))
+	}
+	if want := []int{0, 5, 10, 12}; !slices.Equal(got, want) {
+		t.Errorf("points at %v, want %v", got, want)
+	}
+}
+
 func TestRecorderKeepsTheSpan(t *testing.T) {
-	r := &Recorder{span: time.Minute}
+	r := &Recorder{pace: Pace{Span: time.Minute}}
 	start := time.Now()
 	for i := range 5 {
 		r.add(Reading{Time: start.Add(time.Duration(i) * 30 * time.Second), Sample: Sample{System: System{Usage: Usage{CPU: float64(i)}}}})
@@ -21,7 +81,7 @@ func TestRecorderKeepsTheSpan(t *testing.T) {
 // A sleep cannot be faked, so this checks that no point keeps a monotonic reading: == tells a
 // time with one from the same time without.
 func TestRecorderUsesTheWallClock(t *testing.T) {
-	r := &Recorder{span: time.Hour}
+	r := &Recorder{pace: Pace{Span: time.Hour}}
 	r.add(Reading{Time: time.Now()})
 	if p := r.History()[0]; p.Time != p.Time.Round(0) {
 		t.Fatalf("point keeps the monotonic clock: %v", p.Time)
@@ -29,7 +89,7 @@ func TestRecorderUsesTheWallClock(t *testing.T) {
 }
 
 func TestRecorderWatch(t *testing.T) {
-	r := &Recorder{span: time.Hour}
+	r := &Recorder{pace: Pace{Span: time.Hour}}
 	r.add(Reading{Time: time.Now(), Sample: Sample{System: System{Usage: Usage{CPU: 1}}}})
 
 	ctx, cancel := context.WithCancel(t.Context())

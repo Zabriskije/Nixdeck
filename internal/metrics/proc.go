@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"math"
 	"path"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -132,10 +133,33 @@ func network(root fs.FS, name string, physical bool) (c counter, ok bool) {
 	return c, lines != nil
 }
 
-// hottest is the highest temperature among the sensors, in °C, and that sensor's limit: its
-// critical temperature, or its highest without one. Nil without sensors, or without a limit.
-func hottest(root fs.FS) (temp, limit *float64) {
+// cpuSensors are the drivers that read the processor's temperature: Intel's, AMD's (and one from
+// outside the kernel) and the ARM boards'.
+var cpuSensors = []string{"coretemp", "k10temp", "zenpower", "cpu_thermal"}
+
+// noLimit is where a sensor's limit, in °C, stops being one: some write the highest number they
+// can when they have none (an NVMe disk 65262).
+const noLimit = 200
+
+// temperature is the processor's, in °C, and its limit: always the same sensors, so the limit does
+// not change with whichever is the hottest. The hottest of all when none is the processor's.
+func temperature(root fs.FS) (temp, limit *float64) {
 	names, _ := fs.Glob(root, "sys/class/hwmon/*/temp*_input")
+	var cpu []string
+	for _, n := range names {
+		if slices.Contains(cpuSensors, text(root, path.Join(path.Dir(n), "name"))) {
+			cpu = append(cpu, n)
+		}
+	}
+	if temp, limit = hottest(root, cpu); temp != nil {
+		return temp, limit
+	}
+	return hottest(root, names)
+}
+
+// hottest is the highest temperature among the sensors names, and that sensor's limit: its
+// critical temperature, or its highest without one. Nil without sensors, or without a limit.
+func hottest(root fs.FS, names []string) (temp, limit *float64) {
 	top := math.Inf(-1)
 	for _, n := range names {
 		v, ok := celsius(root, n)
@@ -146,7 +170,7 @@ func hottest(root fs.FS) (temp, limit *float64) {
 		limit = nil
 		base := strings.TrimSuffix(n, "_input")
 		for _, suffix := range []string{"_crit", "_max"} {
-			if l, ok := celsius(root, base+suffix); ok && l > 0 {
+			if l, ok := celsius(root, base+suffix); ok && l > 0 && l < noLimit {
 				limit = &l
 				break
 			}

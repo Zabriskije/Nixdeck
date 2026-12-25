@@ -56,8 +56,9 @@
 	const height = 100;
 	/** Room under the lowest value, so a line along the bottom is not half outside the box. */
 	const inset = 2;
-	/** Points further apart than this are a gap: the server missed readings, or was off. */
-	const gap = 20_000;
+	/** Points further apart than this are a gap: the server missed readings, or was off. With no
+	 * page open it reads once a minute. */
+	const gap = 90_000;
 
 	/** Where each stacked part ends: the sum of it and the ones below. A time where no part is
 	 * known is a gap. */

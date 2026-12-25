@@ -33,6 +33,23 @@ type Sources struct {
 // alerts once in it, and so does its recovery.
 const cooldown = 10 * time.Minute
 
+// The readings come more often while a page is open, and what alerts must not depend on it: they
+// are checked once a minute, the numbers by their mean since the last check. checkEvery is a
+// little less, so a reading a minute after another is never early.
+const checkEvery = 59 * time.Second
+
+// holdsFor is how many checks in a row find a container failed or unhealthy before it alerts: one
+// that comes back by itself does not.
+const holdsFor = 3
+
+// mean is a number's over the readings, each counted for the time it covers.
+type mean struct{ sum, weight float64 }
+
+func (m *mean) add(v, weight float64) {
+	m.sum += v * weight
+	m.weight += weight
+}
+
 // watcher turns what the sources say into alerts. What holds when it starts is where it starts
 // from: it alerts on what changes.
 type watcher struct {
@@ -45,10 +62,14 @@ type watcher struct {
 	active map[string]bool
 	sent   map[string]bool
 	last   map[string]time.Time
-	// above holds since when each threshold is passed.
+	// above holds since when each threshold is passed, found how many checks in a row found each
+	// problem not alerted yet.
 	above map[string]time.Time
-	// The last of each source, nil before the first.
-	reading *metrics.Reading
+	found map[string]int
+	// read is when the last reading was, checked when the last check; means are the numbers since.
+	read, checked time.Time
+	means         map[string]*mean
+	// updates is the last, nil before the first.
 	updates *images.Updates
 }
 
@@ -107,6 +128,7 @@ func newWatcher(a *Alerts, title string, out chan<- Message) *watcher {
 	return &watcher{
 		a: a, title: title, out: out, now: time.Now,
 		active: map[string]bool{}, sent: map[string]bool{}, last: map[string]time.Time{}, above: map[string]time.Time{},
+		found: map[string]int{}, means: map[string]*mean{},
 	}
 }
 
@@ -146,14 +168,55 @@ func (w *watcher) end(key, text string) {
 	delete(w.sent, key)
 }
 
+// onReading counts the reading, and checks once a minute.
 func (w *watcher) onReading(r metrics.Reading) {
+	// A first reading, or a clock set back, covers no known time.
+	weight := r.Time.Sub(w.read).Seconds()
+	if w.read.IsZero() || weight <= 0 {
+		weight = 1
+	}
+	w.read = r.Time
+	w.count(r.System, weight)
+	if since := r.Time.Sub(w.checked); !w.checked.IsZero() && since >= 0 && since < checkEvery {
+		return
+	}
+	w.check(r, w.checked.IsZero())
+	w.checked = r.Time
+	clear(w.means)
+}
+
+// count adds the numbers a reading knows to their means.
+func (w *watcher) count(s metrics.System, weight float64) {
+	add := func(key string, v float64) {
+		if w.means[key] == nil {
+			w.means[key] = &mean{}
+		}
+		w.means[key].add(v, weight)
+	}
+	known := func(what string) bool { return !slices.Contains(s.Unknown, what) }
+	if known("cpu") {
+		add("cpu", s.CPU)
+	}
+	if known("memory") && s.MemoryTotal > 0 {
+		add("memory", float64(s.Memory)/float64(s.MemoryTotal)*100)
+	}
+	if s.Temp != nil {
+		add("temp", *s.Temp)
+	}
+	if known("space") && s.DiskTotal > 0 {
+		add("disk", float64(s.DiskUsed)/float64(s.DiskTotal)*100)
+	}
+}
+
+// check alerts on the containers as r says they are, and on the numbers since the last check.
+func (w *watcher) check(r metrics.Reading, first bool) {
 	e := w.a.Events()
 	muted := w.a.Muted()
-	first := w.reading == nil
-	w.reading = &r
+	holds := map[string]bool{}
 	for unit, state := range r.States {
 		if state == "failed" {
 			on := e.Failed && !slices.Contains(muted, unit)
+			holds["failed:"+unit] = true
 			w.mark("failed:"+unit, first, on, fmt.Sprintf("%s failed.", systemd.DisplayName(unit)))
 		}
 	}
@@ -163,9 +226,11 @@ func (w *watcher) onReading(r metrics.Reading) {
 			if out := strings.TrimSpace(h.Output); out != "" {
 				text = fmt.Sprintf("%s is unhealthy: %s", systemd.DisplayName(unit), out)
 			}
+			holds["unhealthy:"+unit] = true
 			w.mark("unhealthy:"+unit, first, e.Unhealthy && !slices.Contains(muted, unit), text)
 		}
 	}
+	maps.DeleteFunc(w.found, func(key string, _ int) bool { return !holds[key] })
 	for key := range maps.Clone(w.active) {
 		kind, unit, ok := strings.Cut(key, ":")
 		if !ok {
@@ -188,29 +253,36 @@ func (w *watcher) onReading(r metrics.Reading) {
 		}
 	}
 
-	s := r.System
-	known := func(what string) bool { return !slices.Contains(s.Unknown, what) }
-	if known("cpu") {
-		w.threshold("cpu", "CPU", e.CPU, s.CPU, r.Time)
-	}
-	if known("memory") && s.MemoryTotal > 0 {
-		w.threshold("memory", "Memory", e.Memory, float64(s.Memory)/float64(s.MemoryTotal)*100, r.Time)
-	}
-	if s.Temp != nil {
-		w.threshold("temp", "Temperature", e.Temp, *s.Temp, r.Time)
-	}
-	if known("space") && s.DiskTotal > 0 {
-		w.threshold("disk", "Disk space", e.Disk, float64(s.DiskUsed)/float64(s.DiskTotal)*100, r.Time)
+	for _, n := range []struct {
+		key, label string
+		t          Threshold
+	}{
+		{"cpu", "CPU", e.CPU},
+		{"memory", "Memory", e.Memory},
+		{"temp", "Temperature", e.Temp},
+		{"disk", "Disk space", e.Disk},
+	} {
+		if m := w.means[n.key]; m != nil {
+			w.threshold(n.key, n.label, n.t, m.sum/m.weight, r.Time)
+		}
 	}
 }
 
-// mark starts a problem; one there at the first reading holds without alerting.
+// mark starts a problem found holdsFor checks in a row; one there at the first holds without
+// alerting.
 func (w *watcher) mark(key string, first, on bool, text string) {
 	if first {
 		w.active[key] = true
 		return
 	}
-	w.start(key, on, text)
+	if w.active[key] {
+		return
+	}
+	w.found[key]++
+	if w.found[key] >= holdsFor {
+		delete(w.found, key)
+		w.start(key, on, text)
+	}
 }
 
 // threshold alerts when value stays above t for its minutes, and when it goes back under.
@@ -230,7 +302,8 @@ func (w *watcher) threshold(key, label string, t Threshold, value float64, at ti
 		since = at
 		w.above[key] = at
 	}
-	if at.Sub(since) < time.Duration(t.Minutes)*time.Minute {
+	// Rounded, as the checks are not a minute apart to the second.
+	if at.Sub(since).Round(time.Minute) < time.Duration(t.Minutes)*time.Minute {
 		return
 	}
 	text := fmt.Sprintf("%s is above %d%s: now %.0f%s.", label, t.Above, unit, value, unit)

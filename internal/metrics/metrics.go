@@ -67,7 +67,8 @@ type System struct {
 	// DiskUsed and DiskTotal are the root filesystem's space.
 	DiskUsed  uint64 `json:"diskUsed"`
 	DiskTotal uint64 `json:"diskTotal"`
-	// Temp is the hottest sensor in °C; nil without sensors.
+	// Temp is the processor's temperature in °C, or the hottest sensor's when none is the
+	// processor's; nil without sensors.
 	Temp *float64 `json:"temp,omitempty"`
 	// TempLimit is that sensor's critical temperature in °C, or its highest when it has no
 	// critical one; nil when it says neither.
@@ -142,6 +143,7 @@ func (s *Sample) describe(unit string, c containers.Container) {
 // Source is what sysdeck needs to measure.
 type Source interface {
 	Info(ctx context.Context) (Info, error)
-	// Sample is the latest reading; the source takes them on its own, so a call costs nothing.
+	// Sample takes a reading, its rates counted from the one before: only the Recorder calls it, one
+	// at a time.
 	Sample(ctx context.Context) (Sample, error)
 }

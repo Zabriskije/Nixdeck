@@ -30,6 +30,8 @@ type Stats interface {
 	History() []metrics.Point
 	// Watch hands over the latest reading and then each new one, until ctx ends.
 	Watch(ctx context.Context) <-chan metrics.Reading
+	// Live is Watch for an open page: the readings come more often meanwhile.
+	Live(ctx context.Context) <-chan metrics.Reading
 }
 
 // system answers what the machine is.
@@ -134,7 +136,7 @@ func events(units systemd.Manager, stats Stats, imgs Images, al Alerts, st Setti
 			if !send("history", pointsAfter(stats.History(), r.URL.Query().Get("after"))) {
 				return
 			}
-			readings = stats.Watch(ctx)
+			readings = stats.Live(ctx)
 		}
 		var updates <-chan images.Updates
 		if imgs != nil {

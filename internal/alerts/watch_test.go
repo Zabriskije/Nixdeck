@@ -1,6 +1,7 @@
 package alerts
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -48,29 +49,81 @@ func reading(at time.Time, states map[string]string, running ...string) metrics.
 	return r
 }
 
+// minutes hands over n readings a minute apart, moving the clock after each.
+func minutes(w *watcher, now *time.Time, n int, states map[string]string, running ...string) {
+	for range n {
+		w.onReading(reading(*now, states, running...))
+		*now = now.Add(time.Minute)
+	}
+}
+
 func TestFailedAlertsOnceAndRecovers(t *testing.T) {
 	w, out, now := testWatcher(t, DefaultEvents)
-	const app = "docker-app.service"
+	const app, db = "docker-app.service", "docker-db.service"
 	// What holds at first does not alert.
-	w.onReading(reading(*now, map[string]string{"docker-db.service": "failed"}, app))
-	w.onReading(reading(*now, map[string]string{app: "failed", "docker-db.service": "failed"}))
-	w.onReading(reading(*now, map[string]string{app: "failed", "docker-db.service": "failed"}))
-	*now = now.Add(time.Minute)
-	w.onReading(reading(*now, nil, app))
+	minutes(w, now, 1, map[string]string{db: "failed"}, app)
+	minutes(w, now, holdsFor-1, map[string]string{app: "failed", db: "failed"})
+	if got := texts(out); len(got) != 0 {
+		t.Fatalf("too early: %q", got)
+	}
+	minutes(w, now, 2, map[string]string{app: "failed", db: "failed"})
+	minutes(w, now, 1, nil, app)
 	if got := texts(out); len(got) != 2 || got[0] != "app failed." || got[1] != "app is running again." {
 		t.Fatalf("got %q", got)
 	}
 	// Failing again within the cooldown keeps quiet, and so does its recovery.
-	*now = now.Add(time.Minute)
-	w.onReading(reading(*now, map[string]string{app: "failed"}))
-	w.onReading(reading(*now, nil, app))
+	minutes(w, now, holdsFor, map[string]string{app: "failed"})
+	minutes(w, now, 1, nil, app)
 	if got := texts(out); len(got) != 0 {
 		t.Fatalf("within the cooldown: %q", got)
 	}
 	*now = now.Add(cooldown)
-	w.onReading(reading(*now, map[string]string{app: "failed"}))
+	minutes(w, now, holdsFor, map[string]string{app: "failed"})
 	if got := texts(out); len(got) != 1 {
 		t.Fatalf("after the cooldown: %q", got)
+	}
+}
+
+func TestFailedAndBackDoesNotAlert(t *testing.T) {
+	w, out, now := testWatcher(t, DefaultEvents)
+	const app = "docker-app.service"
+	minutes(w, now, 1, nil, app)
+	for range 3 {
+		minutes(w, now, holdsFor-1, map[string]string{app: "failed"})
+		minutes(w, now, 1, nil, app)
+	}
+	if got := texts(out); len(got) != 0 {
+		t.Fatalf("got %q", got)
+	}
+}
+
+// With a page open the readings come every second: what alerts, and when, is the same.
+func TestAnOpenPageDoesNotChangeTheAlerts(t *testing.T) {
+	e := DefaultEvents
+	e.CPU = Threshold{On: true, Above: 80, Minutes: 5}
+	w, out, now := testWatcher(t, e)
+	const app = "docker-app.service"
+	start := *now
+	var when []time.Duration
+	for second := range 7 * 60 {
+		*now = start.Add(time.Duration(second) * time.Second)
+		states, running := map[string]string{app: "failed"}, []string(nil)
+		if second < 30 {
+			states, running = nil, []string{app}
+		}
+		r := reading(*now, states, running...)
+		// Busy but for a moment now and then.
+		r.System.CPU = 95
+		if second%10 == 9 {
+			r.System.CPU = 20
+		}
+		w.onReading(r)
+		for range texts(out) {
+			when = append(when, now.Sub(start).Round(time.Minute))
+		}
+	}
+	if want := []time.Duration{3 * time.Minute, 5 * time.Minute}; !slices.Equal(when, want) {
+		t.Fatalf("alerts after %v, want %v: the container, then the CPU", when, want)
 	}
 }
 
@@ -78,9 +131,9 @@ func TestEventOffDoesNotAlert(t *testing.T) {
 	e := DefaultEvents
 	e.Failed = false
 	w, out, now := testWatcher(t, e)
-	w.onReading(reading(*now, nil))
-	w.onReading(reading(*now, map[string]string{"docker-app.service": "failed"}))
-	w.onReading(reading(*now, nil, "docker-app.service"))
+	minutes(w, now, 1, nil)
+	minutes(w, now, holdsFor, map[string]string{"docker-app.service": "failed"})
+	minutes(w, now, 1, nil, "docker-app.service")
 	if got := texts(out); len(got) != 0 {
 		t.Fatalf("got %q", got)
 	}
@@ -88,12 +141,22 @@ func TestEventOffDoesNotAlert(t *testing.T) {
 
 func TestUnhealthy(t *testing.T) {
 	w, out, now := testWatcher(t, DefaultEvents)
-	r := reading(*now, nil, "docker-app.service")
-	w.onReading(r)
-	r.Health = map[string]containers.Health{"docker-app.service": {Status: "unhealthy", Output: "curl: refused\n"}}
-	w.onReading(r)
-	r.Health = map[string]containers.Health{"docker-app.service": {Status: "healthy"}}
-	w.onReading(r)
+	const app = "docker-app.service"
+	health := func(n int, h containers.Health) {
+		for range n {
+			r := reading(*now, nil, app)
+			r.Health = map[string]containers.Health{app: h}
+			w.onReading(r)
+			*now = now.Add(time.Minute)
+		}
+	}
+	health(1, containers.Health{Status: "healthy"})
+	health(holdsFor-1, containers.Health{Status: "unhealthy"})
+	if got := texts(out); len(got) != 0 {
+		t.Fatalf("too early: %q", got)
+	}
+	health(1, containers.Health{Status: "unhealthy", Output: "curl: refused\n"})
+	health(1, containers.Health{Status: "healthy"})
 	got := texts(out)
 	if len(got) != 2 || got[0] != "app is unhealthy: curl: refused" || got[1] != "app is healthy again." {
 		t.Fatalf("got %q", got)
@@ -186,10 +249,9 @@ func TestMutedContainerDoesNotAlert(t *testing.T) {
 	if err := w.a.SetMuted([]string{muted}, true); err != nil {
 		t.Fatal(err)
 	}
-	w.onReading(reading(*now, nil, muted, other))
-	w.onReading(reading(*now, map[string]string{muted: "failed", other: "failed"}))
-	*now = now.Add(time.Minute)
-	w.onReading(reading(*now, nil, muted, other))
+	minutes(w, now, 1, nil, muted, other)
+	minutes(w, now, holdsFor, map[string]string{muted: "failed", other: "failed"})
+	minutes(w, now, 1, nil, muted, other)
 	w.onUpdates(images.Updates{Units: map[string]images.State{}})
 	w.onUpdates(images.Updates{Units: map[string]images.State{
 		muted: {Status: "available"},
