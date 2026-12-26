@@ -1,6 +1,7 @@
 package main
 
 import (
+	"net"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -45,5 +46,38 @@ func TestParseLogins(t *testing.T) {
 	}
 	if got, err := parseLogins(""); err != nil || got != nil {
 		t.Errorf("empty: got %v, %v", got, err)
+	}
+}
+
+func TestListenOn(t *testing.T) {
+	probe, err := net.Listen("tcp6", "[::1]:0")
+	if err != nil {
+		t.Skip("no IPv6 here")
+	}
+	_ = probe.Close()
+	for addr, want := range map[string]struct{ v4, v6 bool }{
+		"0.0.0.0:0":   {v4: true},
+		"127.0.0.1:0": {v4: true},
+		":0":          {v4: true, v6: true},
+		"[::]:0":      {v4: true, v6: true},
+		"[::1]:0":     {v6: true},
+	} {
+		t.Run(addr, func(t *testing.T) {
+			l, err := listenOn(t.Context(), addr)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = l.Close() }()
+			_, port, _ := net.SplitHostPort(l.Addr().String())
+			for host, want := range map[string]bool{"127.0.0.1": want.v4, "::1": want.v6} {
+				c, err := net.Dial("tcp", net.JoinHostPort(host, port))
+				if err == nil {
+					_ = c.Close()
+				}
+				if (err == nil) != want {
+					t.Errorf("%s answers: %v, want %v", host, err == nil, want)
+				}
+			}
+		})
 	}
 }

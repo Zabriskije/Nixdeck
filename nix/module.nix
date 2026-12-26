@@ -195,7 +195,10 @@ in
     listen = lib.mkOption {
       type = lib.types.str;
       default = "127.0.0.1:9898";
-      description = "Address and port to listen on.";
+      description = ''
+        Address and port to listen on. `0.0.0.0:9898` is every IPv4 address, `:9898` every IPv4
+        and IPv6 one.
+      '';
     };
 
     openFirewall = lib.mkOption {

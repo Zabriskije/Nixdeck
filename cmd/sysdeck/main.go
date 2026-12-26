@@ -270,6 +270,15 @@ func openSettings(ctx context.Context, cfg config, units systemd.Manager, folder
 	return settings.Open(ctx, o), nil
 }
 
+// listenOn listens on addr. Go would take 0.0.0.0 as every address, IPv6 too.
+func listenOn(ctx context.Context, addr string) (net.Listener, error) {
+	network := "tcp"
+	if host, _, err := net.SplitHostPort(addr); err == nil && net.ParseIP(host).To4() != nil {
+		network = "tcp4"
+	}
+	return (&net.ListenConfig{}).Listen(ctx, network, addr)
+}
+
 func run(cfg config, gate *auth.Gate, proxies server.Proxies, proxyAuth *server.ProxyAuth) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -359,10 +368,14 @@ func run(cfg config, gate *auth.Gate, proxies server.Proxies, proxyAuth *server.
 		BaseContext: func(net.Listener) context.Context { return ctx },
 	}
 
+	l, err := listenOn(ctx, cfg.listen)
+	if err != nil {
+		return err
+	}
 	failed := make(chan error, 1)
 	go func() {
 		slog.Info(meta.Name + " running at http://" + cfg.listen)
-		if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
+		if err := srv.Serve(l); !errors.Is(err, http.ErrServerClosed) {
 			failed <- err
 		}
 	}()
