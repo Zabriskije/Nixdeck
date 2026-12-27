@@ -1,6 +1,7 @@
 // Package settings keeps the app's settings in one YAML file, which the user edits too: what the
 // app changes is written there, and what the user changes there applies at once. Secrets stay out
-// of it, each in a file of its own that it names.
+// of it, each in a file of its own that it names. Or the NixOS configuration sets them, and nothing
+// here changes them.
 package settings
 
 import (
@@ -22,6 +23,7 @@ import (
 
 	"github.com/zabriskije/sysdeck/internal/alerts"
 	"github.com/zabriskije/sysdeck/internal/atomicfile"
+	"github.com/zabriskije/sysdeck/internal/auth"
 	"github.com/zabriskije/sysdeck/internal/images"
 	"github.com/zabriskije/sysdeck/internal/watch"
 )
@@ -40,6 +42,8 @@ const maxSecret = 64 << 10
 type Options struct {
 	// File is the settings' file; empty: they are kept in memory, and so are the secrets.
 	File string
+	// Managed: the NixOS configuration made File, which is only read.
+	Managed bool
 	// Secrets is the folder of the secrets written by the app.
 	Secrets string
 	// Units are the containers' services, which the file names by container.
@@ -52,6 +56,8 @@ type Options struct {
 type State struct {
 	// Version changes each time the settings change by the file: a page showing them reads them again.
 	Version int `json:"version"`
+	// Managed: the NixOS configuration sets them, and the app does not change them.
+	Managed bool `json:"managed,omitempty"`
 	// Problem is why the file is not valid: until it is, the settings are the last valid ones
 	// (Defaults: those of a new file, as none were valid since the app started) and the app does
 	// not change them.
@@ -60,6 +66,9 @@ type State struct {
 	// Channels are those that cannot send for their secret.
 	Channels []ChannelProblem `json:"channels,omitempty"`
 }
+
+// ErrManaged refuses a change to settings the NixOS configuration sets.
+var ErrManaged = errors.New("the settings are managed in `services.sysdeck.settings`")
 
 // InvalidError refuses a change while the file is not valid.
 type InvalidError struct{ Problem Problem }
@@ -105,14 +114,14 @@ type Store struct {
 // until ctx ends. A file that is not valid or cannot be made does not stop the app: the log and
 // State say why.
 func Open(ctx context.Context, o Options) *Store {
-	s := &Store{Options: o, ctx: ctx, now: Default()}
+	s := &Store{Options: o, ctx: ctx, now: Default(), state: State{Managed: o.Managed}}
 	if s.File == "" {
 		s.memory = map[string]string{}
 		s.File, s.Secrets = "/"+FileName, "/secrets"
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if c := s.look(); c.missing {
+	if c := s.look(); c.missing && !s.Managed {
 		s.first = true
 		if err := s.write(firstText()); err != nil {
 			slog.Error("could not create settings.yaml", "file", s.File, "error", err)
@@ -164,7 +173,7 @@ func (s *Store) look() content {
 	}
 	b, err := os.ReadFile(s.File)
 	switch {
-	case errors.Is(err, fs.ErrNotExist):
+	case errors.Is(err, fs.ErrNotExist) && !s.Managed:
 		return content{missing: true}
 	case err != nil:
 		return content{err: reason(err)}
@@ -311,6 +320,21 @@ func (s *Store) WatchSchedule(ctx context.Context) <-chan images.Schedule {
 	return s.watchedSchedule.Watch(ctx)
 }
 
+// SessionTimeout is how long a sign-in lasts unused, one of auth.Timeouts.
+func (s *Store) SessionTimeout() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.now.SessionTimeout
+}
+
+// SetSessionTimeout keeps one of auth.Timeouts, else auth.ErrTimeout.
+func (s *Store) SetSessionTimeout(name string) error {
+	if _, ok := auth.Timeouts[name]; !ok {
+		return auth.ErrTimeout
+	}
+	return s.change(func(now *Settings) { now.SessionTimeout = name })
+}
+
 // Alerts are the alerts' settings.
 func (s *Store) Alerts() alerts.Kept {
 	s.mu.Lock()
@@ -336,14 +360,14 @@ func (s *Store) SetMuted(units []string, muted bool) error {
 	return s.edit(func(root *yaml.Node) { mute(root, units, s.Units, muted) })
 }
 
-// AddChannel keeps a channel after the others.
+// AddChannel keeps a channel, after the others in the file.
 func (s *Store) AddChannel(c alerts.Channel) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.keep("", c)
 }
 
-// ChangeChannel changes the channel with that name, in its place.
+// ChangeChannel changes the channel with that name, in its place in the file.
 func (s *Store) ChangeChannel(name string, c alerts.Channel) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -362,6 +386,9 @@ func (s *Store) find(name string) (alerts.Channel, bool) {
 
 // refresh takes the file as it is now, before a change that depends on it.
 func (s *Store) refresh() error {
+	if s.Managed {
+		return ErrManaged
+	}
 	s.seen = s.look()
 	s.adopt(s.seen, true)
 	if p := s.state.Problem; p != nil {

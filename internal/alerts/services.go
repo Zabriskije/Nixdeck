@@ -450,7 +450,7 @@ func Check(raw string) error {
 	return nil
 }
 
-// Describe says, for a URL declared as it is, its service's label and where it sends.
+// Describe says, for a URL given as it is, its service's label and where it sends.
 func Describe(raw string) (label, destination string) {
 	u, err := url.Parse(raw)
 	if err != nil {

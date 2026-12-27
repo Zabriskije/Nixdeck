@@ -35,12 +35,49 @@ let
       )
     )
   );
-  # The alerts' channels the configuration declares, each URL passed to the app as a credential.
-  alertChannels = lib.imap0 (i: name: {
-    inherit name;
-    inherit (cfg.alertChannels.${name}) urlFile;
-    credential = "alert-${toString i}";
-  }) (lib.attrNames cfg.alertChannels);
+  # The settings the configuration sets, for the app to read in place of its `settings.yaml`. The files
+  # of the channels' secrets (`tokenFile`) reach it as credentials, so only root needs to read them.
+  managed = cfg.settings != null;
+  secretFiles =
+    channel:
+    lib.optionalAttrs (lib.isAttrs channel) (
+      lib.filterAttrs (
+        key: v: lib.hasSuffix "File" key && (lib.isString v || lib.isPath v) && lib.hasPrefix "/" (toString v)
+      ) channel
+    );
+  channels =
+    let
+      set = cfg.settings.alerts.channels or null;
+    in
+    if lib.isAttrs set then set else { };
+  secrets = lib.imap0 (i: s: s // { credential = "alert-${toString i}"; }) (
+    lib.concatLists (
+      lib.mapAttrsToList (
+        channel: c: lib.mapAttrsToList (key: file: { inherit channel key file; }) (secretFiles c)
+      ) channels
+    )
+  );
+  settingsText = builtins.toJSON (
+    lib.foldl' (
+      all: s:
+      lib.recursiveUpdate all {
+        alerts.channels.${s.channel}.${s.key} = "/run/credentials/sysdeck.service/${s.credential}";
+      }
+    ) cfg.settings secrets
+  );
+  # Checked by the app as the system builds, so what is wrong stops the rebuild. JSON is YAML.
+  settingsFile =
+    pkgs.runCommand "sysdeck-settings.json"
+      {
+        text = settingsText;
+        passAsFile = [ "text" ];
+      }
+      ''
+        ${lib.optionalString (pkgs.stdenv.buildPlatform.canExecute pkgs.stdenv.hostPlatform) ''
+          ${lib.getExe cfg.package} check-settings "$textPath"
+        ''}
+        cp "$textPath" "$out"
+      '';
   declared = cfg.passwordHash != null || cfg.passwordHashFile != null;
   passwordFile =
     if cfg.passwordHash != null then
@@ -297,29 +334,32 @@ in
       '';
     };
 
-    alertChannels = lib.mkOption {
-      type = lib.types.attrsOf (
-        lib.types.submodule {
-          options.urlFile = lib.mkOption {
-            type = lib.types.str;
-            example = "/run/secrets/sysdeck-phone";
-            description = ''
-              A file with the channel's Shoutrrr URL, as `ntfy://ntfy.sh/topic`. It holds the
-              service's token, so it can be readable by root only, for example a sops-nix or
-              agenix secret.
-            '';
+    settings = lib.mkOption {
+      type = lib.types.nullOr (lib.types.attrsOf (pkgs.formats.json { }).type);
+      default = null;
+      example = lib.literalExpression ''
+        {
+          sessions.timeout = "1d";
+          images.update = { on = true; at = "05:00"; };
+          alerts = {
+            events.cpu = { on = true; above = 90; minutes = 5; };
+            muted = [ "jellyfin" ];
+            channels.Phone = {
+              service = "telegram";
+              tokenFile = "/run/secrets/telegram-token";
+              chats = "123456789";
+            };
           };
         }
-      );
-      default = { };
-      example = {
-        phone.urlFile = "/run/secrets/sysdeck-phone";
-      };
+      '';
       description = ''
-        Channels the alerts go to, by name, besides those added in the app or in its
-        `settings.yaml`. The app shows them and sends to them, but does not change them. In
-        `settings.yaml` a channel needs no rebuild, but its secret's file must be readable by
-        `user`: here root alone can read it.
+        The app's settings, named as in its `settings.yaml`; what is not set is the default. Set,
+        even to `{ }`, they are all managed here: the app shows them without changing them, and
+        neither makes nor reads `settings.yaml`. Unset, they are changed in the app or in that
+        file.
+
+        A secret never goes here, as it would end up in the Nix store: only its file's path, which
+        can be readable by root only, for example a sops-nix or agenix secret.
       '';
     };
 
@@ -408,10 +448,6 @@ in
         message = "services.sysdeck: passwordHash is the hash `sysdeck hash-password` prints, not the password.";
       }
       {
-        assertion = lib.all (c: builtins.match "[^,=]+" c.name != null) alertChannels;
-        message = "services.sysdeck: the names of alertChannels hold no `,` and no `=`.";
-      }
-      {
         assertion = cfg.auth == "password" || !declared;
         message = "services.sysdeck: auth = \"${cfg.auth}\" takes no passwordHash or passwordHashFile.";
       }
@@ -478,8 +514,6 @@ in
                 (lib.concatStringsSep "," built)
                 "-logins"
                 (lib.concatMapStringsSep "," (l: "${l.registry}=${l.username}=%d/${l.credential}") logins)
-                "-alert-channels"
-                (lib.concatMapStringsSep "," (c: "${c.name}=%d/${c.credential}") alertChannels)
                 "-auth"
                 cfg.auth
                 "-trusted-proxies"
@@ -494,6 +528,12 @@ in
               ++ lib.optionals declared [
                 "-password-file"
                 "%d/password"
+                "-password-option"
+                (if cfg.passwordHash != null then "passwordHash" else "passwordHashFile")
+              ]
+              ++ lib.optionals managed [
+                "-settings"
+                "${settingsFile}"
               ]
               ++ lib.optionals (cfg.auth == "proxy") (
                 [
@@ -527,7 +567,7 @@ in
             LoadCredential =
               lib.optional declared "password:${passwordFile}"
               ++ map (l: "${l.credential}:${l.passwordFile}") logins
-              ++ map (c: "${c.credential}:${c.urlFile}") alertChannels;
+              ++ lib.optionals managed (map (s: "${s.credential}:${toString s.file}") secrets);
             StateDirectory = "sysdeck";
             # The journal, for the containers' logs: the app asks only for those, but the group
             # reads the whole journal. The container engines' sockets, to tell which container is

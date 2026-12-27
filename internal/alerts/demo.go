@@ -34,8 +34,8 @@ var demoChannels = []Channel{
 }
 
 // NewDemo is New with the Demo sender and, when the settings are new (first), a few channels.
-func NewDemo(store Store, first bool, declared []Declared) (*Alerts, error) {
-	a := New(store, declared, Demo{})
+func NewDemo(store Store, first bool) (*Alerts, error) {
+	a := New(store, Demo{})
 	if !first {
 		return a, nil
 	}

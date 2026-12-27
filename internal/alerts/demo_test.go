@@ -4,7 +4,7 @@ import "testing"
 
 func TestDemoChannelsOnFirstStartOnly(t *testing.T) {
 	for first, want := range map[bool]int{true: len(demoChannels), false: 0} {
-		a, err := NewDemo(newMemory(), first, nil)
+		a, err := NewDemo(newMemory(), first)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -15,7 +15,7 @@ func TestDemoChannelsOnFirstStartOnly(t *testing.T) {
 }
 
 func TestDemoPushoverFails(t *testing.T) {
-	a, err := NewDemo(newMemory(), true, nil)
+	a, err := NewDemo(newMemory(), true)
 	if err != nil {
 		t.Fatal(err)
 	}

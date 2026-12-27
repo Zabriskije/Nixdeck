@@ -285,7 +285,7 @@ export async function sessions(): Promise<SessionView[] | null> {
 }
 
 /** How long a session may go unused: access ends it when the browser has no page open. */
-export type Timeout = 'access' | '1h' | '6h' | '12h' | '1d' | '1w' | '1m';
+export type Timeout = 'access' | '1h' | '6h' | '12h' | '1d' | '1w' | '30d';
 
 /** The chosen timeout; null if the server did not say. */
 export async function sessionTimeout(): Promise<Timeout | null> {
@@ -490,11 +490,11 @@ export type AlertService = {
 	fields: AlertField[];
 };
 
-/** A channel alerts go to. A declared one is the configuration's: it has no service nor fields. */
+/** A channel alerts go to. */
 export type AlertChannel = {
 	id: string;
 	name: string;
-	service?: string;
+	service: string;
 	label: string;
 	destination: string;
 	fields?: Record<string, string>;
@@ -502,7 +502,6 @@ export type AlertChannel = {
 	secrets?: string[];
 	/** Those of them the app does not change: the settings' file says where they are. */
 	locked?: string[];
-	declared?: boolean;
 	/** Why the last alert through it failed. */
 	error?: string;
 };
@@ -540,6 +539,8 @@ export type Alerts = {
 export type SettingsState = {
 	/** Changes when the file changed the settings. */
 	version: number;
+	/** The NixOS configuration sets them, and the app does not change them. */
+	managed?: boolean;
 	/** Why it is not valid, names between backticks. */
 	problem?: { line?: number; text: string };
 	/** Not valid since the app started: the settings are the defaults, not the last valid ones. */

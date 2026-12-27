@@ -6,7 +6,9 @@
 	import SideNav from '#lib/components/SideNav.svelte';
 	import { AccountIcon, ImagesIcon, AlertsIcons, type IconComponent } from '#lib/icons.ts';
 	import { meta } from '#lib/meta.ts';
+	import { session } from '#lib/session.svelte.ts';
 	import { toasts } from '#lib/toasts.svelte.ts';
+	import Managed from './Managed.svelte';
 
 	let { children }: { children: Snippet } = $props();
 
@@ -16,14 +18,29 @@
 		title: string;
 		icon: IconComponent;
 		problems?: string[];
+		/** All it holds is in the settings' file. */
+		file?: boolean;
 	}[] = [
-		{ href: '/settings/account', title: 'Account', icon: AccountIcon },
-		{ href: '/settings/images', title: 'Images', icon: ImagesIcon, problems: ['settings'] },
+		{
+			href: '/settings/account',
+			title: 'Account',
+			icon: AccountIcon,
+			// How long a sign-in lasts, with the app's own password.
+			problems: session.password ? ['settings'] : []
+		},
+		{
+			href: '/settings/images',
+			title: 'Images',
+			icon: ImagesIcon,
+			problems: ['settings'],
+			file: true
+		},
 		{
 			href: '/settings/alerts',
 			title: 'Alerts',
 			icon: AlertsIcons,
-			problems: ['settings', 'channels']
+			problems: ['settings', 'channels'],
+			file: true
 		}
 	];
 	const current = $derived(sections.find((s) => s.href === page.url.pathname));
@@ -50,7 +67,9 @@
 		{line}
 	>
 		<Card sections>
-			<CardHead title={current?.title ?? 'Settings'} />
+			<CardHead title={current?.title ?? 'Settings'}>
+				{#if current?.file}<Managed />{/if}
+			</CardHead>
 			<hr />
 			{@render children()}
 		</Card>

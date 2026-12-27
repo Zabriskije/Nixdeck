@@ -98,7 +98,9 @@ func guard(gate *auth.Gate, proxy *ProxyAuth, proxies Proxies, next http.Handler
 // still to be chosen, and whether this browser is signed in.
 type sessionState struct {
 	// none, declared (by the configuration), browser (chosen there) or proxy (the one in front).
-	Auth     string `json:"auth"`
+	Auth string `json:"auth"`
+	// Option is the module's option that sets a declared password.
+	Option   string `json:"option,omitempty"`
 	Setup    bool   `json:"setup"`
 	SignedIn bool   `json:"signedIn"`
 	// Through the proxy: who signed in, and where to sign out, when it says.
@@ -123,7 +125,7 @@ func stateOf(gate *auth.Gate, proxy *ProxyAuth, r *http.Request) sessionState {
 	_, in := current(r)
 	state := sessionState{Auth: "browser", Setup: gate.Code() != "", SignedIn: in}
 	if gate.Declared() {
-		state.Auth = "declared"
+		state.Auth, state.Option = "declared", gate.Option
 	}
 	return state
 }
@@ -272,9 +274,9 @@ func getTimeout(gate *auth.Gate) http.HandlerFunc {
 	}
 }
 
-func setTimeout(gate *auth.Gate) http.HandlerFunc {
+func setTimeout(gate *auth.Gate, st Settings) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if gate == nil {
+		if gate == nil || st == nil {
 			writeJSON(w, http.StatusNotFound, errNoLogin)
 			return
 		}
@@ -282,8 +284,11 @@ func setTimeout(gate *auth.Gate) http.HandlerFunc {
 		if !readJSON(w, r, &body) {
 			return
 		}
-		if err := gate.SetTimeout(body.Timeout); err != nil {
+		if err := st.SetSessionTimeout(body.Timeout); errors.Is(err, auth.ErrTimeout) {
 			writeAuthError(w, err, "timeout")
+			return
+		} else if err != nil {
+			notKept(w, "the sessions' timeout", err)
 			return
 		}
 		w.WriteHeader(http.StatusNoContent)

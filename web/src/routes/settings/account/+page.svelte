@@ -20,6 +20,9 @@
 	import { LockIcon, SignOutIcon } from '#lib/icons.ts';
 	import { now } from '#lib/now.svelte.ts';
 	import { session } from '#lib/session.svelte.ts';
+	import { settings } from '#lib/settings.svelte.ts';
+	import Locked from '../Locked.svelte';
+	import Managed from '../Managed.svelte';
 	import Section from '../Section.svelte';
 	import Setting from '../Setting.svelte';
 
@@ -39,19 +42,22 @@
 		['12h', 'After 12 hours of inactivity'],
 		['1d', 'After 1 day of inactivity'],
 		['1w', 'After 1 week of inactivity'],
-		['1m', 'After 1 month of inactivity']
+		['30d', 'After 1 month of inactivity']
 	];
 
 	async function saveTimeout() {
 		if (!timeout) return;
 		timeoutError = await setSessionTimeout(timeout);
+		if (timeoutError) timeout = await sessionTimeout();
 		load();
 	}
 
-	if (session.password) {
-		load();
-		sessionTimeout().then((t) => (timeout = t));
-	}
+	if (session.password) load();
+	// Again when the settings' file changes.
+	$effect(() => {
+		void settings.version;
+		if (session.password) sessionTimeout().then((t) => (timeout = t));
+	});
 
 	let current = $state('');
 	let password = $state('');
@@ -162,8 +168,11 @@
 	<Section title="Password">
 		{#snippet description()}
 			{#if session.auth === 'declared'}
-				<p>The password is managed in the NixOS configuration.</p>
-				<p>To change it, run <code>sysdeck hash-password</code> and update the configuration.</p>
+				<Locked text={'The password is set in `services.sysdeck.' + session.option + '`.'} />
+				<p>
+					To change it, run <code>sysdeck hash-password</code> and update
+					{session.option === 'passwordHashFile' ? 'that file' : 'the configuration'}.
+				</p>
 			{:else}
 				<p>Changing it signs out all other browsers.</p>
 			{/if}
@@ -203,8 +212,16 @@
 		<!-- Drawn once it is known, so it does not show empty first. -->
 		{#if timeout}
 			<Setting label="Require password" error={timeoutError}>
+				{#snippet note()}<Managed />{/snippet}
 				{#snippet children(id)}
-					<Select {id} fit bind:value={timeout} options={timeouts} onchange={saveTimeout} />
+					<Select
+						{id}
+						fit
+						bind:value={timeout}
+						options={timeouts}
+						disabled={settings.locked}
+						onchange={saveTimeout}
+					/>
 				{/snippet}
 			</Setting>
 		{/if}

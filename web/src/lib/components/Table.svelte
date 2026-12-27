@@ -117,16 +117,6 @@
 		font-weight: 500;
 	}
 
-	/* An icon in place of a row's button, as wide as one, saying why there is none. */
-	.frame :global(:where(.action-icon)) {
-		display: inline-flex;
-		justify-content: center;
-		align-items: center;
-		width: var(--control-height-sm);
-		color: var(--color-muted);
-		font-size: var(--icon-size);
-	}
-
 	/* A header's text where its cells' starts, past its button's own padding. */
 	.sortable :global(:where(th)) {
 		/* A small button's padding. */

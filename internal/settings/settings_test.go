@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/zabriskije/sysdeck/internal/alerts"
+	"github.com/zabriskije/sysdeck/internal/auth"
 	"github.com/zabriskije/sysdeck/internal/images"
 )
 
@@ -66,6 +67,8 @@ func TestTheFirstFileSaysEveryDefault(t *testing.T) {
 	}})
 	text := readFile(t, file)
 	want := `
+sessions:
+  timeout: 30d
 images:
   removeReplaced: true
   removeBuildCache: false
@@ -415,6 +418,18 @@ func TestChannels(t *testing.T) {
 	}
 }
 
+func TestChannelsAreByName(t *testing.T) {
+	const ntfy = ": { service: ntfy, server: ntfy.sh, topic: abc }\n"
+	s := open(t, "alerts:\n  channels:\n    Zed"+ntfy+"    bot"+ntfy+"    Any"+ntfy)
+	var got []string
+	for _, c := range s.Alerts().Channels {
+		got = append(got, c.Name)
+	}
+	if want := []string{"Any", "bot", "Zed"}; !slices.Equal(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+}
+
 func TestTheUsersSecretStays(t *testing.T) {
 	theirs := filepath.Join(t.TempDir(), "telegram")
 	writeFile(t, theirs, "123:s3cr3t\n")
@@ -490,5 +505,80 @@ func TestALinkStaysOne(t *testing.T) {
 	}
 	if to, _ := os.Readlink(link); to != target || !strings.Contains(readFile(t, target), "muted") {
 		t.Errorf("the link leads to %q", to)
+	}
+}
+
+func TestManaged(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "nix.json")
+	text := `{"images":{"removeReplaced":false},"alerts":{"channels":{"Phone":{"service":"ntfy","server":"ntfy.sh","topic":"n"}}}}`
+	writeFile(t, file, text)
+	s := Open(t.Context(), Options{File: file, Managed: true, Secrets: filepath.Join(dir, "secrets"), Units: units})
+	if !s.State().Managed || s.Schedule().RemoveReplaced || s.First() {
+		t.Errorf("state %+v, schedule %+v", s.State(), s.Schedule())
+	}
+	secret := alerts.Channel{Name: "Other", Service: "ntfy", Fields: map[string]string{"server": "ntfy.sh", "topic": "o", "token": "tk"}}
+	for what, err := range map[string]error{
+		"schedule": s.SetSchedule(images.DefaultSchedule),
+		"timeout":  s.SetSessionTimeout("1h"),
+		"events":   s.SetEvents(alerts.DefaultEvents),
+		"muted":    s.SetMuted(units[:1], true),
+		"add":      s.AddChannel(secret),
+		"change":   s.ChangeChannel("Phone", secret),
+		"remove":   s.RemoveChannel("Phone"),
+	} {
+		if !errors.Is(err, ErrManaged) {
+			t.Errorf("%s: %v", what, err)
+		}
+	}
+	if readFile(t, file) != text {
+		t.Error("the file changed")
+	}
+	if _, err := os.Stat(filepath.Join(dir, "secrets")); err == nil {
+		t.Error("a secret was written")
+	}
+}
+
+func TestManagedFileMissingIsNotMade(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "nix.json")
+	s := Open(t.Context(), Options{File: file, Managed: true})
+	if _, err := os.Stat(file); err == nil || s.State().Problem == nil {
+		t.Errorf("made it, or no problem: %+v", s.State())
+	}
+}
+
+func TestCheck(t *testing.T) {
+	for text, want := range map[string]string{
+		`{}`: "",
+		`{"sessions":{"timeout":"1h"},"alerts":{"muted":["nope"],"channels":{"T":{"service":"telegram","chats":123,"tokenFile":"/not/there"}}}}`: "",
+		`{"imagse":{}}`:                 "unknown setting `imagse`",
+		`{"sessions":{"timeout":"1m"}}`: "`sessions.timeout` must be one of `access`, `1h`, `6h`, `12h`, `1d`, `1w`, `30d`",
+		// Wrong whatever its secret holds.
+		`{"alerts":{"channels":{"T":{"service":"telegram","chats":",","tokenFile":"/not/there"}}}}`: "channel `T`, `chats`: Write at least one chat",
+	} {
+		got := ""
+		if p := Check([]byte(text)); p != nil {
+			got = p.Text
+		}
+		if got != want {
+			t.Errorf("%s: %q, want %q", text, got, want)
+		}
+	}
+}
+
+func TestSessionTimeout(t *testing.T) {
+	s := open(t, "# mine\n")
+	if s.SessionTimeout() != auth.DefaultTimeout {
+		t.Errorf("default %q", s.SessionTimeout())
+	}
+	if err := s.SetSessionTimeout("2h"); !errors.Is(err, auth.ErrTimeout) {
+		t.Errorf("unknown: %v", err)
+	}
+	if err := s.SetSessionTimeout("1h"); err != nil || s.SessionTimeout() != "1h" {
+		t.Errorf("set: %v, %q", err, s.SessionTimeout())
+	}
+	byHand(t, s, "sessions: {timeout: access}\n")
+	if s.SessionTimeout() != auth.TimeoutAccess {
+		t.Errorf("by hand: %q", s.SessionTimeout())
 	}
 }

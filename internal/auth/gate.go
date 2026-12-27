@@ -35,14 +35,14 @@ var Timeouts = map[string]time.Duration{
 	"12h":         12 * time.Hour,
 	"1d":          24 * time.Hour,
 	"1w":          7 * 24 * time.Hour,
-	"1m":          30 * 24 * time.Hour,
+	"30d":         30 * 24 * time.Hour,
 }
 
 // TimeoutAccess ends a session once its browser has no page open: every visit asks again.
 const TimeoutAccess = "access"
 
 // DefaultTimeout is the timeout until one is chosen.
-const DefaultTimeout = "1m"
+const DefaultTimeout = "30d"
 
 // closeGrace is how long a session outlives its last open page with TimeoutAccess: room for a
 // reload.
@@ -68,11 +68,9 @@ type Session struct {
 	Token string `json:"token"`
 }
 
-// saved is the sessions file: the sessions, which password they were opened with, and how long
-// they last unused.
+// saved is the sessions file: the sessions, and which password they were opened with.
 type saved struct {
 	Password string    `json:"password"`
-	Timeout  string    `json:"timeout,omitempty"`
 	Sessions []Session `json:"sessions"`
 }
 
@@ -85,8 +83,12 @@ type Gate struct {
 	// FailDelay is how long a wrong password or code waits before the answer; attempts go one
 	// at a time, so guesses cannot be made faster than this.
 	FailDelay time.Duration
-	now       func() time.Time
-	declared  bool
+	// TimeoutOf gives how long a session lasts unused, one of Timeouts; nil: DefaultTimeout.
+	TimeoutOf func() string
+	// Option is the module's option that sets a declared password; empty: not known.
+	Option   string
+	now      func() time.Time
+	declared bool
 
 	attempt sync.Mutex
 	mu      sync.Mutex
@@ -153,9 +155,6 @@ func NewGate(declared *Password, dir string) (*Gate, error) {
 	var s saved
 	if err := json.Unmarshal(b, &s); err != nil {
 		return nil, err
-	}
-	if _, ok := Timeouts[s.Timeout]; ok {
-		g.saved.Timeout = s.Timeout
 	}
 	// A new password signs every browser out.
 	if g.password != nil && s.Password == g.saved.Password {
@@ -323,33 +322,15 @@ func (g *Gate) open(userAgent, ip string) (token string, s Session, err error) {
 
 // Timeout is the name of how long a session lasts unused.
 func (g *Gate) Timeout() string {
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	return g.timeout()
-}
-
-func (g *Gate) timeout() string {
-	if g.saved.Timeout == "" {
+	if g.TimeoutOf == nil {
 		return DefaultTimeout
 	}
-	return g.saved.Timeout
-}
-
-// SetTimeout chooses how long a session lasts unused, one of Timeouts. It applies to the open
-// sessions too.
-func (g *Gate) SetTimeout(name string) error {
-	if _, ok := Timeouts[name]; !ok {
-		return ErrTimeout
-	}
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	g.saved.Timeout = name
-	return g.save()
+	return g.TimeoutOf()
 }
 
 // alive tells that s has not timed out: in use, or used recently enough. The caller holds mu.
 func (g *Gate) alive(s Session, now time.Time) bool {
-	return g.held[s.ID] != nil || now.Before(s.LastSeen.Add(Timeouts[g.timeout()]))
+	return g.held[s.ID] != nil || now.Before(s.LastSeen.Add(Timeouts[g.Timeout()]))
 }
 
 // CookieExpires is when the browser should drop the cookie of a session used at now: never with
@@ -414,7 +395,7 @@ func (g *Gate) Hold(parent context.Context, id string) (ctx context.Context, rel
 // restart would end sessions early. It tells whether it wrote. The caller holds mu.
 func (g *Gate) touch(i int, now time.Time) bool {
 	g.saved.Sessions[i].LastSeen = now.Truncate(time.Second)
-	every := min(time.Hour, max(time.Minute, Timeouts[g.timeout()]/12))
+	every := min(time.Hour, max(time.Minute, Timeouts[g.Timeout()]/12))
 	if now.Sub(g.written) < every {
 		return false
 	}

@@ -8,6 +8,7 @@
 		label,
 		control = 'below',
 		error = null,
+		note,
 		children
 	}: {
 		label: string;
@@ -16,6 +17,8 @@
 		control?: 'below' | 'before' | 'after' | 'alone';
 		/** What went wrong saving it. */
 		error?: string | null;
+		/** Under its name. */
+		note?: Snippet;
 		/** The control, given the id its name labels. */
 		children: Snippet<[string]>;
 	} = $props();
@@ -27,6 +30,7 @@
 	<div class="line {control}">
 		{#if control === 'before'}{@render children(`setting-${id}`)}{/if}
 		<label class={{ 'sr-only': control === 'alone' }} for="setting-{id}">{label}</label>
+		{@render note?.()}
 		{#if control !== 'before'}{@render children(`setting-${id}`)}{/if}
 	</div>
 	{#if error}<p class="error-text"><CodeText text={because('Could not save it', error)} /></p>{/if}

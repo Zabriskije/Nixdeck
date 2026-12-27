@@ -158,13 +158,15 @@ func TestSessions(t *testing.T) {
 }
 
 func TestTimeout(t *testing.T) {
-	h := gated(t)
+	gate, st := newGate(t), openSettings(t, "")
+	gate.TimeoutOf = st.SessionTimeout
+	h := New(builtUI, &fakeUnits{}, nil, nil, gate, nil, nil, Nix{}, nil, nil, st)
 	c := signIn(t, h, "")
 
 	if rec := request(h, http.MethodGet, "/api/sessions/timeout", ""); rec.Code != http.StatusUnauthorized {
 		t.Errorf("without a sign-in: %d", rec.Code)
 	}
-	if rec := request(h, http.MethodGet, "/api/sessions/timeout", "", c); rec.Body.String() != `{"timeout":"1m"}`+"\n" {
+	if rec := request(h, http.MethodGet, "/api/sessions/timeout", "", c); rec.Body.String() != `{"timeout":"30d"}`+"\n" {
 		t.Errorf("default: %s", rec.Body.String())
 	}
 	if rec := request(h, http.MethodPut, "/api/sessions/timeout", `{"timeout":"2h"}`, c); rec.Code != http.StatusBadRequest {

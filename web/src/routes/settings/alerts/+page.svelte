@@ -9,15 +9,7 @@
 	import Spinner from '#lib/components/Spinner.svelte';
 	import Table from '#lib/components/Table.svelte';
 	import Tooltip from '#lib/components/Tooltip.svelte';
-	import {
-		AddIcon,
-		DeleteIcon,
-		DoneIcon,
-		EditIcon,
-		LockIcon,
-		MenuIcon,
-		TestIcon
-	} from '#lib/icons.ts';
+	import { AddIcon, DeleteIcon, DoneIcon, EditIcon, MenuIcon, TestIcon } from '#lib/icons.ts';
 	import { live } from '#lib/live.svelte.ts';
 	import { failedToast } from '#lib/problems.ts';
 	import { settings as file } from '#lib/settings.svelte.ts';
@@ -81,7 +73,8 @@
 	}
 </script>
 
-{#snippet noChannels()}No channels yet: add one to receive alerts.{/snippet}
+{#snippet noChannels()}{#if file.managed}No channels.{:else}No channels yet: add one to receive
+		alerts.{/if}{/snippet}
 
 {#if !loaded}
 	<Spinner placeholder />
@@ -90,7 +83,7 @@
 {:else}
 	<Section title="Channels">
 		{#snippet actions()}
-			<Button onclick={() => edit(null)} disabled={file.broken} label="Add channel">
+			<Button onclick={() => edit(null)} disabled={file.locked} label="Add channel">
 				<AddIcon />
 			</Button>
 		{/snippet}
@@ -129,31 +122,19 @@
 										/>{:else}<TestIcon />{/if}
 								</Button>
 							</Tooltip>
-							{#if c.declared}
-								<Tooltip text="Managed in the NixOS configuration">
-									<span
-										class="action-icon"
-										role="img"
-										aria-label="Managed in the NixOS configuration"
-									>
-										<LockIcon />
-									</span>
-								</Tooltip>
-							{:else}
-								<Menu label="Open menu for {c.name}">
-									{#snippet trigger()}<MenuIcon />{/snippet}
-									<MenuItem icon={EditIcon} disabled={file.broken} onclick={() => edit(c)}>
-										Edit
-									</MenuItem>
-									<MenuItem
-										icon={DeleteIcon}
-										disabled={file.broken}
-										onclick={() => ((deleting = c), (asking = true))}
-									>
-										Delete
-									</MenuItem>
-								</Menu>
-							{/if}
+							<Menu label="Open menu for {c.name}">
+								{#snippet trigger()}<MenuIcon />{/snippet}
+								<MenuItem icon={EditIcon} disabled={file.locked} onclick={() => edit(c)}>
+									Edit
+								</MenuItem>
+								<MenuItem
+									icon={DeleteIcon}
+									disabled={file.locked}
+									onclick={() => ((deleting = c), (asking = true))}
+								>
+									Delete
+								</MenuItem>
+							</Menu>
 						</td>
 					</tr>
 				{/each}

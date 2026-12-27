@@ -44,7 +44,7 @@
 			<Switch
 				{id}
 				checked={schedule?.[key] ?? false}
-				disabled={!schedule || settings.broken}
+				disabled={!schedule || settings.locked}
 				onchange={(e) => save(key, { [key]: e.currentTarget.checked })}
 			/>
 		{/snippet}
@@ -59,7 +59,7 @@
 				<Switch
 					{id}
 					checked={d?.on ?? false}
-					disabled={!d || settings.broken}
+					disabled={!d || settings.locked}
 					onchange={(e) => d && save(`${key}.on`, { [key]: { ...d, on: e.currentTarget.checked } })}
 				/>
 			{/snippet}
@@ -69,7 +69,7 @@
 				<TimeInput
 					{id}
 					value={d?.at ?? ''}
-					disabled={!d?.on || settings.broken}
+					disabled={!d?.on || settings.locked}
 					onchange={(at) => d && save(`${key}.at`, { [key]: { ...d, at } })}
 				/>
 			{/snippet}

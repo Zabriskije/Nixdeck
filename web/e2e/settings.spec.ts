@@ -2,7 +2,8 @@
 // holds for all of it.
 import fs from 'node:fs';
 import path from 'node:path';
-import { expect, test } from './fixtures.ts';
+import { expect, row, test } from './fixtures.ts';
+import { TEST_DIR, TEST_PASSWORD } from './data.ts';
 import { startServer } from './server.ts';
 
 test('a change by hand to settings.yaml applies at once, and one not valid says so and locks the settings', async ({
@@ -44,7 +45,7 @@ test('a change by hand to settings.yaml applies at once, and one not valid says 
 	await server.stop(page);
 });
 
-test('a channel of settings.yaml is in its order, its secret’s field locked, and says when the secret does not read', async ({
+test('the channels of settings.yaml are by name, a secret’s field locked, and says when the secret does not read', async ({
 	open
 }, info) => {
 	const server = await startServer(info.parallelIndex, ['-auth', 'none']);
@@ -60,8 +61,8 @@ test('a channel of settings.yaml is in its order, its secret’s field locked, a
     Any: { service: ntfy, server: ntfy.sh, topic: abc }
 `
 	);
-	await expect(page.getByRole('row').nth(1)).toContainText('Zed');
-	await expect(page.getByRole('row').nth(2)).toContainText('Any');
+	await expect(page.getByRole('row').nth(2)).toContainText('Zed');
+	await expect(page.getByRole('row').nth(1)).toContainText('Any');
 	const toast = page.getByRole('alert').filter({ hasText: 'Zed cannot send alerts' });
 	await expect(toast).toContainText('could not read its tokenFile: no such file or directory');
 	fs.writeFileSync(secret, '123:abc');
@@ -74,7 +75,67 @@ test('a channel of settings.yaml is in its order, its secret’s field locked, a
 	await expect(token).toHaveValue('Set in settings.yaml');
 	await page.getByRole('dialog').getByLabel('Chats').fill('2');
 	await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
-	await expect(page.getByRole('row').nth(1)).toContainText('2');
+	await expect(page.getByRole('row').nth(2)).toContainText('2');
 	expect(fs.readFileSync(path.join(server.dir, 'settings.yaml'), 'utf8')).toContain(secret);
+	await server.stop(page);
+});
+
+test('settings the configuration sets show locked, and say where they are set', async ({
+	open
+}, info) => {
+	const nix = info.outputPath('settings.json');
+	fs.writeFileSync(
+		nix,
+		JSON.stringify({
+			sessions: { timeout: '1d' },
+			images: { update: { on: true } },
+			alerts: { channels: { Phone: { service: 'ntfy', server: 'ntfy.sh', topic: 'abc' } } }
+		})
+	);
+	const server = await startServer(info.parallelIndex, [
+		'-settings',
+		nix,
+		'-password-file',
+		path.join(TEST_DIR, 'declared')
+	]);
+	const page = await open({ baseURL: server.origin, storageState: { cookies: [], origins: [] } });
+	await page.goto('/');
+	await page.getByPlaceholder('Password').fill(TEST_PASSWORD);
+	await page.getByRole('button', { name: 'Sign in' }).click();
+	await expect(row(page, 'caddy').getByRole('button', { name: 'Turn off alerts' })).toBeDisabled();
+
+	const managed = page.getByText('Managed in services.sysdeck.settings');
+	await page.goto('/settings/account');
+	await expect(
+		page.getByText('The password is set in services.sysdeck.passwordHashFile.')
+	).toBeVisible();
+	await expect(managed).toHaveCount(1);
+	const timeout = page.getByRole('button', { name: 'Require password' });
+	await expect(timeout).toContainText('After 1 day of inactivity');
+	await expect(timeout).toBeDisabled();
+
+	await page.goto('/settings/images');
+	const update = page.getByRole('switch', { name: 'Update containers' });
+	await expect(update).toBeChecked();
+	await expect(update).toBeDisabled();
+
+	await page.goto('/settings/alerts');
+	await expect(page.getByRole('button', { name: 'Add channel' })).toBeDisabled();
+	await expect(page.getByRole('switch', { name: 'Container failed' })).toBeDisabled();
+	await expect(page.getByRole('button', { name: 'Test Phone' })).toBeEnabled();
+
+	// At the end of the title's line, and under it when there is no room.
+	const title = page.getByRole('heading', { name: 'Alerts', exact: true });
+	await expect(managed).toHaveCount(1);
+	for (const [width, beside] of [
+		[1300, true],
+		[320, false]
+	] as const) {
+		await page.setViewportSize({ width, height: 800 });
+		const [t, m] = [(await title.boundingBox())!, (await managed.boundingBox())!];
+		if (beside) expect(m.y, `at ${width}px`).toBeLessThan(t.y + t.height);
+		else expect(m.y, `at ${width}px`).toBeGreaterThanOrEqual(t.y + t.height);
+	}
+	expect(fs.existsSync(path.join(server.dir, 'settings.yaml'))).toBe(false);
 	await server.stop(page);
 });

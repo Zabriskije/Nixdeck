@@ -71,7 +71,7 @@
 				<Switch
 					{id}
 					checked={t?.on ?? false}
-					disabled={settings.broken}
+					disabled={settings.locked}
 					onchange={(e) => t && save(`${key}.on`, { [key]: { ...t, on: e.currentTarget.checked } })}
 				/>
 			{/snippet}
@@ -84,7 +84,7 @@
 						min={1}
 						max={f.most}
 						value={t?.[f.name] ?? 1}
-						disabled={!t?.on || settings.broken}
+						disabled={!t?.on || settings.locked}
 						onchange={(n) => t && save(`${key}.${f.name}`, { [key]: { ...t, [f.name]: n } })}
 					/>
 				{/snippet}
@@ -107,7 +107,7 @@
 						<Switch
 							{id}
 							checked={!!events[key]}
-							disabled={settings.broken}
+							disabled={settings.locked}
 							onchange={(e) => save(key, { [key]: e.currentTarget.checked })}
 						/>
 					{/snippet}

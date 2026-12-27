@@ -2,10 +2,12 @@ package settings
 
 import (
 	"bytes"
+	"cmp"
 	"errors"
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"path/filepath"
 	"reflect"
 	"regexp"
@@ -17,6 +19,7 @@ import (
 	"go.yaml.in/yaml/v4"
 
 	"github.com/zabriskije/sysdeck/internal/alerts"
+	"github.com/zabriskije/sysdeck/internal/auth"
 	"github.com/zabriskije/sysdeck/internal/images"
 )
 
@@ -24,11 +27,16 @@ import (
 type Settings struct {
 	Images images.Schedule
 	Alerts alerts.Kept
+	// SessionTimeout is how long a sign-in lasts unused, one of auth.Timeouts.
+	SessionTimeout string
 }
 
 // Default are the settings with nothing in the file.
 func Default() Settings {
-	return Settings{Images: images.DefaultSchedule, Alerts: alerts.Kept{Events: alerts.DefaultEvents}}
+	return Settings{
+		Images: images.DefaultSchedule, Alerts: alerts.Kept{Events: alerts.DefaultEvents},
+		SessionTimeout: auth.DefaultTimeout,
+	}
 }
 
 // Problem is why the file is not valid, never quoting a value: one may be a secret.
@@ -45,17 +53,25 @@ type ChannelProblem struct {
 	Text    string `json:"text"`
 }
 
+// timeouts are auth.Timeouts' names, the shortest first.
+var timeouts = slices.SortedFunc(maps.Keys(auth.Timeouts), func(a, b string) int {
+	return cmp.Compare(auth.Timeouts[a], auth.Timeouts[b])
+})
+
 // leaf is a setting with a single value: where it is, and what holds it (*bool, *int, or *string
-// for a time). Reading, writing and comparing the settings all go through leaves.
+// for a time or one of a few names). Reading, writing and comparing the settings all go through leaves.
 type leaf struct {
 	path string
 	ptr  any
 	// most is an int's highest value; its lowest is 1.
 	most int
+	// names are those a *string may be; without them it is a time.
+	names []string
 }
 
 func leaves(s *Settings) []leaf {
 	out := []leaf{
+		{path: "sessions.timeout", ptr: &s.SessionTimeout, names: timeouts},
 		{path: "images.removeReplaced", ptr: &s.Images.RemoveReplaced},
 		{path: "images.removeBuildCache", ptr: &s.Images.RemoveBuildCache},
 	}
@@ -110,6 +126,13 @@ func (l leaf) read(n *yaml.Node) *Problem {
 		}
 		*p = v
 	case *string:
+		if l.names != nil {
+			if n.Kind != yaml.ScalarNode || !slices.Contains(l.names, n.Value) {
+				return problem(n, "`%s` must be one of `%s`", l.path, strings.Join(l.names, "`, `"))
+			}
+			*p = n.Value
+			return nil
+		}
 		at, err := time.Parse("15:04", n.Value)
 		if n.Kind != yaml.ScalarNode || err != nil {
 			return problem(n, "`%s` must be a time, like `04:30`", l.path)
@@ -147,6 +170,17 @@ func (r *reader) parse(text []byte) *Problem {
 		return p
 	}
 	return r.group(resolved(doc.Content[0]), "")
+}
+
+// Check says what is wrong in a settings' file, nil when nothing is, without reading the secrets it
+// names: they may not be there yet.
+func Check(text []byte) *Problem {
+	r := &reader{
+		// It passes for any service's, so the other fields are checked past it.
+		secret: func(string) (string, error) { return "0:secret", nil },
+		own:    func(string) bool { return false },
+	}
+	return r.parse(text)
 }
 
 // document reads the file's text as YAML; nil when nothing but comments is in it.
@@ -356,6 +390,10 @@ func (r *reader) readChannels(n *yaml.Node) *Problem {
 		}
 		r.settings.Alerts.Channels = append(r.settings.Alerts.Channels, c)
 	}
+	// By name, as Nix does not keep the order its attributes are written in.
+	slices.SortFunc(r.settings.Alerts.Channels, func(a, b alerts.Channel) int {
+		return cmp.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name))
+	})
 	return nil
 }
 

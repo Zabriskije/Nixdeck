@@ -55,6 +55,15 @@ func main() {
 		return
 	}
 
+	// For the module, as it builds: not in the help.
+	if len(os.Args) == 3 && os.Args[1] == "check-settings" {
+		if err := checkSettings(os.Args[2]); err != nil {
+			fmt.Fprintln(os.Stderr, "services.sysdeck.settings:", err)
+			os.Exit(1)
+		}
+		return
+	}
+
 	listen := flag.String("listen", defaultListen, "address and port")
 	demo := flag.Bool("demo", false, "try the app with sample data")
 	demoEngine := flag.String("demo-engine", "", "with -demo, simulate a Docker failure: stopped, denied or failed")
@@ -63,10 +72,11 @@ func main() {
 	imageList := flag.String("images", "", "image of each container: docker-caddy.service=caddy:2,...")
 	built := flag.String("built", "", "containers whose image is built by Nix")
 	logins := flag.String("logins", "", "private registry logins: ghcr.io=user=password-file,...")
-	alertChannels := flag.String("alert-channels", "", "alert channels set in the configuration: phone=url-file,...")
+	settingsFile := flag.String("settings", "", "file with the settings set in the configuration")
 	groups := flag.String("groups", "", "groups of containers: their systemd targets")
 	authMode := flag.String("auth", "password", "sign-in type: password, proxy or none")
 	passwordFile := flag.String("password-file", "", "file with the password hash")
+	passwordOption := flag.String("password-option", "passwordHashFile", "option of the module that sets the password")
 	proxyHeader := flag.String("proxy-header", "Remote-User", "header with the user name")
 	proxyUsers := flag.String("proxy-users", "", "users allowed in through the proxy (empty: all)")
 	proxyLogout := flag.String("proxy-logout", "", "sign-out page of the proxy")
@@ -90,6 +100,9 @@ func main() {
 	if err != nil {
 		slog.Error(meta.Name+" stopped", "error", err)
 		os.Exit(1)
+	}
+	if gate != nil && gate.Declared() {
+		gate.Option = *passwordOption
 	}
 	list := func(s string) []string { return strings.FieldsFunc(s, func(r rune) bool { return r == ',' }) }
 	var proxyAuth *server.ProxyAuth
@@ -133,15 +146,10 @@ func main() {
 		slog.Error(meta.Name+" stopped", "error", err)
 		os.Exit(1)
 	}
-	declared, err := parseAlertChannels(*alertChannels)
-	if err != nil {
-		slog.Error(meta.Name+" stopped", "error", err)
-		os.Exit(1)
-	}
 	cfg := config{
 		listen: *listen, demo: *demo, demoEngine: *demoEngine,
 		units: list(*units), groups: list(*groups), needs: parseNeeds(*needs),
-		images: parseImages(*imageList), built: list(*built), logins: registryLogins, alerts: declared,
+		images: parseImages(*imageList), built: list(*built), logins: registryLogins, settings: *settingsFile,
 		flake: *flake, stacksDir: *stacksDir, files: *files, stateDir: *stateDir,
 		compose: compose.Options{DataDir: *dataDir, Backend: *backend},
 		pciIDs:  *pciIDs,
@@ -167,7 +175,7 @@ type config struct {
 	images                  map[string]string
 	built                   []string
 	logins                  []containers.Login
-	alerts                  []alerts.Declared
+	settings                string
 	flake, stacksDir, files string
 	pciIDs                  string
 	stateDir                string
@@ -206,31 +214,6 @@ func parseLogins(s string) ([]containers.Login, error) {
 	return logins, nil
 }
 
-// parseAlertChannels reads -alert-channels: name=file, comma separated, each URL read from its
-// file and checked.
-func parseAlertChannels(s string) ([]alerts.Declared, error) {
-	var declared []alerts.Declared
-	for entry := range strings.SplitSeq(s, ",") {
-		if entry == "" {
-			continue
-		}
-		name, file, ok := strings.Cut(entry, "=")
-		if !ok || name == "" || file == "" {
-			return nil, fmt.Errorf("-alert-channels: %q is not name=file", entry)
-		}
-		b, err := os.ReadFile(file)
-		if err != nil {
-			return nil, fmt.Errorf("-alert-channels: the URL of %s: %w", name, err)
-		}
-		url := strings.TrimSpace(string(b))
-		if err := alerts.Check(url); err != nil {
-			return nil, fmt.Errorf("-alert-channels: the URL of %s: %w", name, err)
-		}
-		declared = append(declared, alerts.Declared{Name: name, URL: url})
-	}
-	return declared, nil
-}
-
 // parseNeeds reads -needs: unit=needed+needed, comma separated.
 func parseNeeds(s string) map[string][]string {
 	needs := map[string][]string{}
@@ -243,8 +226,22 @@ func parseNeeds(s string) map[string][]string {
 	return needs
 }
 
-// openSettings opens the settings' file, in the containers' folder or, without one, in the state
-// folder. Without a state folder, where the secrets go, all is kept in memory.
+// checkSettings says what is wrong in the settings the configuration sets. Its file is made by Nix, so
+// the line would lead nowhere.
+func checkSettings(file string) error {
+	text, err := os.ReadFile(file)
+	if err != nil {
+		return err
+	}
+	if p := settings.Check(text); p != nil {
+		return errors.New(p.Text)
+	}
+	return nil
+}
+
+// openSettings opens the settings' file: the configuration's, when it sets them, else the one in the
+// containers' folder or, without one, in the state folder. Without a state folder, where the secrets
+// go, all is kept in memory.
 func openSettings(ctx context.Context, cfg config, units systemd.Manager, folder string) (*settings.Store, error) {
 	o := settings.Options{Track: nixos.GitCLI{}.Track, Units: cfg.units}
 	if cfg.demo {
@@ -266,6 +263,12 @@ func openSettings(ctx context.Context, cfg config, units systemd.Manager, folder
 			return nil, err
 		}
 		o.File, o.Secrets = filepath.Join(cmp.Or(folder, state), settings.FileName), filepath.Join(state, "secrets")
+	}
+	if cfg.settings != "" {
+		if _, err := os.Stat(o.File); o.File != "" && err == nil {
+			slog.Warn("ignoring settings.yaml: the configuration sets the settings", "file", o.File)
+		}
+		o.File, o.Managed = cfg.settings, true
 	}
 	return settings.Open(ctx, o), nil
 }
@@ -345,11 +348,14 @@ func run(cfg config, gate *auth.Gate, proxies server.Proxies, proxyAuth *server.
 	if err != nil {
 		return err
 	}
+	if gate != nil {
+		gate.TimeoutOf = st.SessionTimeout
+	}
 	imgs := images.NewAuto(ctx, runner, st)
 
-	al := alerts.New(st, cfg.alerts, alerts.Shoutrrr{})
+	al := alerts.New(st, alerts.Shoutrrr{})
 	if cfg.demo {
-		if al, err = alerts.NewDemo(st, st.First(), cfg.alerts); err != nil {
+		if al, err = alerts.NewDemo(st, st.First()); err != nil {
 			return err
 		}
 	}

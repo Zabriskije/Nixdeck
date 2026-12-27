@@ -38,8 +38,9 @@
 	const silent = $derived(muted.all(containers));
 	const alerts = $derived({
 		label: silent ? 'Turn on alerts' : 'Turn off alerts',
+		tooltip: settings.managed ? 'Alerts are managed in `services.sysdeck.settings`' : undefined,
 		icon: silent ? AlertsOffIcon : AlertsOnIcon,
-		disabled: !muted.ready || !containers.length || settings.broken
+		disabled: !muted.ready || !containers.length || settings.locked
 	});
 
 	const verbs: Record<Action, string> = { start: 'starts', stop: 'stops', restart: 'restarts' };
@@ -89,7 +90,7 @@
 		</span>
 		<span class="separator"></span>
 		<span class="group">
-			<Tooltip text={alerts.label}>
+			<Tooltip text={alerts.tooltip ?? alerts.label}>
 				<Button
 					variant="ghost"
 					size="small-square"

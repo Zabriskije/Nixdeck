@@ -26,7 +26,7 @@ func (f *fakeSender) Send(_ context.Context, url string, m Message) error {
 var ntfy = Channel{Name: "Phone", Service: "ntfy", Fields: map[string]string{"server": "ntfy.sh", "topic": "abc", "token": "tk_secret"}}
 
 func TestChannelsKeepTheirSecrets(t *testing.T) {
-	a := New(newMemory(), nil, &fakeSender{})
+	a := New(newMemory(), &fakeSender{})
 	v, err := a.Add(ntfy)
 	if err != nil {
 		t.Fatal(err)
@@ -52,7 +52,7 @@ func TestASecretOfTheUsersFile(t *testing.T) {
 	m := newMemory()
 	m.kept.Channels = []Channel{{Name: "Phone", Service: "ntfy", Fields: map[string]string{"server": "ntfy.sh", "topic": "abc"}, Files: map[string]SecretFile{"token": {Path: "/run/secrets/ntfy"}}}}
 	s := &fakeSender{}
-	a := New(m, nil, s)
+	a := New(m, s)
 	v := a.Channels()[0]
 	if !slices.Equal(v.Locked, []string{"token"}) {
 		t.Errorf("not locked: %+v", v)
@@ -78,7 +78,7 @@ func TestASecretOfTheUsersFile(t *testing.T) {
 
 func TestAFailureHoldsWhileTheChannelIsTheSame(t *testing.T) {
 	m := newMemory()
-	a := New(m, nil, &fakeSender{fail: map[string]error{"ntfy://:tk_secret@ntfy.sh/abc": errors.New("refused")}})
+	a := New(m, &fakeSender{fail: map[string]error{"ntfy://:tk_secret@ntfy.sh/abc": errors.New("refused")}})
 	v, _ := a.Add(ntfy)
 	failures := a.WatchFailures(t.Context())
 	a.Send(t.Context(), Message{Text: "x failed."})
@@ -96,12 +96,12 @@ func TestAFailureHoldsWhileTheChannelIsTheSame(t *testing.T) {
 }
 
 func TestChannelNames(t *testing.T) {
-	a := New(newMemory(), []Declared{{Name: "Nix", URL: "ntfy://ntfy.sh/n"}}, &fakeSender{})
+	a := New(newMemory(), &fakeSender{})
 	first, err := a.Add(ntfy)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"phone", "NIX", " "} {
+	for _, name := range []string{"phone", " "} {
 		c := ntfy
 		c.Name = name
 		var fe *FieldError
@@ -124,22 +124,8 @@ func TestChannelNames(t *testing.T) {
 	for _, v := range a.Channels() {
 		names = append(names, v.Name)
 	}
-	if !slices.Equal(names, []string{"Phone", "Another", "Nix"}) {
+	if !slices.Equal(names, []string{"Phone", "Another"}) {
 		t.Errorf("not in order: %v", names)
-	}
-}
-
-func TestDeclaredChannelsDoNotChange(t *testing.T) {
-	a := New(newMemory(), []Declared{{Name: "Nix", URL: "ntfy://ntfy.sh/n"}}, &fakeSender{})
-	v := a.Channels()[0]
-	if !v.Declared || v.Label != "ntfy" || v.Destination != "ntfy.sh" {
-		t.Errorf("declared: %+v", v)
-	}
-	if err := a.Remove(v.ID); !errors.Is(err, ErrNoChannel) {
-		t.Errorf("removed: %v", err)
-	}
-	if _, err := a.Update(Channel{ID: v.ID, Name: "Nix", Service: "ntfy"}); !errors.Is(err, ErrNoChannel) {
-		t.Errorf("updated: %v", err)
 	}
 }
 
@@ -148,9 +134,12 @@ func TestSendRecordsFailures(t *testing.T) {
 		"ntfy://ntfy.sh/n":              errors.New("POST https://ntfy.sh/n: refused"),
 		"ntfy://:tk_secret@ntfy.sh/abc": errors.New("401 with tk_secret"),
 	}}
-	a := New(newMemory(), []Declared{{Name: "Nix", URL: "ntfy://ntfy.sh/n"}}, s)
-	if _, err := a.Add(ntfy); err != nil {
-		t.Fatal(err)
+	a := New(newMemory(), s)
+	open := Channel{Name: "Open", Service: "ntfy", Fields: map[string]string{"server": "ntfy.sh", "topic": "n"}}
+	for _, c := range []Channel{ntfy, open} {
+		if _, err := a.Add(c); err != nil {
+			t.Fatal(err)
+		}
 	}
 	a.Send(context.Background(), Message{Text: "x failed."})
 	if len(s.sent) != 2 {
@@ -166,7 +155,7 @@ func TestSendRecordsFailures(t *testing.T) {
 	}
 	// A test that goes through clears it.
 	s.fail = nil
-	if err := a.Test(context.Background(), "nix:Nix", nil); err != nil {
+	if err := a.Test(context.Background(), "app:Open", nil); err != nil {
 		t.Fatal(err)
 	}
 	if v := a.Channels()[1]; v.Error != "" {
@@ -176,7 +165,7 @@ func TestSendRecordsFailures(t *testing.T) {
 
 func TestTestADraft(t *testing.T) {
 	s := &fakeSender{}
-	a := New(newMemory(), nil, s)
+	a := New(newMemory(), s)
 	v, _ := a.Add(ntfy)
 	// Its secret, left empty, is the kept channel's.
 	draft := &Channel{ID: v.ID, Service: "ntfy", Fields: map[string]string{"server": "ntfy.sh", "topic": "new"}}
@@ -193,7 +182,7 @@ func TestTestADraft(t *testing.T) {
 }
 
 func TestEventsAreChecked(t *testing.T) {
-	a := New(newMemory(), nil, &fakeSender{})
+	a := New(newMemory(), &fakeSender{})
 	e := DefaultEvents
 	e.CPU.Above = 0
 	if err := a.SetEvents(e); !errors.Is(err, ErrEvents) {
@@ -235,7 +224,7 @@ func TestRedact(t *testing.T) {
 }
 
 func TestCustomShowsItsService(t *testing.T) {
-	a := New(newMemory(), nil, &fakeSender{})
+	a := New(newMemory(), &fakeSender{})
 	v, err := a.Add(Channel{Name: "Push", Service: "custom", Fields: map[string]string{"url": "pushover://shoutrrr:tok@user/"}})
 	if err != nil {
 		t.Fatal(err)

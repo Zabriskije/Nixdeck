@@ -3,7 +3,6 @@
 package alerts
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -66,7 +65,7 @@ func (c Channel) WithSecrets(read func(path string) (string, error)) (map[string
 	return fields, nil
 }
 
-// Kept is what the settings hold of the alerts: the channels in the user's order, what alerts,
+// Kept is what the settings hold of the alerts: the channels, by name, what alerts,
 // and the containers' units whose alerts are off, sorted.
 type Kept struct {
 	Channels []Channel
@@ -90,25 +89,18 @@ type Store interface {
 	Secret(path string) (string, error)
 }
 
-// Declared is a channel the configuration names: its Shoutrrr URL, which the app only reads.
-type Declared struct {
-	Name string
-	URL  string
-}
-
 // View is a channel as the API shows it: no secret, only which are set.
 type View struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
-	// Service is the form's service; empty for a declared channel, which has none.
-	Service     string            `json:"service,omitempty"`
+	// Service is the form's service.
+	Service     string            `json:"service"`
 	Label       string            `json:"label"`
 	Destination string            `json:"destination"`
 	Fields      map[string]string `json:"fields,omitempty"`
 	Secrets     []string          `json:"secrets,omitempty"`
 	// Locked are the secrets that come from a file of the user's, which the app does not change.
-	Locked   []string `json:"locked,omitempty"`
-	Declared bool     `json:"declared,omitempty"`
+	Locked []string `json:"locked,omitempty"`
 	// Error is why the last alert sent through it failed; empty once one goes through.
 	Error string `json:"error,omitempty"`
 }
@@ -180,7 +172,7 @@ func (e Events) valid() bool {
 		e.Restarts.Minutes >= 1 && e.Restarts.Minutes <= MaxMinutes
 }
 
-// ErrNoChannel: there is no channel with that ID, or it is declared and may not change.
+// ErrNoChannel: there is no channel with that ID.
 var ErrNoChannel = errors.New("no such channel")
 
 // Sender sends a message to a Shoutrrr URL.
@@ -218,12 +210,11 @@ type Failure struct {
 	Error string `json:"error"`
 }
 
-// Alerts sends to the channels its store keeps and to those declared.
+// Alerts sends to the channels its store keeps.
 type Alerts struct {
-	store    Store
-	declared []Declared
-	sender   Sender
-	mu       sync.Mutex
+	store  Store
+	sender Sender
+	mu     sync.Mutex
 	// failed holds, by channel ID, why its last send failed.
 	failed   map[string]failed
 	failures watch.Feed[Failure]
@@ -235,17 +226,13 @@ type failed struct {
 	of  string
 }
 
-// New sends through sender to the channels store keeps and to those declared.
-func New(store Store, declared []Declared, sender Sender) *Alerts {
-	declared = slices.Clone(declared)
-	slices.SortFunc(declared, func(x, y Declared) int {
-		return cmp.Or(strings.Compare(strings.ToLower(x.Name), strings.ToLower(y.Name)), strings.Compare(x.Name, y.Name))
-	})
-	return &Alerts{store: store, declared: declared, sender: sender, failed: map[string]failed{}}
+// New sends through sender to the channels store keeps.
+func New(store Store, sender Sender) *Alerts {
+	return &Alerts{store: store, sender: sender, failed: map[string]failed{}}
 }
 
-func declaredID(name string) string { return "nix:" + name }
-func keptID(name string) string     { return "app:" + name }
+// keptID is never a path's `.` or `..`, which a name may be: it goes in the API's URLs.
+func keptID(name string) string { return "app:" + name }
 
 // channels are the kept ones, with their IDs.
 func (a *Alerts) channels() []Channel {
@@ -266,16 +253,11 @@ func (a *Alerts) byID(id string) (Channel, bool) {
 	return list[i], true
 }
 
-// Channels lists the kept ones in the user's order, then the declared ones by name.
+// Channels lists them by name.
 func (a *Alerts) Channels() []View {
 	var views []View
 	for _, c := range a.channels() {
 		views = append(views, a.view(c))
-	}
-	for _, d := range a.declared {
-		label, dest := Describe(d.URL)
-		id := declaredID(d.Name)
-		views = append(views, View{ID: id, Name: d.Name, Label: label, Destination: dest, Declared: true, Error: a.failure(id, d.URL)})
 	}
 	return views
 }
@@ -298,7 +280,7 @@ func (a *Alerts) view(c Channel) View {
 	v := View{ID: c.ID, Name: c.Name, Service: c.Service, Label: s.Label, Fields: map[string]string{}, Error: a.failure(c.ID, c.print())}
 	switch {
 	case c.Service == "custom":
-		// Named as a declared URL is: by its own service.
+		// Named by the URL's own service.
 		if raw, err := a.store.Secret(c.Files["url"].Path); err == nil {
 			v.Label, v.Destination = Describe(raw)
 		}
@@ -383,11 +365,6 @@ func (a *Alerts) named(name, id string) error {
 	if strings.ContainsFunc(name, unicode.IsControl) {
 		return &FieldError{Field: "name", Msg: "Write it on one line."}
 	}
-	for _, d := range a.declared {
-		if strings.EqualFold(d.Name, name) {
-			return &FieldError{Field: "name", Msg: "A channel in the NixOS configuration already has this name."}
-		}
-	}
 	for _, c := range a.channels() {
 		if c.ID != id && strings.EqualFold(c.Name, name) {
 			return &FieldError{Field: "name", Msg: "Another channel already has this name."}
@@ -396,7 +373,7 @@ func (a *Alerts) named(name, id string) error {
 	return nil
 }
 
-// Add keeps a new channel, after the others.
+// Add keeps a new channel.
 func (a *Alerts) Add(c Channel) (View, error) {
 	c.Name = strings.TrimSpace(c.Name)
 	if err := a.named(c.Name, ""); err != nil {
@@ -480,7 +457,7 @@ func (a *Alerts) Test(ctx context.Context, id string, draft *Channel) error {
 	return err
 }
 
-// target is a channel to send to, declared or not: its URL, or why it has none.
+// target is a channel to send to: its URL, or why it has none.
 type target struct {
 	id, name, url string
 	err           error
@@ -490,9 +467,6 @@ type target struct {
 
 func (a *Alerts) targets() []target {
 	var out []target
-	for _, d := range a.declared {
-		out = append(out, target{id: declaredID(d.Name), name: d.Name, url: d.URL, of: d.URL})
-	}
 	for _, c := range a.channels() {
 		t := target{id: c.ID, name: c.Name, of: c.print()}
 		var fields map[string]string

@@ -37,6 +37,8 @@ class Session {
 	setup = $state(false);
 	/** Null until the server answers. */
 	signedIn = $state<boolean | null>(null);
+	/** The module's option that sets a declared password, when the server says. */
+	option = $state('');
 	/** Through the proxy: who signed in, and its page to sign out, when it has one. */
 	user = $state('');
 	logout = $state('');
@@ -53,12 +55,14 @@ class Session {
 				auth: Auth;
 				setup: boolean;
 				signedIn: boolean;
+				option?: string;
 				user?: string;
 				logout?: string;
 			} = take('session') ?? (await (await fetch('/api/session')).json());
 			this.auth = body.auth;
 			this.setup = body.setup;
 			this.signedIn = body.signedIn;
+			this.option = body.option ?? '';
 			this.user = body.user ?? '';
 			this.logout = body.logout ?? '';
 		} catch {

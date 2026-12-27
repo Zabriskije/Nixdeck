@@ -142,8 +142,7 @@ func TestSessionsExpireUnlessUsed(t *testing.T) {
 }
 
 func TestTimeout(t *testing.T) {
-	dir := t.TempDir()
-	g := newGate(t, "hunter2", dir)
+	g := newGate(t, "hunter2", "")
 	now := time.Unix(1_000_000, 0)
 	g.now = func() time.Time { return now }
 	token, s, _ := g.SignIn("hunter2", "", "")
@@ -151,15 +150,7 @@ func TestTimeout(t *testing.T) {
 	if g.Timeout() != DefaultTimeout {
 		t.Fatalf("default %q", g.Timeout())
 	}
-	if err := g.SetTimeout("2h"); err != ErrTimeout {
-		t.Fatalf("unknown timeout: %v", err)
-	}
-	if err := g.SetTimeout("1h"); err != nil {
-		t.Fatal(err)
-	}
-	if g := gateFor(t, g.password, dir); g.Timeout() != "1h" {
-		t.Fatalf("lost through a restart: %q", g.Timeout())
-	}
+	g.TimeoutOf = func() string { return "1h" }
 
 	_, release := g.Hold(context.Background(), s.ID)
 	now = now.Add(3 * time.Hour)
@@ -181,9 +172,7 @@ func TestTimeoutAccess(t *testing.T) {
 	g := newGate(t, "hunter2", "")
 	now := time.Unix(1_000_000, 0)
 	g.now = func() time.Time { return now }
-	if err := g.SetTimeout(TimeoutAccess); err != nil {
-		t.Fatal(err)
-	}
+	g.TimeoutOf = func() string { return TimeoutAccess }
 	if !g.CookieExpires(now).IsZero() {
 		t.Fatal("the cookie outlives the browser")
 	}
