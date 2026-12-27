@@ -80,7 +80,7 @@ func listPrunable(imgs Images) http.HandlerFunc {
 // engineSilent says which engine did not answer, when err does.
 func engineSilent(err error) string {
 	if e, ok := errors.AsType[*images.EngineError](err); ok {
-		return containers.EngineName(e.Kind) + " did not answer"
+		return containers.EngineName(e.ID) + " did not answer"
 	}
 	return "Docker or Podman did not answer"
 }

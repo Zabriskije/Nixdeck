@@ -20,6 +20,11 @@ func groups(root fs.FS) map[string]string {
 		}
 		name := d.Name()
 		switch {
+		case strings.HasPrefix(name, "user@") && strings.HasSuffix(name, ".service"):
+			// A user's own systemd: the containers of a rootless Podman are in its scopes.
+			return nil
+		case strings.HasSuffix(name, ".service") && strings.Contains(p, "/user@"):
+			// A service of a user is never the system's of the same name.
 		case strings.HasSuffix(name, ".slice"):
 			return nil
 		case strings.HasSuffix(name, ".service"), strings.HasSuffix(name, ".scope"):

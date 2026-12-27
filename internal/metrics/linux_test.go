@@ -360,3 +360,20 @@ func TestTemperature(t *testing.T) {
 		})
 	}
 }
+
+func TestLinuxFindsARootlessContainer(t *testing.T) {
+	const user = "sys/fs/cgroup/user.slice/user-1001.slice/user@1001.service/"
+	root := fstest.MapFS{
+		"sys/fs/cgroup/system.slice/podman-app.service/cgroup.procs": file("1\n"),
+		// The user's own service of the same name is not the system's.
+		user + "app.slice/podman-app.service/cgroup.procs":          file("2\n"),
+		user + "user.slice/libpod-abc.scope/container/cgroup.procs": file("3\n"),
+	}
+	got := groups(root)
+	if want := "sys/fs/cgroup/system.slice/podman-app.service"; got["podman-app.service"] != want {
+		t.Errorf("service in %q, want %q", got["podman-app.service"], want)
+	}
+	if want := user + "user.slice/libpod-abc.scope"; got["libpod-abc.scope"] != want {
+		t.Errorf("container in %q, want %q", got["libpod-abc.scope"], want)
+	}
+}

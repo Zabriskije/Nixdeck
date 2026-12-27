@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { EngineProblem } from './api.ts';
 import { enginesNotice, engineProblem, healthNotices, neededBy, unmanaged } from './reasons.ts';
 
 describe('unmanaged', () => {
@@ -37,7 +38,7 @@ describe('neededBy', () => {
 
 describe('engineProblem', () => {
 	it('says why an engine did not answer, and what to do', () => {
-		const p = { engine: 'docker', socket: '/run/docker.sock' } as const;
+		const p = { engine: 'docker', socket: '/run/docker.sock', units: [] as string[] } as const;
 		expect(engineProblem({ ...p, why: 'denied' })).toBe(
 			"`Docker` denied access to Sysdeck (`/run/docker.sock`): add Sysdeck's user to the `docker` group."
 		);
@@ -49,8 +50,30 @@ describe('engineProblem', () => {
 		);
 	});
 
+	it("says whose Podman it is, when a user's own", () => {
+		const p = {
+			engine: 'podman',
+			user: 'alice',
+			socket: '/run/sysdeck-podman/alice.sock',
+			units: ['podman-app.service']
+		} as const;
+		expect(engineProblem({ ...p, units: [...p.units], why: 'stopped' })).toBe(
+			"`alice`'s `Podman` is not running, so the containers' usage is missing."
+		);
+		expect(engineProblem({ ...p, units: [...p.units], why: 'denied' })).toBe(
+			"`alice`'s `Podman` denied access to Sysdeck (`/run/sysdeck-podman/alice.sock`): run `systemctl restart sysdeck-podman-alice.socket`."
+		);
+	});
+
 	it('keeps to the engines of the containers named', () => {
-		const problems = [{ engine: 'docker', socket: '/run/docker.sock', why: 'stopped' }] as const;
+		const problems = [
+			{
+				engine: 'docker',
+				socket: '/run/docker.sock',
+				why: 'stopped',
+				units: ['docker-caddy.service']
+			}
+		] satisfies EngineProblem[];
 		expect(enginesNotice([...problems])?.text).toContain('`Docker`');
 		expect(enginesNotice([...problems], ['docker-caddy.service'])?.text).toContain('`Docker`');
 		expect(enginesNotice([...problems], ['podman-web.service'])).toBeUndefined();

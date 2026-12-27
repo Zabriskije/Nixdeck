@@ -248,3 +248,46 @@ func TestEngineSaysAndRemovesItsBuildCache(t *testing.T) {
 		t.Errorf("freed %d, %v, want 40", freed, err)
 	}
 }
+
+func TestSystemGivesEachUserAnEngine(t *testing.T) {
+	engines := System(
+		[]string{"podman-web.service", "podman-app.service", "podman-db.service", "podman-bot.service"},
+		[]Rootless{
+			{Unit: "podman-app.service", User: "alice", Socket: "/run/a.sock"},
+			{Unit: "podman-db.service", User: "alice", Socket: "/run/a.sock"},
+			{Unit: "podman-bot.service", User: "bob", Socket: "/run/b.sock"},
+		},
+	)
+	got := map[string][]string{}
+	for _, e := range engines {
+		got[EngineID(e.Kind, e.User)+" "+e.Socket] = e.Units
+	}
+	want := map[string][]string{
+		"docker /run/docker.sock":        {},
+		"podman /run/podman/podman.sock": {"podman-web.service"},
+		"podman:alice /run/a.sock":       {"podman-app.service", "podman-db.service"},
+		"podman:bob /run/b.sock":         {"podman-bot.service"},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+}
+
+func TestListLeavesOutTheContainersOfOtherEngines(t *testing.T) {
+	e := NewEngine("podman", serve(t, map[string]string{
+		"/containers/json": `[{"Id":"1","Names":["/app"]},{"Id":"2","Names":["/web"]}]`,
+	}))
+	e.Units = []string{"podman-app.service"}
+	list, err := e.List(t.Context())
+	if err != nil || len(list) != 1 || list[0].Name != "app" {
+		t.Errorf("got %v, %v, want app alone", list, err)
+	}
+}
+
+func TestEngineNameSaysWhose(t *testing.T) {
+	for id, want := range map[string]string{"docker": "Docker", "podman": "Podman", "podman:alice": "`alice`'s Podman"} {
+		if got := EngineName(id); got != want {
+			t.Errorf("%s: got %q, want %q", id, got, want)
+		}
+	}
+}

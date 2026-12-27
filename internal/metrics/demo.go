@@ -2,7 +2,9 @@ package metrics
 
 import (
 	"context"
+	"maps"
 	"math/rand/v2"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -136,12 +138,20 @@ func (d *Demo) Sample(ctx context.Context) (Sample, error) {
 			s.Units[name] = u
 		}
 	}
+	// The stopped ones too: they have no numbers either way.
+	units := slices.Collect(maps.Keys(s.Unmeasured))
+	for name := range s.States {
+		if strings.HasPrefix(name, "docker-") {
+			units = append(units, name)
+		}
+	}
+	slices.Sort(units)
 	for name, h := range d.sample.Health {
 		if !strings.HasPrefix(name, "docker-") {
 			s.Health[name] = h
 		}
 	}
-	p := containers.Problem{Engine: "docker", Socket: "/run/docker.sock", Why: d.silent}
+	p := containers.Problem{Engine: "docker", Socket: "/run/docker.sock", Units: units, Why: d.silent}
 	if d.silent == "failed" {
 		p.Error = "unexpected EOF"
 	}

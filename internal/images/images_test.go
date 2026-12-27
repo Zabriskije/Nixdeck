@@ -205,7 +205,7 @@ func TestCheckFindsNewerImages(t *testing.T) {
 		"podman-other.service": "caddy:2",
 	}
 	login := containers.Login{Server: "ghcr.io", Username: "me", Password: "token"}
-	m := New(ctx, map[string]Engine{"docker": e}, r, &units{}, images, []string{"docker-built.service"}, []containers.Login{login}, time.Hour)
+	m := New(ctx, map[string]Engine{"docker": e}, r, &units{}, images, nil, []string{"docker-built.service"}, []containers.Login{login}, time.Hour)
 	u := until(t, m.Watch(ctx), checked)
 
 	want := []string{"docker-db.service", "docker-proxy.service", "docker-web.service"}
@@ -285,7 +285,7 @@ func TestUpdatePullsRestartsAndRemovesTheOldImage(t *testing.T) {
 		{Name: "docker-db.service", ActiveState: "inactive"},
 	}}
 	images := map[string]string{"docker-web.service": "caddy:2", "docker-db.service": "postgres:16"}
-	m := New(ctx, map[string]Engine{"docker": e}, r, sd, images, nil, nil, time.Hour)
+	m := New(ctx, map[string]Engine{"docker": e}, r, sd, images, nil, nil, nil, time.Hour)
 	m.retry = time.Millisecond
 	w := m.Watch(ctx)
 	until(t, w, checked)
@@ -332,7 +332,7 @@ func TestPrunableKeepsWhatAContainerNeeds(t *testing.T) {
 	}
 	// grafana is stopped: its container is gone, but the configuration names its image.
 	images := map[string]string{"docker-grafana.service": "grafana:11"}
-	m := New(ctx, map[string]Engine{"docker": e}, &remote{}, &units{}, images, nil, nil, time.Hour)
+	m := New(ctx, map[string]Engine{"docker": e}, &remote{}, &units{}, images, nil, nil, nil, time.Hour)
 
 	list, err := m.Prunable(ctx)
 	if err != nil {
@@ -342,12 +342,12 @@ func TestPrunableKeepsWhatAContainerNeeds(t *testing.T) {
 	for _, p := range list {
 		ids = append(ids, p.ID)
 	}
-	if want := []string{"old", "big", "small"}; !slices.Equal(ids, want) {
+	if want := []string{"docker/old", "docker/big", "docker/small"}; !slices.Equal(ids, want) {
 		t.Errorf("prunable %v, want %v: named first, then the largest", ids, want)
 	}
 
 	// Asked for one in use since, and an unknown one: only what is still prunable goes.
-	freed, err := m.Prune(ctx, []string{"old", "running", "nope"})
+	freed, err := m.Prune(ctx, []string{"docker/old", "docker/running", "nope"})
 	if want := "`caddy:2` was not removed: it is still in use"; err == nil || err.Error() != want {
 		t.Errorf("said %v, want %q", err, want)
 	}
@@ -356,7 +356,7 @@ func TestPrunableKeepsWhatAContainerNeeds(t *testing.T) {
 	}
 
 	e.broken = map[string]error{"big": errors.New("broken"), "small": errors.New("broken")}
-	_, err = m.Prune(ctx, []string{"big", "small"})
+	_, err = m.Prune(ctx, []string{"docker/big", "docker/small"})
 	if want := "Could not remove 2 untagged images: Docker did not answer"; err == nil || err.Error() != want {
 		t.Errorf("said %v, want %q", err, want)
 	}
@@ -364,7 +364,7 @@ func TestPrunableKeepsWhatAContainerNeeds(t *testing.T) {
 	// One built on another: both go, whichever is first.
 	e.broken, e.removed = nil, nil
 	e.base = map[string]string{"big": "small"}
-	if _, err = m.Prune(ctx, []string{"big", "small"}); err != nil || !slices.Equal(e.removedIDs(), []string{"small", "big"}) {
+	if _, err = m.Prune(ctx, []string{"docker/big", "docker/small"}); err != nil || !slices.Equal(e.removedIDs(), []string{"small", "big"}) {
 		t.Errorf("removed %v, %v, want small then big", e.removedIDs(), err)
 	}
 }
@@ -372,7 +372,7 @@ func TestPrunableKeepsWhatAContainerNeeds(t *testing.T) {
 func TestPruneTakesTheBuildCacheWhenToldTo(t *testing.T) {
 	ctx := t.Context()
 	e := &engine{all: []containers.Image{{ID: "old", Size: 30}}, cache: 100}
-	m := New(ctx, map[string]Engine{"docker": e}, &remote{}, &units{}, nil, nil, nil, time.Hour)
+	m := New(ctx, map[string]Engine{"docker": e}, &remote{}, &units{}, nil, nil, nil, nil, time.Hour)
 	prunable := func() (ids []string) {
 		list, err := m.Prunable(ctx)
 		if err != nil {
@@ -385,7 +385,7 @@ func TestPruneTakesTheBuildCacheWhenToldTo(t *testing.T) {
 	}
 	const cache = "build-cache:docker"
 
-	if got := prunable(); !slices.Equal(got, []string{"old"}) {
+	if got := prunable(); !slices.Equal(got, []string{"docker/old"}) {
 		t.Errorf("prunable %v, want the image alone until told to", got)
 	}
 	if freed, err := m.Prune(ctx, []string{cache}); freed != 0 || err != nil || e.cache != 100 {
@@ -393,7 +393,7 @@ func TestPruneTakesTheBuildCacheWhenToldTo(t *testing.T) {
 	}
 
 	m.PruneBuildCache(true)
-	if got := prunable(); !slices.Equal(got, []string{"old", cache}) {
+	if got := prunable(); !slices.Equal(got, []string{"docker/old", cache}) {
 		t.Errorf("prunable %v, want the image, then the cache", got)
 	}
 	e.broken = map[string]error{"cache": errors.New("broken")}
@@ -401,16 +401,16 @@ func TestPruneTakesTheBuildCacheWhenToldTo(t *testing.T) {
 		t.Errorf("said %v, want the build cache named", err)
 	}
 	e.broken = nil
-	if freed, err := m.Prune(ctx, []string{"old", cache}); freed != 130 || err != nil {
+	if freed, err := m.Prune(ctx, []string{"docker/old", cache}); freed != 130 || err != nil {
 		t.Errorf("freed %d, %v, want 130", freed, err)
 	}
 
 	// Empty, there is nothing to name; unknown, the images are still listed.
-	if got := prunable(); !slices.Equal(got, []string{"old"}) {
+	if got := prunable(); !slices.Equal(got, []string{"docker/old"}) {
 		t.Errorf("prunable %v, want no empty cache", got)
 	}
 	e.cache, e.cacheErr = 100, errors.New("no answer")
-	if got := prunable(); !slices.Equal(got, []string{"old"}) {
+	if got := prunable(); !slices.Equal(got, []string{"docker/old"}) {
 		t.Errorf("prunable %v, want the images without the cache", got)
 	}
 }
@@ -438,7 +438,7 @@ func TestUpdateKeepsTheOldImageWhenToldTo(t *testing.T) {
 	}
 	r := &remote{digest: map[string]string{"docker.io/library/caddy": "sha256:new"}}
 	sd := &units{list: []systemd.Unit{{Name: "docker-web.service", ActiveState: "active"}}}
-	m := New(ctx, map[string]Engine{"docker": e}, r, sd, map[string]string{"docker-web.service": "caddy:2"}, nil, nil, time.Hour)
+	m := New(ctx, map[string]Engine{"docker": e}, r, sd, map[string]string{"docker-web.service": "caddy:2"}, nil, nil, nil, time.Hour)
 	m.retry = time.Millisecond
 	m.KeepReplaced(true)
 	w := m.Watch(ctx)
@@ -457,13 +457,13 @@ func TestPruneWaitsForTheUpdates(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	e := &engine{all: []containers.Image{{ID: "old", Size: 1}}}
-	m := New(ctx, map[string]Engine{"docker": e}, &remote{}, &units{}, nil, nil, nil, time.Hour)
+	m := New(ctx, map[string]Engine{"docker": e}, &remote{}, &units{}, nil, nil, nil, nil, time.Hour)
 
 	// An update runs: what it pulled is in no container until its restart.
 	m.work.RLock()
 	done := make(chan struct{})
 	go func() {
-		_, _ = m.Prune(ctx, []string{"old"})
+		_, _ = m.Prune(ctx, []string{"docker/old"})
 		close(done)
 	}()
 	select {
@@ -473,4 +473,55 @@ func TestPruneWaitsForTheUpdates(t *testing.T) {
 	}
 	m.work.RUnlock()
 	<-done
+}
+
+// The machine's Podman and alice's have the same images, each its own.
+func TestEachContainerGoesToItsOwnEngine(t *testing.T) {
+	ctx := t.Context()
+	old := containers.LocalImage{ID: "old", Digests: []string{"caddy@sha256:old"}}
+	cur := containers.LocalImage{ID: "new", Digests: []string{"caddy@sha256:new"}}
+	spare := containers.Image{ID: "spare", Tags: []string{"nginx:1"}, Size: 5}
+	root := &engine{byName: map[string]containers.LocalImage{"caddy:2": cur}, all: []containers.Image{{ID: "new"}, spare}}
+	alice := &engine{
+		byName: map[string]containers.LocalImage{"caddy:2": old},
+		pulls:  map[string]containers.LocalImage{"caddy:2": cur},
+		all:    []containers.Image{{ID: "old"}, spare},
+	}
+	r := &remote{digest: map[string]string{"docker.io/library/caddy": "sha256:new"}}
+	m := New(ctx, map[string]Engine{"podman": root, "podman:alice": alice}, r, &units{},
+		map[string]string{"podman-web.service": "caddy:2", "podman-app.service": "caddy:2"},
+		map[string]string{"podman-app.service": "podman:alice"}, nil, nil, time.Hour)
+	m.KeepReplaced(true)
+	w := m.Watch(ctx)
+	u := until(t, w, checked)
+	if _, ok := u.Units["podman-app.service"]; !ok || len(u.Units) != 1 {
+		t.Fatalf("updates %v, want alice's container's alone", u.Units)
+	}
+
+	list, err := m.Prunable(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ids []string
+	for _, p := range list {
+		ids = append(ids, p.ID)
+	}
+	slices.Sort(ids)
+	if want := []string{"podman/spare", "podman:alice/spare"}; !slices.Equal(ids, want) {
+		t.Fatalf("prunable %v, want %v", ids, want)
+	}
+	if _, err := m.Prune(ctx, []string{"podman:alice/spare"}); err != nil {
+		t.Fatal(err)
+	}
+	if len(root.removedIDs()) != 0 || !slices.Equal(alice.removedIDs(), []string{"spare"}) {
+		t.Errorf("removed %v of root's and %v of alice's, want only alice's spare", root.removedIDs(), alice.removedIDs())
+	}
+
+	if err := m.Update("podman-app.service"); err != nil {
+		t.Fatal(err)
+	}
+	until(t, w, func(u Updates) bool { return len(u.Units) == 0 })
+	if len(root.pulled) != 0 || len(alice.pulled) != 1 {
+		t.Errorf("root pulled %v, alice %v, want alice alone", root.pulled, alice.pulled)
+	}
 }

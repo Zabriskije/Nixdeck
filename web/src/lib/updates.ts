@@ -65,7 +65,9 @@ const named = 5;
 export function pruneText(list: Prunable[] | string): string {
 	if (typeof list === 'string') return because('Could not list the images', list);
 	if (!list.length) return 'Nothing to clean up: every image is in use.';
-	const names = list.flatMap((p) => (p.name ? [code(p.name)] : []));
+	const names = list.flatMap((p) =>
+		p.name ? [p.user ? `${code(p.name)} of ${code(p.user)}` : code(p.name)] : []
+	);
 	const cache = list.some((p) => p.buildCache);
 	const untagged = list.filter((p) => !p.name && !p.buildCache).length;
 	const parts = names.slice(0, named);

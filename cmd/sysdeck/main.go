@@ -70,6 +70,7 @@ func main() {
 	units := flag.String("containers", "", "containers to manage: docker-caddy.service,...")
 	needs := flag.String("needs", "", "containers each one depends on: docker-app.service=docker-db.service+docker-redis.service,...")
 	imageList := flag.String("images", "", "image of each container: docker-caddy.service=caddy:2,...")
+	rootless := flag.String("rootless", "", "containers a user's own Podman runs: podman-app.service=user=socket,...")
 	built := flag.String("built", "", "containers whose image is built by Nix")
 	logins := flag.String("logins", "", "private registry logins: ghcr.io=user=password-file,...")
 	settingsFile := flag.String("settings", "", "file with the settings set in the configuration")
@@ -146,10 +147,15 @@ func main() {
 		slog.Error(meta.Name+" stopped", "error", err)
 		os.Exit(1)
 	}
+	rootlessUnits, err := parseRootless(*rootless)
+	if err != nil {
+		slog.Error(meta.Name+" stopped", "error", err)
+		os.Exit(1)
+	}
 	cfg := config{
 		listen: *listen, demo: *demo, demoEngine: *demoEngine,
 		units: list(*units), groups: list(*groups), needs: parseNeeds(*needs),
-		images: parseImages(*imageList), built: list(*built), logins: registryLogins, settings: *settingsFile,
+		images: parseImages(*imageList), rootless: rootlessUnits, built: list(*built), logins: registryLogins, settings: *settingsFile,
 		flake: *flake, stacksDir: *stacksDir, files: *files, stateDir: *stateDir,
 		compose: compose.Options{DataDir: *dataDir, Backend: *backend},
 		pciIDs:  *pciIDs,
@@ -173,6 +179,7 @@ type config struct {
 	units, groups           []string
 	needs                   map[string][]string
 	images                  map[string]string
+	rootless                []containers.Rootless
 	built                   []string
 	logins                  []containers.Login
 	settings                string
@@ -192,6 +199,22 @@ func parseImages(s string) map[string]string {
 		}
 	}
 	return images
+}
+
+// parseRootless reads -rootless: unit=user=socket, comma separated.
+func parseRootless(s string) ([]containers.Rootless, error) {
+	var out []containers.Rootless
+	for entry := range strings.SplitSeq(s, ",") {
+		if entry == "" {
+			continue
+		}
+		parts := strings.SplitN(entry, "=", 3)
+		if len(parts) != 3 || slices.Contains(parts, "") {
+			return nil, fmt.Errorf("-rootless: %q is not unit=user=socket", entry)
+		}
+		out = append(out, containers.Rootless{Unit: parts[0], User: parts[1], Socket: parts[2]})
+	}
+	return out, nil
 }
 
 // parseLogins reads -logins: registry=user=file, comma separated, each password read from its file.
@@ -322,8 +345,18 @@ func run(cfg config, gate *auth.Gate, proxies server.Proxies, proxyAuth *server.
 			folder = dir.Path()
 			nix = server.Nix{Files: dir, Folder: dir, Check: nixos.Parser{}, Rebuild: nixos.NewRebuild(bus), Compose: cfg.compose}
 		}
-		engines := containers.System()
-		src := metrics.NewLinux(os.DirFS("/"), cfg.pciIDs, units, engines)
+		var listers containers.Engines
+		byID, owners := map[string]images.Engine{}, map[string]string{}
+		for _, e := range containers.System(cfg.units, cfg.rootless) {
+			id := containers.EngineID(e.Kind, e.User)
+			listers, byID[id] = append(listers, e), e
+			if e.User != "" {
+				for _, u := range e.Units {
+					owners[u] = id
+				}
+			}
+		}
+		src := metrics.NewLinux(os.DirFS("/"), cfg.pciIDs, units, listers)
 		var past []metrics.Point
 		if cfg.stateDir != "" {
 			past = metrics.Restore(cfg.stateDir, pace.Span)
@@ -336,13 +369,7 @@ func run(cfg config, gate *auth.Gate, proxies server.Proxies, proxyAuth *server.
 				}
 			}()
 		}
-		byKind := map[string]images.Engine{}
-		for _, e := range engines {
-			if e, ok := e.(*containers.Engine); ok {
-				byKind[e.Kind] = e
-			}
-		}
-		runner = images.New(ctx, byKind, images.NewDistribution(), bus, cfg.images, cfg.built, cfg.logins, checkEvery)
+		runner = images.New(ctx, byID, images.NewDistribution(), bus, cfg.images, owners, cfg.built, cfg.logins, checkEvery)
 	}
 	st, err := openSettings(ctx, cfg, units, folder)
 	if err != nil {

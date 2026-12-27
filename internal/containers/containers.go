@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 )
@@ -57,8 +58,12 @@ type Lister interface {
 // Engine is one engine's socket, speaking the Docker API (Podman serves it too).
 type Engine struct {
 	// Kind is the engine's name as oci-containers writes it in the service: docker or podman.
-	Kind   string
+	Kind string
+	// User is whose engine it is, for a rootless Podman; empty for the machine's.
+	User   string
 	Socket string
+	// Units are the services whose containers it runs, the only ones it lists; nil: any.
+	Units  []string
 	client *http.Client
 	// long is client without its time limit, for a pull, which takes as long as the download.
 	long *http.Client
@@ -84,7 +89,7 @@ func NewEngine(kind, path string) *Engine {
 func (e *Engine) List(ctx context.Context) ([]Container, error) {
 	list, err := e.list(ctx)
 	if err != nil {
-		return nil, &Error{Engine: e.Kind, Socket: e.Socket, Err: err}
+		return nil, &Error{Engine: e.Kind, User: e.User, Socket: e.Socket, Units: e.Units, Err: err}
 	}
 	return list, nil
 }
@@ -111,6 +116,10 @@ func (e *Engine) list(ctx context.Context) ([]Container, error) {
 			Name:        name,
 			Unit:        e.Kind + "-" + name + ".service",
 			HostNetwork: c.HostConfig.NetworkMode == "host",
+		}
+		// Another engine may run a container of the same name by hand.
+		if e.Units != nil && !slices.Contains(e.Units, ctr.Unit) {
+			continue
 		}
 		e.inspect(ctx, &ctr)
 		out = append(out, ctr)
@@ -250,25 +259,39 @@ type httpError struct {
 
 func (e *httpError) Error() string { return strings.TrimSpace(e.text) }
 
-// EngineName is the engine kind (docker or podman) as the user reads it.
-func EngineName(kind string) string {
-	if kind == "podman" {
-		return "Podman"
+// EngineID tells an engine from the others: its kind (docker or podman), with its user after a colon
+// when it is a user's own.
+func EngineID(kind, user string) string {
+	if user == "" {
+		return kind
 	}
-	return "Docker"
+	return kind + ":" + user
 }
 
-// Reason is why the engine kind refused, in its own words on one line, for the user: err itself is
+// EngineName is the engine id (EngineID) as the user reads it.
+func EngineName(id string) string {
+	kind, user, _ := strings.Cut(id, ":")
+	name := "Docker"
+	if kind == "podman" {
+		name = "Podman"
+	}
+	if user != "" {
+		return "`" + user + "`'s " + name
+	}
+	return name
+}
+
+// Reason is why the engine id (EngineID) refused, in its own words on one line, for the user: err itself is
 // for the log.
-func Reason(kind string, err error) string {
+func Reason(id string, err error) string {
 	h, ok := errors.AsType[*httpError](err)
 	if !ok {
-		return EngineName(kind) + " did not answer"
+		return EngineName(id) + " did not answer"
 	}
 	if words := strings.Join(strings.Fields(h.message), " "); words != "" {
 		return words
 	}
-	return fmt.Sprintf("%s answered with error %d", EngineName(kind), h.status)
+	return fmt.Sprintf("%s answered with error %d", EngineName(id), h.status)
 }
 
 // statusOf is the HTTP status err carries, or 0.
@@ -282,8 +305,10 @@ func statusOf(err error) int {
 
 // Error is an engine that did not answer.
 type Error struct {
-	Engine, Socket string
-	Err            error
+	Engine, User, Socket string
+	// Units are the services whose containers it runs.
+	Units []string
+	Err   error
 }
 
 func (e *Error) Error() string { return e.Engine + " (" + e.Socket + "): " + e.Err.Error() }
@@ -292,7 +317,11 @@ func (e *Error) Unwrap() error { return e.Err }
 // Problem is an engine that is there but did not answer, as the front end says it.
 type Problem struct {
 	Engine string `json:"engine"`
+	// User is whose engine it is, for a rootless Podman.
+	User   string `json:"user,omitempty"`
 	Socket string `json:"socket"`
+	// Units are the services whose containers it runs, whose numbers are missing.
+	Units []string `json:"units"`
 	// Why is "denied" (no right to its socket), "stopped" (nothing answers on it) or "failed",
 	// with Error.
 	Why   string `json:"why"`
@@ -314,7 +343,7 @@ func Problems(err error) []Problem {
 		if !errors.As(err, &e) {
 			return
 		}
-		p := Problem{Engine: e.Engine, Socket: e.Socket}
+		p := Problem{Engine: e.Engine, User: e.User, Socket: e.Socket, Units: append([]string{}, e.Units...)}
 		switch {
 		case errors.Is(e.Err, syscall.EACCES), errors.Is(e.Err, syscall.EPERM):
 			p.Why = "denied"
@@ -334,29 +363,55 @@ func Problems(err error) []Problem {
 // Engines lists the containers of several engines together.
 type Engines []Lister
 
-// System is the machine-wide sockets NixOS makes: Docker's, and Podman's (its group podman).
-func System() Engines {
-	return Engines{
-		NewEngine("docker", "/run/docker.sock"),
-		NewEngine("podman", "/run/podman/podman.sock"),
-	}
+// Rootless is a container a user's own Podman runs: its service, the user, and the socket the module
+// makes for that Podman.
+type Rootless struct {
+	Unit, User, Socket string
 }
 
-// List joins every engine's containers. An engine whose socket is not there is not installed and
-// left out; one that fails is left out too, and its error returned with the others' containers.
-func (es Engines) List(ctx context.Context) ([]Container, error) {
-	var all []Container
-	var errs []error
-	for _, e := range es {
-		list, err := e.List(ctx)
-		if errors.Is(err, syscall.ENOENT) {
-			continue
+// System is the engines of units: those of the machine-wide sockets NixOS makes, Docker's and
+// Podman's (its group podman), and one for each user rootless names.
+func System(units []string, rootless []Rootless) []*Engine {
+	docker, podman := NewEngine("docker", "/run/docker.sock"), NewEngine("podman", "/run/podman/podman.sock")
+	docker.Units, podman.Units = []string{}, []string{}
+	engines := []*Engine{docker, podman}
+	owned := map[string]bool{}
+	for _, r := range rootless {
+		owned[r.Unit] = true
+		i := slices.IndexFunc(engines, func(e *Engine) bool { return e.User == r.User })
+		if i < 0 {
+			e := NewEngine("podman", r.Socket)
+			e.User = r.User
+			i, engines = len(engines), append(engines, e)
 		}
-		if err != nil {
-			errs = append(errs, err)
-			continue
-		}
-		all = append(all, list...)
+		engines[i].Units = append(engines[i].Units, r.Unit)
 	}
-	return all, errors.Join(errs...)
+	for _, u := range units {
+		switch {
+		case owned[u]:
+		case strings.HasPrefix(u, "docker-"):
+			docker.Units = append(docker.Units, u)
+		case strings.HasPrefix(u, "podman-"):
+			podman.Units = append(podman.Units, u)
+		}
+	}
+	return engines
+}
+
+// List joins every engine's containers, asked at once. An engine whose socket is not there is not
+// installed and left out; one that fails is left out too, and its error returned with the others'
+// containers.
+func (es Engines) List(ctx context.Context) ([]Container, error) {
+	lists, failed := make([][]Container, len(es)), make([]error, len(es))
+	var wg sync.WaitGroup
+	for i, e := range es {
+		wg.Go(func() { lists[i], failed[i] = e.List(ctx) })
+	}
+	wg.Wait()
+	for i, err := range failed {
+		if errors.Is(err, syscall.ENOENT) {
+			failed[i] = nil
+		}
+	}
+	return slices.Concat(lists...), errors.Join(failed...)
 }

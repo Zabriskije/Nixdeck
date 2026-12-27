@@ -47,9 +47,12 @@ export const ownStart =
 const engineNames = { docker: 'Docker', podman: 'Podman' };
 
 export function engineProblem(p: EngineProblem): string {
-	const name = code(engineNames[p.engine]);
+	const engine = code(engineNames[p.engine]);
+	const name = p.user ? `${code(p.user)}'s ${engine}` : engine;
 	switch (p.why) {
 		case 'denied':
+			if (p.user)
+				return `${name} denied access to Sysdeck (${code(p.socket)}): run ${code(`systemctl restart sysdeck-podman-${p.user}.socket`)}.`;
 			return `${name} denied access to Sysdeck (${code(p.socket)}): add Sysdeck's user to the ${code(p.engine)} group.`;
 		case 'stopped':
 			return `${name} is not running, so the containers' usage is missing.`;
@@ -60,7 +63,7 @@ export function engineProblem(p: EngineProblem): string {
 
 /** The engines that did not answer; with units, only those running them (by service name). */
 export const enginesOf = (problems: EngineProblem[] = [], units?: string[]): EngineProblem[] =>
-	problems.filter((p) => !units || units.some((u) => u.startsWith(`${p.engine}-`)));
+	problems.filter((p) => !units || units.some((u) => p.units.includes(u)));
 
 /** What the engines that did not answer leave out; with units, only for theirs. */
 export function enginesNotice(

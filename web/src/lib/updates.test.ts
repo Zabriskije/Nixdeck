@@ -76,6 +76,13 @@ describe('pruneText', () => {
 		);
 	});
 
+	it("says whose image it is, when in a user's own Podman", () => {
+		const spare = image('nginx:1.25', 1);
+		expect(pruneText([spare, { ...spare, user: 'alice' }])).toBe(
+			'This deletes `nginx:1.25` and `nginx:1.25` of `alice`, freeing up to 2.00 MB.'
+		);
+	});
+
 	it('names the build cache last', () => {
 		const cache = { id: 'build-cache:docker', engine: 'docker', size: 50 << 20, buildCache: true };
 		expect(pruneText([image('nginx:1.25', 100), image(undefined, 30), cache])).toBe(

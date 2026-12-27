@@ -22,6 +22,16 @@ let
   built = map (name: "${oci.backend}-${name}.service") (
     lib.attrNames (lib.filterAttrs (_: c: c.imageFile != null || (c.imageStream or null) != null) oci.containers)
   );
+  # The containers a user's own Podman runs (`podman.user`), by name, and those users. A machine's Docker
+  # has none.
+  rootless = lib.filterAttrs (_: user: user != "root") (
+    lib.mapAttrs (_: c: if oci.backend == "podman" then c.podman.user or "root" else "root") oci.containers
+  );
+  rootlessUsers = lib.unique (lib.attrValues rootless);
+  # A socket of the system for each one's Podman: the user's own is in a folder only they may open, and
+  # there only while their systemd runs.
+  podmanOf = user: "sysdeck-podman-${user}";
+  podmanSocket = user: "/run/sysdeck-podman/${user}.sock";
   # The registries' logins the containers declare, one per registry, each password passed to the
   # app as a credential: registry=user=file.
   logins = lib.imap0 (i: l: l // { credential = "registry-${toString i}"; }) (
@@ -473,6 +483,25 @@ in
       (lib.toInt (lib.head port))
     ];
 
+    # Podman starts, as the user, when the app asks, and ends by itself when it no longer does.
+    users.groups = lib.mkIf (rootless != { }) { sysdeck-podman = { }; };
+    # Their systemd runs without a sign-in: only there does Podman count each container on its own.
+    users.users = lib.genAttrs rootlessUsers (_: { linger = lib.mkDefault true; });
+    systemd.sockets = lib.listToAttrs (
+      map (
+        user:
+        lib.nameValuePair (podmanOf user) {
+          description = "Podman of ${user}, for Sysdeck";
+          wantedBy = [ "sockets.target" ];
+          listenStreams = [ (podmanSocket user) ];
+          socketConfig = {
+            SocketMode = "0660";
+            SocketGroup = "sysdeck-podman";
+          };
+        }
+      ) rootlessUsers
+    );
+
     # Start, stop and restart the containers' services, and start the rebuild, nothing more.
     security.polkit.enable = true;
     security.polkit.extraConfig = ''
@@ -511,6 +540,10 @@ in
                 (lib.concatStringsSep "," needs)
                 "-images"
                 (lib.concatStringsSep "," images)
+                "-rootless"
+                (lib.concatStringsSep "," (
+                  lib.mapAttrsToList (name: user: "${oci.backend}-${name}.service=${user}=${podmanSocket user}") rootless
+                ))
                 "-built"
                 (lib.concatStringsSep "," built)
                 "-logins"
@@ -577,11 +610,49 @@ in
               "systemd-journal"
             ]
             ++ lib.optional config.virtualisation.docker.enable "docker"
-            ++ lib.optional config.virtualisation.podman.enable "podman";
+            ++ lib.optional config.virtualisation.podman.enable "podman"
+            ++ lib.optional (rootless != { }) "sysdeck-podman";
             Restart = "on-failure";
           };
         };
       }
+
+      (lib.listToAttrs (
+        map (
+          user:
+          lib.nameValuePair (podmanOf user) {
+            description = "Podman of ${user}, for Sysdeck";
+            # newuidmap, which gives the containers their users.
+            path = [ "/run/wrappers" ];
+            # For the images it pulls.
+            environment = config.networking.proxy.envVars;
+            serviceConfig = {
+              Type = "exec";
+              User = user;
+              Delegate = true;
+              # What it leaves running holds the user's namespace, which the containers share.
+              KillMode = "process";
+              ExecStart = "${lib.getExe config.virtualisation.podman.package} system service";
+            };
+          }
+        ) rootlessUsers
+      ))
+
+      # Stopped before their user's systemd, whose folder Podman needs to clean up: else they fail as
+      # the machine shuts down. Only a declared uid is known here.
+      (lib.concatMapAttrs (
+        name: user:
+        let
+          u = config.users.users.${user};
+          manager = [ "user@${toString u.uid}.service" ];
+        in
+        lib.optionalAttrs (u.linger == true && u.uid != null) {
+          "${oci.backend}-${name}" = {
+            wants = manager;
+            after = manager;
+          };
+        }
+      ) rootless)
 
       # The rebuild, which the app may start: what `nixos-rebuild switch` by hand does, as root.
       (lib.mkIf manages {

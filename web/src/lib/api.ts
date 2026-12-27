@@ -168,7 +168,11 @@ export type Health = {
 /** An engine that did not answer: no right to its socket, nothing answering on it, or else. */
 export type EngineProblem = {
 	engine: 'docker' | 'podman';
+	/** Whose engine it is, for a rootless Podman. */
+	user?: string;
 	socket: string;
+	/** The services whose containers it runs. */
+	units: string[];
 	why: 'denied' | 'stopped' | 'failed';
 	error?: string;
 };
@@ -224,6 +228,8 @@ export type Updates = {
 export type Prunable = {
 	id: string;
 	engine: string;
+	/** Whose engine it is, for a rootless Podman. */
+	user?: string;
 	name?: string;
 	size: number;
 	buildCache?: boolean;

@@ -43,6 +43,7 @@
         auth = pkgs.testers.runNixOSTest (import ./nix/tests/auth.nix self);
         bus = pkgs.testers.runNixOSTest (import ./nix/tests/bus.nix self);
         metrics = pkgs.testers.runNixOSTest (import ./nix/tests/metrics.nix self);
+        rootless = pkgs.testers.runNixOSTest (import ./nix/tests/rootless.nix self);
         files = pkgs.testers.runNixOSTest (import ./nix/tests/files.nix self);
         compose = pkgs.testers.runNixOSTest (import ./nix/tests/compose.nix self);
       });

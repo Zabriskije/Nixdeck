@@ -156,6 +156,12 @@ func (l *Linux) step(ctx context.Context, now time.Time) (Sample, error) {
 		sys.Net = rate(snap.net, prev.net, elapsed)
 	}
 
+	silent := map[string]bool{}
+	for _, e := range s.Engines {
+		for _, u := range e.Units {
+			silent[u] = true
+		}
+	}
 	s.Containers.Total = len(units)
 	for _, u := range units {
 		if u.ActiveState != "active" {
@@ -166,7 +172,7 @@ func (l *Linux) step(ctx context.Context, now time.Time) (Sample, error) {
 		s.describe(u.Name, byUnit[u.Name])
 		t, memory, ok := l.read(u, cgroups, byUnit)
 		if !ok {
-			if enginesErr != nil {
+			if silent[u.Name] {
 				s.Unmeasured[u.Name] = "engine"
 			} else {
 				s.Unmeasured[u.Name] = "unknown"

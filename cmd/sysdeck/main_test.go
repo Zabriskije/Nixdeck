@@ -81,3 +81,14 @@ func TestListenOn(t *testing.T) {
 		})
 	}
 }
+
+func TestParseRootless(t *testing.T) {
+	got, err := parseRootless("podman-app.service=alice=/run/a.sock,")
+	want := []containers.Rootless{{Unit: "podman-app.service", User: "alice", Socket: "/run/a.sock"}}
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("got %v, %v, want %v", got, err, want)
+	}
+	if _, err := parseRootless("podman-app.service=alice"); err == nil {
+		t.Error("no error without a socket")
+	}
+}

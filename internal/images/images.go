@@ -56,13 +56,21 @@ type Updates struct {
 // Prunable is an image no container needs: Name is its first tag, empty for one left without. With
 // BuildCache it is an engine's build cache instead.
 type Prunable struct {
+	// ID is its own among all the engines': two may have the same image.
 	ID     string `json:"id"`
 	Engine string `json:"engine"`
-	Name   string `json:"name,omitempty"`
-	Size   int64  `json:"size"`
+	// User is whose engine it is, for a rootless Podman.
+	User string `json:"user,omitempty"`
+	Name string `json:"name,omitempty"`
+	Size int64  `json:"size"`
 
 	BuildCache bool `json:"buildCache,omitempty"`
+
+	// image is the engine's own ID for it.
+	image string
 }
+
+func (p Prunable) engineID() string { return containers.EngineID(p.Engine, p.User) }
 
 func buildCache(engine string, size int64) Prunable {
 	return Prunable{ID: "build-cache:" + engine, Engine: engine, Size: size, BuildCache: true}
@@ -92,6 +100,7 @@ type Manager struct {
 	registry Registry
 	units    Units
 	images   map[string]string
+	owners   map[string]string
 	built    []string
 	logins   []containers.Login
 	// retry is how often, and how long, a replaced image's removal is tried while its old
@@ -111,13 +120,13 @@ type Manager struct {
 	watched watch.Latest[Updates]
 }
 
-// New checks every interval until ctx ends, starting now. engines are by kind (docker, podman),
-// as a service's name starts; images are the containers' images, by service, as the
+// New checks every interval until ctx ends, starting now. engines are by containers.EngineID;
+// a service's is the machine's of the kind its name starts with, unless owners names another; images are the containers' images, by service, as the
 // configuration names them, built the services whose image Nix builds (not checked); logins sign
 // in to the registries they name.
-func New(ctx context.Context, engines map[string]Engine, registry Registry, units Units, images map[string]string, built []string, logins []containers.Login, interval time.Duration) *Manager {
+func New(ctx context.Context, engines map[string]Engine, registry Registry, units Units, images, owners map[string]string, built []string, logins []containers.Login, interval time.Duration) *Manager {
 	m := &Manager{
-		ctx: ctx, engines: engines, registry: registry, units: units, images: images, built: built, logins: logins,
+		ctx: ctx, engines: engines, registry: registry, units: units, images: images, owners: owners, built: built, logins: logins,
 		retry: 5 * time.Second, retryFor: 3 * time.Minute,
 		updates: Updates{Units: map[string]State{}},
 	}
@@ -159,10 +168,11 @@ func (m *Manager) check() {
 	m.publish()
 	m.mu.Unlock()
 
-	// A tag several containers use is asked for once: by image, its update (nil when none) or
-	// why it could not be asked.
-	found := map[string]*State{}
-	failed := map[string]string{}
+	// A tag several containers of an engine use is asked for once: by engine and image, its update
+	// (nil when none) or why it could not be asked.
+	type key struct{ engine, image string }
+	found := map[key]*State{}
+	failed := map[key]string{}
 	units := map[string]State{}
 	for _, unit := range slices.Sorted(maps.Keys(m.images)) {
 		name := m.images[unit]
@@ -171,28 +181,33 @@ func (m *Manager) check() {
 		if e == nil || ref.Pinned || slices.Contains(m.built, unit) {
 			continue
 		}
-		s, seen := found[name]
-		_, unasked := failed[name]
+		k := key{m.engineID(unit), name}
+		s, seen := found[k]
+		_, unasked := failed[k]
 		if !seen && !unasked {
 			newer, err := m.newer(e, name, ref)
 			if err != nil {
 				slog.Warn("could not check an image for updates", "image", name, "error", err)
-				failed[name] = reason(err, m.loginFor(ref) != nil)
+				failed[k] = reason(err, m.loginFor(ref) != nil)
 				continue
 			}
 			if newer {
 				s = &State{Status: "available", Image: name, Version: m.version(ref)}
 			}
-			found[name] = s
+			found[k] = s
 		}
 		if s != nil {
 			units[unit] = *s
 		}
 	}
 	var unchecked []Unchecked
-	for _, name := range slices.Sorted(maps.Keys(failed)) {
-		unchecked = append(unchecked, Unchecked{Image: name, Error: failed[name]})
+	for k, why := range failed {
+		unchecked = append(unchecked, Unchecked{Image: k.image, Error: why})
 	}
+	slices.SortFunc(unchecked, func(a, b Unchecked) int {
+		return cmp.Or(strings.Compare(a.Image, b.Image), strings.Compare(a.Error, b.Error))
+	})
+	unchecked = slices.Compact(unchecked)
 
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -295,20 +310,20 @@ func (m *Manager) Update(unit string) error {
 
 // update updates unit, or says why not: as the user reads it, and for the log.
 func (m *Manager) update(unit string) (string, error) {
-	kind, _, _ := strings.Cut(unit, "-")
+	id := m.engineID(unit)
 	name := m.images[unit]
 	e := m.engineOf(unit)
 	if e == nil {
-		why := containers.EngineName(kind) + " is not enabled on this machine"
+		why := containers.EngineName(id) + " is not enabled on this machine"
 		return why, errors.New(why)
 	}
 	ref := ParseRef(name)
 	old, err := e.Image(m.ctx, name)
 	if err != nil && !errors.Is(err, containers.ErrNoImage) {
-		return containers.Reason(kind, err), err
+		return containers.Reason(id, err), err
 	}
 	if err := e.Pull(m.ctx, ref.Name(), ref.Tag, m.loginFor(ref)); err != nil {
-		return containers.Reason(kind, err), err
+		return containers.Reason(id, err), err
 	}
 	list, err := m.units.Units(m.ctx)
 	if err != nil {
@@ -364,30 +379,32 @@ func (m *Manager) Prunable(ctx context.Context) ([]Prunable, error) {
 
 // EngineError is an engine that did not list what it has.
 type EngineError struct {
-	Kind string
-	Err  error
+	// ID is its containers.EngineID.
+	ID  string
+	Err error
 }
 
-func (e *EngineError) Error() string { return e.Kind + ": " + e.Err.Error() }
+func (e *EngineError) Error() string { return e.ID + ": " + e.Err.Error() }
 func (e *EngineError) Unwrap() error { return e.Err }
 
 // split lists the engines' images, those no container needs apart from the others.
 func (m *Manager) split(ctx context.Context) (free, needed []Prunable, err error) {
-	for _, kind := range slices.Sorted(maps.Keys(m.engines)) {
-		e := m.engines[kind]
+	for _, id := range slices.Sorted(maps.Keys(m.engines)) {
+		e := m.engines[id]
+		kind, user, _ := strings.Cut(id, ":")
 		list, err := e.Images(ctx)
 		if errors.Is(err, syscall.ENOENT) {
 			continue
 		}
 		if err != nil {
-			return nil, nil, &EngineError{kind, err}
+			return nil, nil, &EngineError{id, err}
 		}
 		used, err := e.ImagesInUse(ctx)
 		if err != nil {
-			return nil, nil, &EngineError{kind, err}
+			return nil, nil, &EngineError{id, err}
 		}
 		for unit, name := range m.images {
-			if !strings.HasPrefix(unit, kind+"-") {
+			if m.engineID(unit) != id {
 				continue
 			}
 			if img, err := e.Image(ctx, name); err == nil {
@@ -395,7 +412,7 @@ func (m *Manager) split(ctx context.Context) (free, needed []Prunable, err error
 			}
 		}
 		for _, img := range list {
-			p := Prunable{ID: img.ID, Engine: kind, Size: img.Size}
+			p := Prunable{ID: id + "/" + img.ID, Engine: kind, User: user, Size: img.Size, image: img.ID}
 			if len(img.Tags) > 0 {
 				p.Name = img.Tags[0]
 			}
@@ -410,7 +427,7 @@ func (m *Manager) split(ctx context.Context) (free, needed []Prunable, err error
 		}
 		// Unknown, it is left: the images go all the same.
 		if size, err := e.BuildCache(ctx); err != nil {
-			slog.Warn("could not read the build cache's size", "engine", kind, "error", err)
+			slog.Warn("could not read the build cache's size", "engine", id, "error", err)
 		} else if size > 0 {
 			free = append(free, buildCache(kind, size))
 		}
@@ -465,7 +482,11 @@ func names(list []Prunable) string {
 		case p.Name == "":
 			untagged++
 		default:
-			parts = append(parts, "`"+p.Name+"`")
+			name := "`" + p.Name + "`"
+			if p.User != "" {
+				name += " of `" + p.User + "`"
+			}
+			parts = append(parts, name)
 		}
 	}
 	switch {
@@ -505,7 +526,7 @@ func (m *Manager) Prune(ctx context.Context, ids []string) (int64, error) {
 			default:
 				slog.Warn("could not remove an image", "image", cmp.Or(p.Name, p.ID), "error", err)
 				left.Failed = append(left.Failed, p)
-				if why := containers.Reason(p.Engine, err); !slices.Contains(left.Reasons, why) {
+				if why := containers.Reason(p.engineID(), err); !slices.Contains(left.Reasons, why) {
 					left.Reasons = append(left.Reasons, why)
 				}
 			}
@@ -524,11 +545,11 @@ func (m *Manager) Prune(ctx context.Context, ids []string) (int64, error) {
 
 // pruneOne deletes p, and says how much room it held.
 func (m *Manager) pruneOne(ctx context.Context, p Prunable) (int64, error) {
-	e := m.engines[p.Engine]
+	e := m.engines[p.engineID()]
 	if p.BuildCache {
 		return e.RemoveBuildCache(ctx)
 	}
-	return p.Size, e.RemoveImage(ctx, p.ID, true)
+	return p.Size, e.RemoveImage(ctx, p.image, true)
 }
 
 // PruneBuildCache says whether a prune takes the build cache too.
@@ -537,11 +558,16 @@ func (m *Manager) PruneBuildCache(on bool) { m.cache.Store(on) }
 // KeepReplaced says whether an update leaves the image it replaced, or removes it once free.
 func (m *Manager) KeepReplaced(keep bool) { m.keep.Store(keep) }
 
-// engineOf is the engine of unit, by how its name starts.
-func (m *Manager) engineOf(unit string) Engine {
+// engineID is which engine runs unit's container: the owner's, or the one its name starts with.
+func (m *Manager) engineID(unit string) string {
+	if id, ok := m.owners[unit]; ok {
+		return id
+	}
 	kind, _, _ := strings.Cut(unit, "-")
-	return m.engines[kind]
+	return kind
 }
+
+func (m *Manager) engineOf(unit string) Engine { return m.engines[m.engineID(unit)] }
 
 // loginFor is the login for ref's registry, if any.
 func (m *Manager) loginFor(ref Ref) *containers.Login {
