@@ -7,7 +7,7 @@ Operating manual for Sysdeck, a web app to see and run the containers NixOS decl
 | Task | Command |
 |---|---|
 | Install the front end's packages | `just install` |
-| Dev: Go server (127.0.0.1:9898; `-demo` away from Linux; sign-in as `.env` says: `SYSDECK_DEV_PASSWORD`, `none` there for none, `proxy` for a proxy's sign-in (Vite sends the user), or empty to choose the password in the browser) and Vite (localhost:5173, passes `/api` to it) | `just dev` |
+| Dev: Go server (127.0.0.1:9898; `-demo` away from Linux; sign-in as `.env` says: `SYSDECK_DEV_PASSWORD`, `none` there for none, `proxy` for a proxy's sign-in (Vite sends the user), or empty to choose the password in the browser; `SYSDECK_DEV_SETTINGS`, a YAML file to use as the module's `settings`) and Vite (localhost:5173, passes `/api` to it) | `just dev` |
 | One side only | `just dev-api` / `just dev-web` |
 | Build the binary (`bin/sysdeck`, front end included) | `just build` |
 | Build for a server and copy it there without the source, to try a change (`SYSDECK_DEPLOY_HOST` and `SYSDECK_DEPLOY_DIR` in `.env`; its flake's input is `path:<folder>`, and it rebuilds by hand) | `just deploy` |

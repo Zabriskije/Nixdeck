@@ -48,6 +48,9 @@ dev-api:
         fi
         args+=(-password-file bin/dev/declared)
     fi
+    if [ -n "${SYSDECK_DEV_SETTINGS:-}" ]; then
+        args+=(-settings "$SYSDECK_DEV_SETTINGS")
+    fi
     exec bin/sysdeck "${args[@]}"
 
 # As dev, with Vite open to the local network, to try it from a phone: open the Network address it prints
