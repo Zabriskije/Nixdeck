@@ -49,15 +49,15 @@
 	// Each threshold's fields, with their unit and highest value: the temperature's is its sensor's
 	// limit, up to 100, and it shows only with a sensor to read.
 	const thresholds = $derived<[Key, string, Field[]][]>([
-		['cpu', 'CPU above', [above('%'), minutes]],
-		['memory', 'Memory above', [above('%'), minutes]],
+		['cpu', 'CPU above', [above('% for'), minutes]],
+		['memory', 'Memory above', [above('% for'), minutes]],
 		[
 			'temp',
 			'Temperature above',
-			[above('°C', Math.min(100, Math.floor(tempLimit ?? 100))), minutes]
+			[above('°C for', Math.min(100, Math.floor(tempLimit ?? 100))), minutes]
 		],
 		['disk', 'Disk space above', [above('%')]],
-		['restarts', 'Container restarted', [{ name: 'times', label: 'times', most: 999 }, minutes]]
+		['restarts', 'Container restarted', [{ name: 'times', label: 'times in', most: 999 }, minutes]]
 	]);
 </script>
 

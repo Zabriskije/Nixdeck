@@ -641,7 +641,7 @@ test('an alerts threshold’s fields go under its switch when narrow, each on it
 	await page.setViewportSize({ width: 1300, height: 900 });
 	await page.goto('/settings/alerts');
 	const cpu = page.getByRole('switch', { name: 'CPU above' });
-	const percent = page.getByRole('spinbutton', { name: '%', exact: true }).first();
+	const percent = page.getByRole('spinbutton', { name: '% for' }).first();
 	const minutes = page.getByRole('spinbutton', { name: 'minutes' }).first();
 	await expect(cpu).toBeVisible();
 	const fromTop = async () =>
