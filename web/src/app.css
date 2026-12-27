@@ -365,7 +365,7 @@ a {
 }
 
 code {
-	padding: 0.125em 0.375em;
+	padding: 0 var(--space-1);
 	border-radius: var(--radius-sm);
 	background: var(--color-muted-bg);
 	color: var(--color-code-text);
