@@ -122,16 +122,10 @@
 										/>{:else}<TestIcon />{/if}
 								</Button>
 							</Tooltip>
-							<Menu label="Open menu for {c.name}">
+							<Menu label="Open menu for {c.name}" tip={file.alertsManaged} disabled={file.locked}>
 								{#snippet trigger()}<MenuIcon />{/snippet}
-								<MenuItem icon={EditIcon} disabled={file.locked} onclick={() => edit(c)}>
-									Edit
-								</MenuItem>
-								<MenuItem
-									icon={DeleteIcon}
-									disabled={file.locked}
-									onclick={() => ((deleting = c), (asking = true))}
-								>
+								<MenuItem icon={EditIcon} onclick={() => edit(c)}>Edit</MenuItem>
+								<MenuItem icon={DeleteIcon} onclick={() => ((deleting = c), (asking = true))}>
 									Delete
 								</MenuItem>
 							</Menu>

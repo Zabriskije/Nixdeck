@@ -1,17 +1,27 @@
 <!-- Says that something is set in the NixOS configuration, after a lock: names between backticks show
      as code. -->
 <script lang="ts">
-	import CodeText from '#lib/components/CodeText.svelte';
-	import Tooltip from '#lib/components/Tooltip.svelte';
 	import { LockIcon } from '#lib/icons.ts';
+	import CodeText from './CodeText.svelte';
+	import Tooltip from './Tooltip.svelte';
 
-	let { text, more }: { text: string; /** In its tooltip. */ more?: string } = $props();
+	let {
+		text,
+		more,
+		trimmed = false
+	}: {
+		text: string;
+		/** In its tooltip. */
+		more?: string;
+		/** As tall as its letters, for beside a title. */
+		trimmed?: boolean;
+	} = $props();
 </script>
 
 <Tooltip text={more}>
-	<span class="locked description">
+	<span class={['locked description', { trimmed }]}>
 		<span class="mark"><LockIcon /></span>
-		<span><CodeText {text} /></span>
+		<span class={{ 'trim-text': trimmed }}><CodeText {text} /></span>
 	</span>
 </Tooltip>
 
@@ -28,5 +38,10 @@
 		align-items: center;
 		height: var(--leading-sm);
 		font-size: var(--mark-icon);
+	}
+
+	/* As tall as the first line's capitals, the icon past them on either side. */
+	.trimmed .mark {
+		height: 1cap;
 	}
 </style>

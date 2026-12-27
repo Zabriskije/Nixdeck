@@ -104,7 +104,7 @@ test('settings the configuration sets show locked, and say where they are set', 
 	await page.getByRole('button', { name: 'Sign in' }).click();
 	await expect(row(page, 'caddy').getByRole('button', { name: 'Turn off alerts' })).toBeDisabled();
 
-	const managed = page.getByText('Managed in services.sysdeck.settings');
+	const managed = page.getByText('Managed in services.sysdeck.settings', { exact: true });
 	await page.goto('/settings/account');
 	await expect(
 		page.getByText('The password is set in services.sysdeck.passwordHashFile.')
@@ -123,6 +123,7 @@ test('settings the configuration sets show locked, and say where they are set', 
 	await expect(page.getByRole('button', { name: 'Add channel' })).toBeDisabled();
 	await expect(page.getByRole('switch', { name: 'Container failed' })).toBeDisabled();
 	await expect(page.getByRole('button', { name: 'Test Phone' })).toBeEnabled();
+	await expect(page.getByRole('button', { name: 'Open menu for Phone' })).toBeDisabled();
 
 	// At the end of the title's line, and under it when there is no room.
 	const title = page.getByRole('heading', { name: 'Alerts', exact: true });
@@ -136,6 +137,59 @@ test('settings the configuration sets show locked, and say where they are set', 
 		if (beside) expect(m.y, `at ${width}px`).toBeLessThan(t.y + t.height);
 		else expect(m.y, `at ${width}px`).toBeGreaterThanOrEqual(t.y + t.height);
 	}
+
+	// What is off is dimmed, its name too, and under the plain arrow.
+	await page.setViewportSize({ width: 1300, height: 800 });
+	for (const where of ['/', '/settings/account', '/settings/images', '/settings/alerts']) {
+		await page.goto(where);
+		await expect(page.locator(':disabled:visible').first()).toBeVisible();
+		const wrong = await page.locator(':disabled:visible').evaluateAll((all) =>
+			all.flatMap((e) => {
+				e.scrollIntoView({ block: 'center' });
+				const r = e.getBoundingClientRect();
+				const under = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)!;
+				const names = [...((e as HTMLInputElement).labels ?? [])].filter(
+					(l) => !l.classList.contains('sr-only')
+				);
+				const bright = [e, ...names].filter((x) => getComputedStyle(x).opacity === '1');
+				const cursor = getComputedStyle(under).cursor;
+				return cursor === 'default' && !bright.length
+					? []
+					: [`${e.outerHTML.slice(0, 120)}: ${cursor}, ${bright.length} bright`];
+			})
+		);
+		expect(wrong, where).toEqual([]);
+	}
+
+	// It moves neither the title nor, beside it, the line below: they are where Account has them, whose
+	// title has nothing beside it.
+	const measure = () =>
+		page.evaluate(() => {
+			const card = document.querySelector('.card:has(> .card-head)')!;
+			const at = (e: Element) => e.getBoundingClientRect().top - card.getBoundingClientRect().top;
+			const title = card.querySelector('h2')!;
+			const note = card.querySelector('.card-head .locked');
+			return {
+				title: at(title).toFixed(2),
+				line: at(card.querySelector('hr')!).toFixed(2),
+				below: !!note && at(note) > at(title) + title.getBoundingClientRect().height
+			};
+		});
+	await page.goto('/settings/account');
+	await expect(managed).toBeVisible();
+	const plain = await measure();
+	for (const section of ['images', 'alerts']) {
+		await page.goto(`/settings/${section}`);
+		await expect(managed).toBeVisible();
+		for (let width = 1300; width >= 320; width -= 20) {
+			await page.setViewportSize({ width, height: 800 });
+			const now = await measure();
+			expect(now.title, `${section}'s title at ${width}px`).toBe(plain.title);
+			if (!now.below) expect(now.line, `${section}'s line at ${width}px`).toBe(plain.line);
+		}
+		await page.setViewportSize({ width: 1300, height: 800 });
+	}
+
 	expect(fs.existsSync(path.join(server.dir, 'settings.yaml'))).toBe(false);
 	await server.stop(page);
 });

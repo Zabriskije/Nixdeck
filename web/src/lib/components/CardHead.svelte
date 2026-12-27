@@ -2,12 +2,14 @@
      its tools (a filter, a select, their buttons) together, as close as a field's buttons. What
      does not fit beside them goes below, and they stay where they were. -->
 <script lang="ts">
-	import type { Snippet } from 'svelte';
+	import type { ComponentProps, Snippet } from 'svelte';
+	import Locked from './Locked.svelte';
 	import Tools from './Tools.svelte';
 	import Tooltip from './Tooltip.svelte';
 
 	let {
 		title,
+		locked,
 		children,
 		description,
 		tools,
@@ -15,6 +17,9 @@
 		level = 2
 	}: {
 		title: string;
+		/** Beside the title: what sets all the card holds, elsewhere. Lower than the title, so it moves
+		 *  neither it nor what is below. */
+		locked?: Pick<ComponentProps<typeof Locked>, 'text' | 'more'>;
 		/** What sits apart from the tools, before them: a count, a lone button. */
 		children?: Snippet;
 		/** Under the title: a paragraph or a few. */
@@ -34,6 +39,7 @@
 		</svelte:element>
 		{#if description}<div class="description">{@render description()}</div>{/if}
 	</div>
+	{#if locked}<Locked {...locked} trimmed />{/if}
 	{@render children?.()}
 	{#if tools}<Tools class="card-tools">{@render tools()}</Tools>{/if}
 </div>

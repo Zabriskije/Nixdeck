@@ -203,17 +203,27 @@ textarea {
 	cursor: text;
 }
 
+input[type='checkbox'] {
+	cursor: pointer;
+}
+
 button {
 	font: inherit;
 	color: inherit;
 	cursor: pointer;
 }
 
-/* Nothing to type in or press: the plain arrow. */
+/* Nothing to type in or press: the plain arrow. After every pointer above, and never set again in
+   a component, whose class would win over it. */
 input:disabled,
 textarea:disabled,
 button:disabled {
 	cursor: default;
+}
+
+/* Its name is dimmed with it. A field's steppers are not the field: one is off at each end. */
+:is(.field, .setting):has(:is(input, textarea, button[aria-haspopup]):disabled) label {
+	opacity: var(--opacity-dim);
 }
 
 h1,
@@ -496,6 +506,8 @@ code {
 	border-radius: var(--radius-md);
 	background: var(--color-popover);
 	color: var(--color-text);
+	/* Not that of what it opens from, such as a table's last cell. */
+	text-align: start;
 	box-shadow: var(--shadow-md);
 }
 

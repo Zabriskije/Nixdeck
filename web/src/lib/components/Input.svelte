@@ -118,6 +118,10 @@
 		color: var(--color-muted);
 		font-size: var(--icon-size);
 		pointer-events: none;
+
+		&:has(+ :disabled) {
+			opacity: var(--opacity-dim);
+		}
 	}
 	.end {
 		right: var(--end-inset);

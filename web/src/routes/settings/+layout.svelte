@@ -7,8 +7,8 @@
 	import { AccountIcon, ImagesIcon, AlertsIcons, type IconComponent } from '#lib/icons.ts';
 	import { meta } from '#lib/meta.ts';
 	import { session } from '#lib/session.svelte.ts';
+	import { managedNote, settings } from '#lib/settings.svelte.ts';
 	import { toasts } from '#lib/toasts.svelte.ts';
-	import Managed from './Managed.svelte';
 
 	let { children }: { children: Snippet } = $props();
 
@@ -67,9 +67,10 @@
 		{line}
 	>
 		<Card sections>
-			<CardHead title={current?.title ?? 'Settings'}>
-				{#if current?.file}<Managed />{/if}
-			</CardHead>
+			<CardHead
+				title={current?.title ?? 'Settings'}
+				locked={current?.file && settings.managed ? managedNote : undefined}
+			/>
 			<hr />
 			{@render children()}
 		</Card>

@@ -24,7 +24,6 @@
 		border: 2px solid transparent;
 		border-radius: var(--radius-full);
 		background: var(--color-input);
-		cursor: pointer;
 		transition: background-color var(--duration-default);
 
 		&::before {

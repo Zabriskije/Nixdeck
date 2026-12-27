@@ -11,6 +11,7 @@
 	} from '#lib/api.ts';
 	import Button from '#lib/components/Button.svelte';
 	import Input from '#lib/components/Input.svelte';
+	import Locked from '#lib/components/Locked.svelte';
 	import NewPassword, { newPasswordReady } from '#lib/components/NewPassword.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
 	import Table from '#lib/components/Table.svelte';
@@ -20,9 +21,7 @@
 	import { LockIcon, SignOutIcon } from '#lib/icons.ts';
 	import { now } from '#lib/now.svelte.ts';
 	import { session } from '#lib/session.svelte.ts';
-	import { settings } from '#lib/settings.svelte.ts';
-	import Locked from '../Locked.svelte';
-	import Managed from '../Managed.svelte';
+	import { managedNote, settings } from '#lib/settings.svelte.ts';
 	import Section from '../Section.svelte';
 	import Setting from '../Setting.svelte';
 
@@ -212,7 +211,7 @@
 		<!-- Drawn once it is known, so it does not show empty first. -->
 		{#if timeout}
 			<Setting label="Require password" error={timeoutError}>
-				{#snippet note()}<Managed />{/snippet}
+				{#snippet note()}{#if settings.managed}<Locked {...managedNote} />{/if}{/snippet}
 				{#snippet children(id)}
 					<Select
 						{id}

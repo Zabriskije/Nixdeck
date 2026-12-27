@@ -10,7 +10,8 @@
 		trigger,
 		children,
 		pill = false,
-		tip = 'Open menu'
+		tip = 'Open menu',
+		disabled = false
 	}: {
 		label: string;
 		trigger: Snippet;
@@ -19,6 +20,8 @@
 		pill?: boolean;
 		/** The button's tooltip. */
 		tip?: string;
+		/** None of its actions can be done: it does not open. */
+		disabled?: boolean;
 	} = $props();
 
 	const id = $props.id();
@@ -30,6 +33,7 @@
 			type="button"
 			class="pill pill-text pill-action"
 			aria-label={label}
+			{disabled}
 			popovertarget="menu-{id}"
 			style="anchor-name: --menu-{id}"
 		>
@@ -40,6 +44,7 @@
 			variant="ghost"
 			size="small-square"
 			aria-label={label}
+			{disabled}
 			popovertarget="menu-{id}"
 			style="anchor-name: --menu-{id}"
 		>
