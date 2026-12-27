@@ -5,6 +5,7 @@
 	import FileDot from '#lib/components/FileDot.svelte';
 	import GroupMark from '#lib/components/GroupMark.svelte';
 	import InfoCard, { type Fact } from '#lib/components/InfoCard.svelte';
+	import Links from '#lib/components/Links.svelte';
 	import Ports from '#lib/components/Ports.svelte';
 	import UpdateMark from '#lib/components/UpdateMark.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
@@ -175,7 +176,10 @@
 		>
 			{#snippet after()}{#if group}<GroupMark file={group.file} />{:else}<Unmanaged
 						name={unit.name}
-					/>{/if}<UpdateMark units={names} name={title ?? ''} />{/snippet}
+					/>{/if}<Links units={names} group={group?.unit.name} /><UpdateMark
+					units={names}
+					name={title ?? ''}
+				/>{/snippet}
 			{#snippet lead()}{#if group}<FileDot file={group.file} count={false} />{:else}<UnitDot
 						{unit}
 					/>{/if}{/snippet}

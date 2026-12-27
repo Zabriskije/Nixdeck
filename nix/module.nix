@@ -341,6 +341,7 @@ in
         {
           sessions.timeout = "1d";
           images.update = { on = true; at = "05:00"; };
+          containers.links.jellyfin = { url = "https://watch.example.com"; text = "Watch"; };
           alerts = {
             events.cpu = { on = true; above = 90; minutes = 5; };
             muted = [ "jellyfin" ];

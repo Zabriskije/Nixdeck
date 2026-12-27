@@ -64,11 +64,15 @@
 	let wide = 0;
 
 	/** Folds the end when the title line, the gap and the end's buttons no longer fit side by side:
-	 *  the facts under the title take what is left, and the title is cut only past the menu. */
+	 *  the facts under the title take what is left. Past the menu (or, with wrap, on a line of its
+	 *  own) the card is tight: what goes after the title narrows (`Pills`), then the title is cut. */
 	function fit() {
 		const card = main?.parentElement;
 		if (!card || !heading || !endBox) return;
-		if (!folded) wide = endBox.getBoundingClientRect().width;
+		// Measured with all of it out.
+		card.removeAttribute('data-tight');
+		const end = endBox.getBoundingClientRect().width;
+		if (!folded) wide = end;
 		const line = document.createRange();
 		line.selectNodeContents(heading);
 		// The title's whole text, where its box may be cut.
@@ -85,18 +89,24 @@
 			(['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth'] as const).reduce(
 				(sum, k) => sum + parseFloat(s[k]),
 				0
-			) -
-			parseFloat(s.columnGap);
-		folded = need + wide > room + 0.01;
+			);
+		const gap = parseFloat(s.columnGap);
+		card.toggleAttribute(
+			'data-tight',
+			need + (wrap ? 0 : gap + end) > room + 0.01 && (wrap || folded)
+		);
+		if (!wrap) folded = need + gap + wide > room + 0.01;
 	}
 
 	$effect(() => {
-		if (wrap || !main || !endBox) return;
+		if (!main || !endBox) return;
 		const card = main.parentElement!;
 		untrack(fit);
 		const resized = new ResizeObserver(fit);
 		resized.observe(card);
 		resized.observe(heading!);
+		// Narrower when what is after it grows.
+		resized.observe(heading!.querySelector('.title')!);
 		document.fonts.ready.then(fit);
 		return () => resized.disconnect();
 	});

@@ -12,7 +12,8 @@ const pages: [string, (page: Page) => Locator][] = [
 	['/stacks', (page) => page.locator('.cm-content')],
 	['/settings/account', (page) => page.getByText('This browser')],
 	['/settings/images', (page) => page.getByRole('switch', { name: 'Update containers' })],
-	['/settings/alerts', (page) => page.getByRole('switch', { name: 'Container failed' })]
+	['/settings/alerts', (page) => page.getByRole('switch', { name: 'Container failed' })],
+	['/settings/links', (page) => page.getByRole('switch', { name: 'Show ports' })]
 ];
 
 for (const [path, loaded] of pages) {
@@ -835,7 +836,12 @@ test('a field’s clear button is as far from its end as from its top and bottom
 test('a title with a description stays where it is when what is beside it goes below', async ({
 	page
 }) => {
-	for (const path of ['/settings/account', '/settings/images', '/settings/alerts']) {
+	for (const path of [
+		'/settings/account',
+		'/settings/images',
+		'/settings/alerts',
+		'/settings/links'
+	]) {
 		let first: string | undefined;
 		for (let width = 1300; width >= 320; width -= 20) {
 			await page.setViewportSize({ width, height: 800 });
@@ -859,5 +865,39 @@ test('a title with a description stays where it is when what is beside it goes b
 			first ??= where;
 			expect(where, `${path} at ${width}px`).toBe(first);
 		}
+	}
+});
+
+test('a long menu shows eight choices and scrolls, or shrinks to stay off the window’s edges', async ({
+	page
+}) => {
+	for (const [width, height] of [
+		[1300, 1000],
+		[1300, 500],
+		[1300, 300],
+		[390, 844],
+		[320, 500]
+	]) {
+		await page.setViewportSize({ width, height });
+		await page.goto('/settings/links');
+		await page.getByRole('button', { name: 'Add link' }).click();
+		const list = page.locator('.dropdown:popover-open');
+		await expect(list).toBeVisible();
+		const at = `at ${width}x${height}`;
+		const m = await list.evaluate((l) => {
+			const box = l.getBoundingClientRect();
+			const items = [...l.querySelectorAll('.popover-item')].map((i) => i.getBoundingClientRect());
+			return {
+				all: items.length,
+				whole: items.filter((i) => i.top >= box.top && i.bottom <= box.bottom).length,
+				scrolls: l.scrollHeight > l.clientHeight,
+				edge: Math.min(box.top, box.left, innerHeight - box.bottom, innerWidth - box.right)
+			};
+		});
+		expect(m.all, at).toBeGreaterThan(8);
+		expect(m.scrolls, at).toBe(true);
+		expect(m.edge, at).toBeGreaterThanOrEqual(8 - 0.5);
+		if (height > 800) expect(m.whole, at).toBe(8);
+		else expect(m.whole, at).toBeLessThanOrEqual(8);
 	}
 });

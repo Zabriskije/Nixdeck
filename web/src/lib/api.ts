@@ -20,8 +20,12 @@ async function failure(res: Response): Promise<string> {
 /** What the server refused and, when it names one, the field to correct. */
 export type Refusal = { error: string; field?: string; status?: number };
 
-/** Sends body as JSON, if any: null when done, or why not. */
-async function send(method: string, path: string, body?: unknown): Promise<Refusal | null> {
+/** Sends body as JSON, if any: what the server answered (null: nothing), or why it refused. */
+async function exchange<T>(
+	method: string,
+	path: string,
+	body?: unknown
+): Promise<{ answer: T | null; refusal?: undefined } | { refusal: Refusal }> {
 	try {
 		const res = await request(path, {
 			method,
@@ -29,16 +33,24 @@ async function send(method: string, path: string, body?: unknown): Promise<Refus
 				? {}
 				: { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
 		});
-		if (res.ok) return null;
-		const refusal: Partial<Refusal> | null = await res.json().catch(() => null);
+		const answer = await res.json().catch(() => null);
+		if (res.ok) return { answer };
+		const refusal: Partial<Refusal> | null = answer;
 		return {
-			error: refusal?.error ?? `error ${res.status}`,
-			field: refusal?.field,
-			status: res.status
+			refusal: {
+				error: refusal?.error ?? `error ${res.status}`,
+				field: refusal?.field,
+				status: res.status
+			}
 		};
 	} catch {
-		return { error: noAnswer };
+		return { refusal: { error: noAnswer } };
 	}
+}
+
+/** exchange, with only what went wrong: null when done. */
+async function send(method: string, path: string, body?: unknown): Promise<Refusal | null> {
+	return (await exchange(method, path, body)).refusal ?? null;
 }
 
 /** send, with only what went wrong. */
@@ -535,6 +547,18 @@ export type Alerts = {
 	tempLimit?: number;
 };
 
+/** A container's address as the user reaches it; without a text it shows as an icon. */
+export type ContainerLink = { url: string; text?: string };
+
+/** What shows after the containers' names: `internal/settings`' Containers. */
+export type ContainersShown = {
+	showPorts: boolean;
+	/** Ports and links open in a new tab. */
+	newTab: boolean;
+	/** By service. */
+	links: Record<string, ContainerLink>;
+};
+
 /** How the settings' file is: `internal/settings`' State. */
 export type SettingsState = {
 	/** Changes when the file changed the settings. */
@@ -591,4 +615,18 @@ export function setAlertEvents(events: AlertEvents): Promise<string | null> {
 /** Turns the alerts of containers' services off, or back on. Resolves with null once kept, or with what went wrong. */
 export function setMuted(units: string[], muted: boolean): Promise<string | null> {
 	return write('PUT', '/api/alerts/muted', { units, muted });
+}
+
+/** Chooses what shows after the containers' names; the links stay. Resolves with null once kept, or with what went wrong. */
+export function setContainersShown(s: Omit<ContainersShown, 'links'>): Promise<string | null> {
+	const { showPorts, newTab } = s;
+	return write('PUT', '/api/containers', { showPorts, newTab });
+}
+
+/** Keeps a container's link, or with null removes it: all that is kept then, or what was refused. */
+export function setLink(unit: string, link: ContainerLink | null) {
+	const path = `/api/units/${encodeURIComponent(unit)}/link`;
+	return link
+		? exchange<ContainersShown>('PUT', path, link)
+		: exchange<ContainersShown>('DELETE', path);
 }

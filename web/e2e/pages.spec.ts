@@ -1,4 +1,5 @@
 // Every page opens and shows what it is for, without an error.
+import type { Page } from '@playwright/test';
 import { expect, row, test } from './fixtures.ts';
 import { startServer } from './server.ts';
 
@@ -352,4 +353,155 @@ test('a click inside the question leaves it open, one on the page around closes 
 	await page.mouse.click(5, 5);
 	await expect(prune).toBeHidden();
 	await expect(page).toHaveURL(/\/$/);
+});
+
+/** Narrows the table: a name is cut only once the buttons folded, its links are an icon and its
+ *  ports gone, and it stays so when the numbers change. */
+async function narrow(page: Page) {
+	for (let width = 700; width >= 320; width -= 7) {
+		await page.setViewportSize({ width, height: 800 });
+		const read = () =>
+			page.evaluate(async () => {
+				await new Promise((r) => requestAnimationFrame(() => setTimeout(r)));
+				const folded = document
+					.querySelector<HTMLElement>('.held')!
+					.dataset.fit!.includes('actions');
+				const seen = (e: Element | null) => !!e?.getClientRects().length;
+				return [...document.querySelectorAll('td.col-name .name')].map((n) => {
+					const text = n.querySelector('.ellipsis')!;
+					const all = document.createRange();
+					all.selectNodeContents(text);
+					return {
+						name: text.textContent,
+						cut: all.getBoundingClientRect().width > text.getBoundingClientRect().width + 0.05,
+						folded,
+						words: seen(n.querySelector('.whole')),
+						ports: seen(n.querySelector('.spare'))
+					};
+				});
+			});
+		const before = await read();
+		for (const n of before.filter((n) => n.cut))
+			expect(n, `at ${width}px`).toMatchObject({ folded: true, words: false, ports: false });
+		await page.evaluate(() => document.querySelector('.held tbody')!.append(new Comment()));
+		await read();
+		expect(await read(), `measured again at ${width}px`).toEqual(before);
+	}
+}
+
+test('a container’s ports go, and its link shows after its name, as it is written', async ({
+	open
+}, info) => {
+	const server = await startServer(info.parallelIndex, ['-auth', 'none']);
+	const page = await open({ baseURL: server.origin, storageState: { cookies: [], origins: [] } });
+	await page.goto('/settings/links');
+	const add = page.getByRole('button', { name: 'Add link' });
+	await expect(page.getByRole('switch', { name: 'Show ports' })).toBeChecked();
+	await page.getByRole('switch', { name: 'Show ports' }).click();
+
+	const pick = async (name: string) => {
+		await add.click();
+		await page.getByRole('button', { name, exact: true }).click();
+		await expect(page.getByLabel(`Address for ${name}`)).toBeFocused();
+	};
+	const address = page.getByLabel('Address for caddy');
+	await pick('caddy');
+	await address.fill('javascript://x');
+	await address.press('Enter');
+	await expect(page.getByText('The address must start with')).toBeVisible();
+	await address.fill('caddy.example.com');
+	await address.press('Enter');
+	await expect(address).toHaveValue('https://caddy.example.com');
+	await expect(page.getByText('The address must start with')).toHaveCount(0);
+	await page.getByLabel('Link name for caddy').fill('Site');
+	await page.getByLabel('Link name for caddy').blur();
+	// A group's containers', each by its name when it has no text.
+	for (const name of ['paperless-db', 'paperless-web']) {
+		await pick(name);
+		await page.keyboard.type(`${name}.example.com`);
+		await page.keyboard.press('Enter');
+		await expect(page.getByLabel(`Address for ${name}`)).toHaveValue(`https://${name}.example.com`);
+	}
+
+	// A group's own comes before them.
+	const group = page.getByLabel('Address for paperless (group)');
+	await pick('paperless (group)');
+	await group.fill('paperless.example.com');
+	await group.press('Enter');
+	await expect(group).toHaveValue('https://paperless.example.com');
+
+	await page.goto('/');
+	const site = page.getByRole('link', { name: 'Site', exact: true });
+	await expect(site).toHaveAttribute('href', 'https://caddy.example.com');
+	await expect(site).toHaveAttribute('target', '_blank');
+	await expect(row(page, 'caddy').getByRole('link', { name: '443', exact: true })).toHaveCount(0);
+	await expect(
+		row(page, 'paperless').locator('.whole').getByRole('link', { name: 'paperless', exact: true })
+	).toHaveAttribute('href', 'https://paperless.example.com');
+	await expect(row(page, 'paperless').getByRole('button', { name: 'More links' })).toHaveText('+2');
+	for (const path of ['/containers/caddy', '/stacks?file=caddy.nix']) {
+		await page.goto(path);
+		await expect(site).toBeVisible();
+	}
+
+	// Out of room, an icon takes the words' place before the title is cut; a group's opens a list.
+	for (const [path, most] of [
+		['/containers/caddy', 'Site'],
+		['/containers/paperless', 'paperless']
+	]) {
+		await page.setViewportSize({ width: 1300, height: 800 });
+		await page.goto(path);
+		const card = page.locator('.info-card');
+		const words = card.locator('.whole').getByRole('link', { name: most, exact: true });
+		await expect(words).toBeVisible();
+		const tall = (await words.boundingBox())!.height;
+		const icon = card.locator('.tight .pill');
+		let narrowed = false;
+		for (let width = 700; width >= 320; width -= 10) {
+			await page.setViewportSize({ width, height: 800 });
+			await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => setTimeout(r))));
+			const cut = await card
+				.locator('.title .ellipsis')
+				.evaluate((e) => e.scrollWidth > e.clientWidth);
+			narrowed = await icon.isVisible();
+			expect(await words.isVisible(), `${path} at ${width}px`).toBe(!narrowed);
+			if (cut) expect(narrowed, `${path} at ${width}px`).toBe(true);
+			if (narrowed) expect((await icon.boundingBox())!.height).toBeCloseTo(tall, 0);
+		}
+		if (path !== '/containers/paperless') continue;
+		expect(narrowed).toBe(true);
+		await icon.click();
+		await expect(
+			card.locator('.tight').getByRole('link', { name: 'paperless-db', exact: true })
+		).toBeVisible();
+	}
+	// In the table too, each row for itself.
+	await page.setViewportSize({ width: 1300, height: 800 });
+	await page.goto('/');
+	const cell = row(page, 'paperless').locator('.name');
+	await expect(cell.locator('.whole')).toBeVisible();
+	await narrow(page);
+	await expect(cell.locator('.tight')).toBeVisible();
+	await page.setViewportSize({ width: 1300, height: 800 });
+
+	// With the ports too, which go last.
+	await page.goto('/settings/links');
+	await page.getByRole('switch', { name: 'Show ports' }).click();
+	await page.goto('/');
+	await expect(cell.locator('.spare')).toBeVisible();
+	await narrow(page);
+	await expect(cell.locator('.spare')).toBeHidden();
+	await page.setViewportSize({ width: 1300, height: 800 });
+
+	await page.goto('/settings/links');
+	await page.getByRole('switch', { name: 'Open links in a new tab' }).click();
+	await page.getByRole('button', { name: 'Delete the link of paperless-db' }).click();
+	await expect(page.getByLabel('Address for paperless-db')).toHaveCount(0);
+	// Emptied, the row stays to be written again.
+	await page.getByLabel('Address for paperless-web').fill('');
+	await page.getByLabel('Address for paperless-web').press('Enter');
+	await page.goto('/');
+	await expect(site).not.toHaveAttribute('target');
+	await expect(row(page, 'paperless').getByRole('link', { name: 'paperless-web' })).toHaveCount(0);
+	await server.stop(page);
 });

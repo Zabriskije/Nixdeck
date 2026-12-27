@@ -148,8 +148,10 @@ func events(units systemd.Manager, stats Stats, imgs Images, al Alerts, st Setti
 			failures = al.WatchFailures(ctx)
 		}
 		var states <-chan settings.State
+		var shown <-chan settings.Containers
 		if st != nil {
 			states = st.WatchState(ctx)
+			shown = st.WatchContainers(ctx)
 		}
 		var signIns <-chan auth.Session
 		if gate != nil {
@@ -184,6 +186,10 @@ func events(units systemd.Manager, stats Stats, imgs Images, al Alerts, st Setti
 				}
 			case s := <-states:
 				if !send("settings", s) {
+					return
+				}
+			case c := <-shown:
+				if !send("containers", c) {
 					return
 				}
 			case s := <-signIns:

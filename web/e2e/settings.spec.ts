@@ -88,6 +88,7 @@ test('settings the configuration sets show locked, and say where they are set', 
 		nix,
 		JSON.stringify({
 			sessions: { timeout: '1d' },
+			containers: { links: { caddy: { url: 'https://example.com' } } },
 			images: { update: { on: true } },
 			alerts: { channels: { Phone: { service: 'ntfy', server: 'ntfy.sh', topic: 'abc' } } }
 		})
@@ -113,6 +114,11 @@ test('settings the configuration sets show locked, and say where they are set', 
 	const timeout = page.getByRole('button', { name: 'Require password' });
 	await expect(timeout).toContainText('After 1 day of inactivity');
 	await expect(timeout).toBeDisabled();
+
+	await page.goto('/settings/links');
+	await expect(page.getByLabel('Address for caddy')).toHaveValue('https://example.com');
+	await expect(page.getByLabel('Address for caddy')).toBeDisabled();
+	await expect(page.getByRole('button', { name: 'Add link' })).toBeDisabled();
 
 	await page.goto('/settings/images');
 	const update = page.getByRole('switch', { name: 'Update containers' });
@@ -140,7 +146,13 @@ test('settings the configuration sets show locked, and say where they are set', 
 
 	// What is off is dimmed, its name too, and under the plain arrow.
 	await page.setViewportSize({ width: 1300, height: 800 });
-	for (const where of ['/', '/settings/account', '/settings/images', '/settings/alerts']) {
+	for (const where of [
+		'/',
+		'/settings/account',
+		'/settings/links',
+		'/settings/images',
+		'/settings/alerts'
+	]) {
 		await page.goto(where);
 		await expect(page.locator(':disabled:visible').first()).toBeVisible();
 		const wrong = await page.locator(':disabled:visible').evaluateAll((all) =>
@@ -178,7 +190,7 @@ test('settings the configuration sets show locked, and say where they are set', 
 	await page.goto('/settings/account');
 	await expect(managed).toBeVisible();
 	const plain = await measure();
-	for (const section of ['images', 'alerts']) {
+	for (const section of ['images', 'alerts', 'links']) {
 		await page.goto(`/settings/${section}`);
 		await expect(managed).toBeVisible();
 		for (let width = 1300; width >= 320; width -= 20) {

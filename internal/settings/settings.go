@@ -48,6 +48,8 @@ type Options struct {
 	Secrets string
 	// Units are the containers' services, which the file names by container.
 	Units []string
+	// Groups are the groups' targets, which a link may be of too.
+	Groups []string
 	// Track makes a new file known to git, when the folder is in a repository; nil: it is not told.
 	Track func(ctx context.Context, path string) error
 }
@@ -105,9 +107,10 @@ type Store struct {
 	// memory holds the file and the secrets of a store with no File.
 	memory map[string]string
 
-	watchedState    watch.Latest[State]
-	watchedSchedule watch.Latest[images.Schedule]
-	watchedMuted    watch.Latest[[]string]
+	watchedState      watch.Latest[State]
+	watchedSchedule   watch.Latest[images.Schedule]
+	watchedMuted      watch.Latest[[]string]
+	watchedContainers watch.Latest[Containers]
 }
 
 // Open reads the settings, making the file with the defaults when there is none, and follows it
@@ -132,6 +135,7 @@ func Open(ctx context.Context, o Options) *Store {
 	s.watchedState.Publish(s.state)
 	s.watchedSchedule.Publish(s.now.Images)
 	s.watchedMuted.Publish(s.muted())
+	s.watchedContainers.Publish(s.now.Containers)
 	if s.memory == nil {
 		go s.follow()
 	}
@@ -219,10 +223,13 @@ func (s *Store) adopt(c content, byFile bool) {
 	if !slices.Equal(before.Alerts.Muted, s.now.Alerts.Muted) {
 		s.watchedMuted.Publish(s.muted())
 	}
+	if !reflect.DeepEqual(before.Containers, s.now.Containers) {
+		s.watchedContainers.Publish(s.now.Containers)
+	}
 }
 
 func (s *Store) reader() *reader {
-	return &reader{units: s.Units, secret: s.secret, own: s.own}
+	return &reader{units: s.Units, linked: s.linked, secret: s.secret, own: s.own}
 }
 
 // write writes the file, new or not, keeping who may read it. The caller holds mu.

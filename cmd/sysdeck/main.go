@@ -243,13 +243,13 @@ func checkSettings(file string) error {
 // containers' folder or, without one, in the state folder. Without a state folder, where the secrets
 // go, all is kept in memory.
 func openSettings(ctx context.Context, cfg config, units systemd.Manager, folder string) (*settings.Store, error) {
-	o := settings.Options{Track: nixos.GitCLI{}.Track, Units: cfg.units}
+	o := settings.Options{Track: nixos.GitCLI{}.Track, Units: cfg.units, Groups: cfg.groups}
 	if cfg.demo {
 		list, err := units.Units(ctx)
 		if err != nil {
 			return nil, err
 		}
-		o.Units = nil
+		o.Units, o.Groups = nil, systemd.DemoGroups()
 		for _, u := range list {
 			if !strings.HasSuffix(u.Name, ".target") {
 				o.Units = append(o.Units, u.Name)

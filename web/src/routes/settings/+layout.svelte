@@ -4,7 +4,13 @@
 	import Card from '#lib/components/Card.svelte';
 	import CardHead from '#lib/components/CardHead.svelte';
 	import SideNav from '#lib/components/SideNav.svelte';
-	import { AccountIcon, ImagesIcon, AlertsIcons, type IconComponent } from '#lib/icons.ts';
+	import {
+		AccountIcon,
+		ImagesIcon,
+		LinkIcon,
+		AlertsIcons,
+		type IconComponent
+	} from '#lib/icons.ts';
 	import { meta } from '#lib/meta.ts';
 	import { session } from '#lib/session.svelte.ts';
 	import { managedNote, settings } from '#lib/settings.svelte.ts';
@@ -40,6 +46,13 @@
 			title: 'Alerts',
 			icon: AlertsIcons,
 			problems: ['settings', 'channels'],
+			file: true
+		},
+		{
+			href: '/settings/links',
+			title: 'Links',
+			icon: LinkIcon,
+			problems: ['settings'],
 			file: true
 		}
 	];

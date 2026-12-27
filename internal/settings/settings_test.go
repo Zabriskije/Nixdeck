@@ -17,11 +17,13 @@ import (
 
 var units = []string{"docker-caddy.service", "docker-jellyfin.service", "docker-twin.service", "podman-twin.service"}
 
+var groups = []string{"docker-compose-paperless-root.target", "jellyfin.target"}
+
 // open is the settings with text in the file (empty: no file), looked at only by poll.
 func open(t *testing.T, text string) *Store {
 	t.Helper()
 	dir := t.TempDir()
-	o := Options{File: filepath.Join(dir, FileName), Secrets: filepath.Join(dir, "state", "secrets"), Units: units}
+	o := Options{File: filepath.Join(dir, FileName), Secrets: filepath.Join(dir, "state", "secrets"), Units: units, Groups: groups}
 	if text != "" {
 		writeFile(t, o.File, text)
 	}
@@ -69,6 +71,10 @@ func TestTheFirstFileSaysEveryDefault(t *testing.T) {
 	want := `
 sessions:
   timeout: 30d
+containers:
+  showPorts: true
+  newTab: true
+  links: {}
 images:
   removeReplaced: true
   removeBuildCache: false
@@ -476,7 +482,7 @@ func TestASecretThatDoesNotReadIsTheChannelsProblem(t *testing.T) {
 }
 
 func TestInMemory(t *testing.T) {
-	s := Open(t.Context(), Options{Units: units})
+	s := Open(t.Context(), Options{Units: units, Groups: groups})
 	if err := s.AddChannel(telegram); err != nil {
 		t.Fatal(err)
 	}
@@ -513,7 +519,7 @@ func TestManaged(t *testing.T) {
 	file := filepath.Join(dir, "nix.json")
 	text := `{"images":{"removeReplaced":false},"alerts":{"channels":{"Phone":{"service":"ntfy","server":"ntfy.sh","topic":"n"}}}}`
 	writeFile(t, file, text)
-	s := Open(t.Context(), Options{File: file, Managed: true, Secrets: filepath.Join(dir, "secrets"), Units: units})
+	s := Open(t.Context(), Options{File: file, Managed: true, Secrets: filepath.Join(dir, "secrets"), Units: units, Groups: groups})
 	if !s.State().Managed || s.Schedule().RemoveReplaced || s.First() {
 		t.Errorf("state %+v, schedule %+v", s.State(), s.Schedule())
 	}

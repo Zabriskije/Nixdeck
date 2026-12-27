@@ -518,7 +518,20 @@ code {
 	top: anchor(bottom);
 	/* stylelint-disable-next-line sysdeck/margin-from-parent -- the gap to its anchor */
 	margin-top: var(--space-1);
-	position-try-fallbacks: flip-block;
+	/* As far from the window's edge as a tooltip. */
+	bottom: var(--space-2);
+	align-self: start;
+	/* Five at most: Chromium tries no more. */
+	position-try-fallbacks:
+		flip-block,
+		flip-inline,
+		flip-block flip-inline,
+		--dropdown-below,
+		--dropdown-above;
+	/* Eight choices, and half of the next to say that it scrolls. */
+	--choice: calc(var(--leading-sm) + 2 * var(--space-1-5));
+	max-height: calc(8 * (var(--choice) + var(--space-0-5)) + var(--choice) / 2 + var(--space-1));
+	overflow-y: auto;
 
 	&:popover-open {
 		display: grid;
@@ -530,6 +543,23 @@ code {
 		/* stylelint-disable-next-line sysdeck/margin-from-parent -- a separator's room */
 		margin: var(--space-0-5) calc(-1 * var(--space-1));
 	}
+}
+
+/* Too long for either side, it takes the room there is: below unless that is only a few choices. */
+@position-try --dropdown-below {
+	/* The browser's own for a popover is fit-content. */
+	height: auto;
+	align-self: stretch;
+	min-height: calc(4 * var(--choice));
+}
+
+@position-try --dropdown-above {
+	top: var(--space-2);
+	bottom: anchor(top);
+	/* stylelint-disable-next-line sysdeck/margin-from-parent -- the gap to its anchor */
+	margin: 0 0 var(--space-1);
+	height: auto;
+	align-self: stretch;
 }
 
 .popover-item {

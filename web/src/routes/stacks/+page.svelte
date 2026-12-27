@@ -19,6 +19,7 @@
 	import GroupMark from '#lib/components/GroupMark.svelte';
 	import { pendingText, type Pending } from '#lib/pending.ts';
 	import FileDot from '#lib/components/FileDot.svelte';
+	import Links from '#lib/components/Links.svelte';
 	import InfoCard, { type Fact } from '#lib/components/InfoCard.svelte';
 	import Input from '#lib/components/Input.svelte';
 	import Notice from '#lib/components/Notice.svelte';
@@ -393,7 +394,7 @@
 						{#snippet lead()}<FileDot {file} count={!file.group} />{/snippet}
 						{#snippet after()}{#if file.group}<GroupMark {file} />{/if}<StateMark
 								state={file.state}
-							/>{/snippet}
+							/><Links units={file.units} group={file.group && `${file.group}.target`} />{/snippet}
 						{#snippet end()}
 							<Tools reverse>
 								<Tooltip text="Discard the changes">

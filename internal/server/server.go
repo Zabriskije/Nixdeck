@@ -55,6 +55,9 @@ func New(ui fs.FS, units systemd.Manager, stats Stats, logs journal.Reader, gate
 	mux.HandleFunc("PUT /api/alerts/channels/{id}", withAlerts(al, updateChannel))
 	mux.HandleFunc("DELETE /api/alerts/channels/{id}", withAlerts(al, removeChannel))
 	mux.HandleFunc("POST /api/alerts/test", withAlerts(al, testChannel))
+	mux.HandleFunc("PUT /api/containers", setContainers(st))
+	mux.HandleFunc("PUT /api/units/{name}/link", setLink(st))
+	mux.HandleFunc("DELETE /api/units/{name}/link", setLink(st))
 	mux.HandleFunc("GET /api/units/{name}/logs", logsOf(units, logs, nix.Folder))
 	mux.HandleFunc("GET /api/units/{name}/logs/older", olderLogs(units, logs, nix.Folder))
 	mux.HandleFunc("GET /api/files", listFiles(nix))
@@ -111,8 +114,9 @@ type initial struct {
 	Stats   *metrics.Reading `json:"stats,omitempty"`
 	Updates *images.Updates  `json:"updates,omitempty"`
 	// Muted is there, maybe empty, when the app has alerts.
-	Muted    *[]string       `json:"muted,omitempty"`
-	Settings *settings.State `json:"settings,omitempty"`
+	Muted      *[]string            `json:"muted,omitempty"`
+	Settings   *settings.State      `json:"settings,omitempty"`
+	Containers *settings.Containers `json:"containers,omitempty"`
 }
 
 // servePage sends index.html with initial in it. It holds this browser's data, so no cache keeps it.
@@ -149,6 +153,8 @@ func servePage(w http.ResponseWriter, r *http.Request, page []byte, gate *auth.G
 		if st != nil {
 			state := st.State()
 			data.Settings = &state
+			c := st.Containers()
+			data.Containers = &c
 		}
 	}
 	// encode escapes <, > and &, so the JSON cannot close the script element.

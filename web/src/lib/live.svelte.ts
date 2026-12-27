@@ -9,6 +9,7 @@ import { SignInIcon } from './icons.ts';
 import { muted } from './muted.svelte.ts';
 import { failedToast } from './problems.ts';
 import { session } from './session.svelte.ts';
+import { shown } from './shown.svelte.ts';
 import { settings } from './settings.svelte.ts';
 import { toasts } from './toasts.svelte.ts';
 
@@ -74,6 +75,9 @@ class Live {
 		});
 		source.addEventListener('settings', (e) => {
 			settings.state = JSON.parse(e.data);
+		});
+		source.addEventListener('containers', (e) => {
+			shown.state = JSON.parse(e.data);
 		});
 		// It says so once, as it happens: its channel keeps why in the settings.
 		source.addEventListener('alertFailed', (e) => {
@@ -148,6 +152,7 @@ class Live {
 		const off = take('muted');
 		if (off) muted.set(off);
 		settings.state = take('settings') ?? settings.state;
+		shown.state = take('containers') ?? shown.state;
 		this.ready = true;
 	}
 

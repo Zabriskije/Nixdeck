@@ -8,6 +8,7 @@
 	import Filter from '#lib/components/Filter.svelte';
 	import Meter from '#lib/components/Meter.svelte';
 	import Spinner from '#lib/components/Spinner.svelte';
+	import Links from '#lib/components/Links.svelte';
 	import Ports from '#lib/components/Ports.svelte';
 	import StateMark from '#lib/components/StateMark.svelte';
 	import FileDot from '#lib/components/FileDot.svelte';
@@ -34,6 +35,7 @@
 	import UpdateMark from '#lib/components/UpdateMark.svelte';
 	import CheckUpdates from './CheckUpdates.svelte';
 	import Prune from './Prune.svelte';
+	import { shown as after } from '#lib/shown.svelte.ts';
 	import { files, fileTitle, stacksPath } from '#lib/files.svelte.ts';
 	import { SvelteSet } from 'svelte/reactivity';
 	import {
@@ -221,6 +223,7 @@
 	function measure() {
 		if (!held) return;
 		const table = held.querySelector('table')!;
+		loosen();
 		held.dataset.fit = '';
 		held.dataset.measure = '';
 		const width = (e: Element) => e.getBoundingClientRect().width;
@@ -233,7 +236,8 @@
 		};
 		const frame = getComputedStyle(table.parentElement!);
 		const sides = parseFloat(frame.borderLeftWidth) + parseFloat(frame.borderRightWidth);
-		nameWidth = head('name');
+		// Whole pixels, as the columns are laid out: a fraction short, the name would be cut.
+		nameWidth = Math.ceil(head('name'));
 		held.style.setProperty('--name', `${nameWidth + sides}px`);
 		held.style.setProperty('--cpu-figure', `${figure('cpu')}px`);
 		held.style.setProperty('--memory-figure', `${figure('memory')}px`);
@@ -241,17 +245,37 @@
 		fit();
 	}
 
+	/** Puts back what follows the names, and returns their rows' names. */
+	function loosen() {
+		const names = [...held!.querySelectorAll<HTMLElement>('td.col-name .name')];
+		for (const n of names) delete n.dataset.tight;
+		return names;
+	}
+
+	function isCut(name: HTMLElement) {
+		const text = name.querySelector('.ellipsis')!;
+		const all = document.createRange();
+		all.selectNodeContents(text);
+		return all.getBoundingClientRect().width > text.getBoundingClientRect().width + 0.01;
+	}
+
 	/** As the card narrows, the name stays whole while anything else can give way: the first step
-	 *  that leaves it its width. */
+	 *  that leaves it its width. Past them all, in each row whose name is cut, the links become an
+	 *  icon, then the ports go. */
 	function fit() {
 		if (!held || !nameWidth) return;
 		const name = held.querySelector('th.col-name')!;
 		const frame = name.closest('table')!.parentElement!;
-		// Measured in fractions of a pixel, a touch under for rounding.
+		const names = loosen();
 		for (let n = 0; n <= steps.length; n++) {
 			held.dataset.fit = steps.slice(0, n).join(' ');
-			const whole = name.getBoundingClientRect().width >= nameWidth - 0.5;
+			const whole = name.getBoundingClientRect().width >= nameWidth - 0.01;
 			if (whole && frame.scrollWidth <= frame.clientWidth) return;
+		}
+		let cut = names;
+		for (const step of ['links', 'ports']) {
+			cut = cut.filter(isCut);
+			for (const n of cut) n.dataset.tight = step;
 		}
 	}
 
@@ -422,7 +446,8 @@
 									<a class="text ellipsis" {href}>{name}</a>
 									<GroupMark file={row.file} />
 									<StateMark state={row.file.state} />
-									<Ports units={row.file.units} />
+									{#if after.state.showPorts}<Ports units={row.file.units} />{/if}
+									<Links units={row.file.units} group={row.unit.name} />
 									<UpdateMark units={row.file.units} {name} />
 									<Tooltip text={isOpen ? 'Hide its containers' : 'Show its containers'}>
 										<Button
@@ -465,7 +490,8 @@
 										<StateMark state={files.fileOf(unit.name)?.state} />
 										<Unmanaged name={unit.name} />
 									{/if}
-									<Ports units={[unit.name]} />
+									{#if after.state.showPorts}<Ports units={[unit.name]} />{/if}
+									<Links units={[unit.name]} />
 									<UpdateMark units={[unit.name]} name={displayName(unit)} />
 								</span>
 							</td>

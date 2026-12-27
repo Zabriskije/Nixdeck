@@ -34,6 +34,9 @@ var demoRequires = map[string][]string{
 	"docker-paperless-web.service": {"docker-paperless-db.service", "docker-paperless-redis.service"},
 }
 
+// DemoGroups are the demo's groups, by target.
+func DemoGroups() []string { return slices.Sorted(maps.Keys(demoGroups)) }
+
 // demoGroups is the services attached to each target.
 var demoGroups = map[string][]string{
 	DemoGroup:        {"docker-gitea-db.service", "docker-gitea.service"},

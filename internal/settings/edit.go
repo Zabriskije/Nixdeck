@@ -22,6 +22,7 @@ func firstText() []byte {
 	for _, path := range []string{"images.update", "images.prune", "alerts.events.cpu", "alerts.events.memory", "alerts.events.temp", "alerts.events.disk", "alerts.events.restarts"} {
 		mapping(root, strings.Split(path, ".")).Style = yaml.FlowStyle
 	}
+	put(mapping(root, []string{"containers"}), "links", &yaml.Node{Kind: yaml.MappingNode, Style: yaml.FlowStyle})
 	a := mapping(root, []string{"alerts"})
 	put(a, "muted", &yaml.Node{Kind: yaml.SequenceNode, Style: yaml.FlowStyle})
 	put(a, "channels", &yaml.Node{Kind: yaml.MappingNode, Style: yaml.FlowStyle})
@@ -150,6 +151,14 @@ func set(root *yaml.Node, path []string, v any) {
 	put(mapping(root, path[:len(path)-1]), path[len(path)-1], scalar(v))
 }
 
+// nameOf is how the file says a unit: its container, or whole when two have that name.
+func nameOf(unit string, all []string) string {
+	if n := container(unit); len(unitsOf(n, all)) == 1 {
+		return n
+	}
+	return unit
+}
+
 // mute turns the alerts of units off or back on in the list, whose other names stay as they are.
 func mute(root *yaml.Node, units, all []string, muted bool) {
 	a := mapping(root, []string{"alerts"})
@@ -161,13 +170,6 @@ func mute(root *yaml.Node, units, all []string, muted bool) {
 		}
 	} else {
 		put(a, "muted", list)
-	}
-	// name is how the file says a unit: its container, or whole when two have that name.
-	name := func(unit string) string {
-		if n := container(unit); len(unitsOf(n, all)) == 1 {
-			return n
-		}
-		return unit
 	}
 	var kept []*yaml.Node
 	covered := map[string]bool{}
@@ -191,7 +193,7 @@ func mute(root *yaml.Node, units, all []string, muted bool) {
 		for _, u := range units {
 			if !covered[u] {
 				covered[u] = true
-				kept = append(kept, scalar(name(u)))
+				kept = append(kept, scalar(nameOf(u, all)))
 			}
 		}
 	}

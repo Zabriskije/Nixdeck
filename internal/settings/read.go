@@ -29,6 +29,7 @@ type Settings struct {
 	Alerts alerts.Kept
 	// SessionTimeout is how long a sign-in lasts unused, one of auth.Timeouts.
 	SessionTimeout string
+	Containers     Containers
 }
 
 // Default are the settings with nothing in the file.
@@ -36,6 +37,7 @@ func Default() Settings {
 	return Settings{
 		Images: images.DefaultSchedule, Alerts: alerts.Kept{Events: alerts.DefaultEvents},
 		SessionTimeout: auth.DefaultTimeout,
+		Containers:     Containers{ShowPorts: true, NewTab: true, Links: map[string]Link{}},
 	}
 }
 
@@ -72,6 +74,8 @@ type leaf struct {
 func leaves(s *Settings) []leaf {
 	out := []leaf{
 		{path: "sessions.timeout", ptr: &s.SessionTimeout, names: timeouts},
+		{path: "containers.showPorts", ptr: &s.Containers.ShowPorts},
+		{path: "containers.newTab", ptr: &s.Containers.NewTab},
 		{path: "images.removeReplaced", ptr: &s.Images.RemoveReplaced},
 		{path: "images.removeBuildCache", ptr: &s.Images.RemoveBuildCache},
 	}
@@ -150,7 +154,9 @@ func problem(n *yaml.Node, format string, a ...any) *Problem {
 type reader struct {
 	leaves map[string]leaf
 	// units are the containers' services, which the file names by container.
-	units  []string
+	units []string
+	// linked are the services and targets a name stands for in the links.
+	linked func(name string) []string
 	secret func(path string) (string, error)
 	own    func(path string) bool
 
@@ -299,6 +305,8 @@ func (r *reader) group(n *yaml.Node, path string) *Problem {
 			// Nothing after it: the default.
 		case single:
 			p = l.read(e.value)
+		case full == linksPath:
+			p = r.links(e.value)
 		case full == "alerts.muted":
 			p = r.muted(e.value)
 		case full == "alerts.channels":
@@ -317,7 +325,7 @@ func (r *reader) group(n *yaml.Node, path string) *Problem {
 
 // known says whether path is a setting that holds others.
 func (r *reader) known(path string) bool {
-	if path == "alerts.muted" || path == "alerts.channels" {
+	if path == "alerts.muted" || path == "alerts.channels" || path == linksPath {
 		return true
 	}
 	for full := range r.leaves {

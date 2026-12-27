@@ -113,7 +113,7 @@ func TestEventsSendTheMuted(t *testing.T) {
 	}
 	// The first of each come in no order.
 	first := map[string]string{}
-	for range 2 {
+	for range 3 {
 		event, data := readEvent(t, stream)
 		first[event] = data
 	}
@@ -173,6 +173,9 @@ func TestManagedSettingsAreRefused(t *testing.T) {
 		{http.MethodPut, "/api/sessions/timeout", `{"timeout":"1h"}`},
 		{http.MethodPut, "/api/updates/schedule", `{"update":{"on":true,"at":"05:00"},"prune":{"on":false,"at":"05:30"}}`},
 		{http.MethodPut, "/api/alerts/muted", `{"units":["` + sshd.Name + `"],"muted":true}`},
+		{http.MethodPut, "/api/containers", `{"showPorts":true}`},
+		{http.MethodPut, "/api/units/" + sshd.Name + "/link", `{"url":"example.com"}`},
+		{http.MethodDelete, "/api/units/" + sshd.Name + "/link", ""},
 		{http.MethodPost, "/api/alerts/channels", `{"name":"Other","service":"ntfy","fields":{"server":"ntfy.sh","topic":"o"}}`},
 		{http.MethodPut, "/api/alerts/channels/app:Phone", `{"name":"Phone","service":"ntfy","fields":{"server":"ntfy.sh","topic":"o"}}`},
 		{http.MethodDelete, "/api/alerts/channels/app:Phone", ""},

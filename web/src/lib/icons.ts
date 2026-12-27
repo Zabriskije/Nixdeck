@@ -37,6 +37,7 @@ export { default as InfoIcon } from '~icons/lucide/info';
 export { default as KeyIcon } from '~icons/lucide/key-round';
 export { default as LatestIcon } from '~icons/lucide/arrow-down-to-line';
 export { default as LightThemeIcon } from '~icons/lucide/sun';
+export { default as LinkIcon } from '~icons/lucide/link';
 export { default as LoadingIcon } from '~icons/svg-spinners/dot-revolve';
 export { default as LockIcon } from '~icons/lucide/lock';
 export { default as LogsIcon } from '~icons/lucide/scroll-text';
