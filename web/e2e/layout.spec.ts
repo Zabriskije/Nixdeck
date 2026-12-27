@@ -348,7 +348,7 @@ test('a tooltip beside a title card’s name keeps its distance from what it is 
 
 test('the bar drops the theme, then the stacks, before it cuts the name', async ({ page }) => {
 	await page.goto('/');
-	await expect(page.locator('.navbar').getByRole('link', { name: 'Stacks' })).toBeVisible();
+	await expect(page.locator('.navbar').getByRole('link', { name: 'Stack editor' })).toBeVisible();
 	const first: Record<string, number> = {};
 	for (let width = 400; width >= 180; width -= 2) {
 		await page.setViewportSize({ width, height: 800 });
@@ -367,7 +367,7 @@ test('the bar drops the theme, then the stacks, before it cuts the name', async 
 				!!bar.querySelector(`[aria-label="${label}"]`)?.getClientRects().length;
 			return {
 				theme: !!bar.querySelector('.theme button')?.getClientRects().length,
-				stacks: shown('Stacks'),
+				stacks: shown('Stack editor'),
 				settings: shown('Settings'),
 				cut: text.getBoundingClientRect().width > room + 0.01
 			};

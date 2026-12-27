@@ -283,7 +283,7 @@
 
 {#snippet noRows()}
 	{#if !live.ready}<Spinner placeholder />{:else if files.folder && !filter.trim()}No containers
-		yet: <a href={stacksPath()}>create one in the Stack Editor</a>.{:else}No containers found.{/if}
+		yet: <a href={stacksPath()}>create one in the stack editor</a>.{:else}No containers found.{/if}
 {/snippet}
 
 <!-- A number a row has not got: why, when unknown; an empty bar where the column has bars, when

@@ -329,10 +329,10 @@
 	{#if f}{@render fileLine(f)}{/if}
 {/snippet}
 
-<svelte:head><title>Stacks · {meta.name}</title></svelte:head>
+<svelte:head><title>Stack editor · {meta.name}</title></svelte:head>
 
 <main class="page">
-	<InfoCard title="Stack Editor" facts={pageFacts} wrap>
+	<InfoCard title="Stack editor" facts={pageFacts} wrap>
 		{#snippet end()}
 			<Button
 				variant="primary"

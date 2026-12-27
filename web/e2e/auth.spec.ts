@@ -74,7 +74,7 @@ test('a proxy in front signs in, and only it', async ({ open }, info) => {
 	await through.goto('/settings/account');
 	await expect(through.getByText('Signed in as e2e via proxy.')).toBeVisible();
 	await expect(through.getByRole('button', { name: 'Sign out' })).toBeVisible();
-	await expect(through.getByRole('heading', { name: 'Active Sessions' })).toHaveCount(0);
+	await expect(through.getByRole('heading', { name: 'Active sessions' })).toHaveCount(0);
 	await through.goto('/settings/alerts');
 	await expect(through.getByText('Update failed')).toBeVisible();
 	await expect(through.getByText('New sign-in')).toHaveCount(0);

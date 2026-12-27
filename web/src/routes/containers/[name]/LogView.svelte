@@ -169,7 +169,7 @@
 {#snippet dayPill()}{today}{/snippet}
 
 <Card class="log-view" padding="none" style="--from-width: {fromWidth}ch">
-	<CardHead title="Live Logs" class="log-head">
+	<CardHead title="Live logs" class="log-head">
 		{#snippet tools()}
 			<Filter bind:value={filter} />
 		{/snippet}

@@ -1,4 +1,4 @@
-// The Stack Editor: drafts of texts and states, discarding them, checking and rebuilding.
+// The stack editor: drafts of texts and states, discarding them, checking and rebuilding.
 import type { Page } from '@playwright/test';
 import { expect, owned, row, test } from './fixtures.ts';
 import { startServer } from './server.ts';

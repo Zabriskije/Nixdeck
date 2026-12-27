@@ -12,7 +12,7 @@ test('home', async ({ page }) => {
 test('a container', async ({ page }) => {
 	await page.goto('/containers/caddy');
 	await expect(page.getByRole('heading', { name: 'caddy' })).toBeVisible();
-	await expect(page.getByRole('heading', { name: 'Live Logs' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Live logs' })).toBeVisible();
 	await expect(page.locator('.line').first()).toBeVisible();
 });
 
@@ -21,14 +21,14 @@ test('a container that is not there', async ({ page }) => {
 	await expect(page.getByText('No container named “nope”.')).toBeVisible();
 });
 
-test('the Stack Editor', async ({ page }) => {
+test('the stack editor', async ({ page }) => {
 	await page.goto('/stacks');
-	await expect(page.getByRole('heading', { name: 'Stack Editor' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Stack editor' })).toBeVisible();
 	await expect(page.locator('.cm-content')).toContainText('virtualisation.oci-containers');
 	await expect(page.getByRole('button', { name: 'Rebuild', exact: true })).toBeEnabled();
 });
 
-test('a file Disabled stays in the list, and opens in the Stack Editor', async ({ page }) => {
+test('a file Disabled stays in the list, and opens in the stack editor', async ({ page }) => {
 	await page.goto('/');
 	const homepage = row(page, 'homepage');
 	await expect(homepage.getByRole('img', { name: 'Disabled', exact: true })).toBeVisible();
@@ -116,13 +116,13 @@ test('a container’s card says its ports, networks and uptime', async ({ page }
 	await expect(facts.getByText('.service')).toHaveCount(0);
 });
 
-test('a file’s card in the Stack Editor names its service', async ({ page }) => {
+test('a file’s card in the stack editor names its service', async ({ page }) => {
 	await page.goto('/stacks?file=vaultwarden.nix');
 	await expect(page.getByText('docker-vaultwarden.service', { exact: true })).toBeVisible();
 });
 
 for (const g of groups) {
-	test(`a group’s card in the Stack Editor names its target: ${g.name}`, async ({ page }) => {
+	test(`a group’s card in the stack editor names its target: ${g.name}`, async ({ page }) => {
 		await page.goto(`/stacks?file=${g.name}.nix`);
 		await expect(page.getByText(g.target, { exact: true })).toBeVisible();
 	});
@@ -147,7 +147,7 @@ test('a chart’s tip lists a group as one, without its containers', async ({ pa
 test('the settings', async ({ page }) => {
 	await page.goto('/settings');
 	await expect(page).toHaveURL(/\/settings\/account$/);
-	await expect(page.getByRole('heading', { name: 'Active Sessions' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Active sessions' })).toBeVisible();
 	await expect(page.getByText('This browser')).toBeVisible();
 });
 
@@ -309,9 +309,9 @@ test('a caret turns over while what it opens is open', async ({ page }) => {
 test('from one page to another without reloading', async ({ page }) => {
 	await page.goto('/');
 	await page.getByRole('link', { name: 'caddy', exact: true }).click();
-	await expect(page.getByRole('heading', { name: 'Live Logs' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Live logs' })).toBeVisible();
 	await page.getByRole('link', { name: 'Settings' }).click();
-	await expect(page.getByRole('heading', { name: 'Active Sessions' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Active sessions' })).toBeVisible();
 	await page.getByRole('link', { name: 'Home', exact: true }).first().click();
 	await expect(page.getByRole('link', { name: 'caddy', exact: true })).toBeVisible();
 });

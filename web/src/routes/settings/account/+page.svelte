@@ -113,7 +113,7 @@
 		{/snippet}
 	</Section>
 {:else}
-	<Section title="Active Sessions">
+	<Section title="Active sessions">
 		{#snippet actions()}
 			<Button onclick={() => session.signOut()} label="Sign out"><SignOutIcon /></Button>
 		{/snippet}

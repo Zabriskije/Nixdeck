@@ -3,7 +3,7 @@
 	import ThemeButton from '#lib/components/ThemeButton.svelte';
 	import Tooltip from '#lib/components/Tooltip.svelte';
 	import { files } from '#lib/files.svelte.ts';
-	import { HomeIcon, SettingsIcon, StacksIcon } from '#lib/icons.ts';
+	import { HomeIcon, SettingsIcon, StackEditorIcon } from '#lib/icons.ts';
 	import { meta } from '#lib/meta.ts';
 	import { ms } from '#lib/motion.ts';
 	import { fly } from 'svelte/transition';
@@ -67,9 +67,9 @@
 	<span class="theme"><ThemeButton /></span>
 	{#if files.paths}
 		<span class="stacks">
-			<Tooltip text="Stacks">
-				<Button href="/stacks" variant="ghost" size="square" aria-label="Stacks">
-					<span class="glyph"><StacksIcon /></span>
+			<Tooltip text="Stack editor">
+				<Button href="/stacks" variant="ghost" size="square" aria-label="Stack editor">
+					<span class="glyph"><StackEditorIcon /></span>
 				</Button>
 			</Tooltip>
 		</span>

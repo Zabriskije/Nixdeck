@@ -1,4 +1,4 @@
-// The changes made in the Stack Editor and not applied yet, kept in the browser until a rebuild
+// The changes made in the stack editor and not applied yet, kept in the browser until a rebuild
 // applies them or they are discarded.
 
 import type { FileState } from '#lib/api.ts';
