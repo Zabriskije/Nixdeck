@@ -21,7 +21,7 @@ in
       listen = "0.0.0.0:9898";
     };
   };
-  # Reached from its own address too, which is no proxy: the header is not believed from there.
+  # Reached from another machine too, which is no proxy: the header is not believed from there.
   nodes.proxied = {
     imports = [ common ];
     services.sysdeck = {
@@ -61,20 +61,20 @@ in
     with subtest("asks for none when told so"):
         assert code(nologin, f"{api}/units") == "200"
         assert session(nologin) == {"auth": "none", "setup": False, "signedIn": True}
-        nologin.succeed("journalctl -u sysdeck -o cat | grep -q 'authentication disabled'")
+        nologin.succeed("journalctl -u sysdeck -o cat | grep 'authentication disabled' >/dev/null")
 
     with subtest("has the command that hashes a password"):
         out = nologin.succeed("echo testtest | sysdeck hash-password")
         assert out.startswith("$argon2id$"), out
 
     with subtest("serves the front end the package built"):
-        nologin.succeed("curl -sf http://127.0.0.1:9898/ | grep -q '/_app/immutable/'")
+        nologin.succeed("curl -sf http://127.0.0.1:9898/ | grep '/_app/immutable/' >/dev/null")
 
     with subtest("believes the proxy in front, and only it"):
         assert code(proxied, f"-H 'Remote-User: alice' {api}/units") == "200"
         assert code(proxied, f"{api}/units") == "401"
         assert code(proxied, f"-H 'Remote-User: bob' {api}/units") == "401"
-        assert code(proxied, "-H 'Remote-User: alice' http://proxied:9898/api/units") == "401"
+        assert code(chosen, "-H 'Remote-User: alice' http://proxied:9898/api/units") == "401"
         state = json.loads(proxied.succeed(f"curl -sf -H 'Remote-User: alice' {api}/session"))
         assert state == {
             "auth": "proxy",

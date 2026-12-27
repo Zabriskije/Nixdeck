@@ -82,6 +82,13 @@ in
             f"curl -s -o /dev/null -w '%{{http_code}}' -X POST http://127.0.0.1:9898/api/units/{name}/{action}"
         )
 
+    # A service is active before its container runs: stopped in between, Docker stops nothing, the
+    # container starts all the same and the service waits for it to end.
+    def wait_running(container):
+        machine.wait_until_succeeds(
+            f"docker inspect -f '{{{{.State.Running}}}}' {container} | grep -x true", timeout=90
+        )
+
     with subtest("lists the containers and nothing else"):
         units = json.loads(machine.succeed("curl -sf http://127.0.0.1:9898/api/units"))
         state = {u["name"]: u["active"] for u in units}
@@ -99,6 +106,7 @@ in
 
     with subtest("follows a stop and a start, and nothing else"):
         machine.succeed("systemd-run --unit=fresh sleep 600")
+        wait_running("ticker")
         machine.succeed("systemctl stop docker-ticker.service")
         wait_event("unit", "docker-ticker.service", "inactive")
         machine.succeed("systemctl start docker-ticker.service")
@@ -108,10 +116,12 @@ in
 
     # Docker under several VMs at once can take a while to stop and start a container.
     with subtest("stops, starts and restarts through polkit"):
+        wait_running("ticker")
         assert act("docker-ticker.service", "stop") == "202"
         machine.wait_until_fails("systemctl is-active docker-ticker.service", timeout=90)
         assert act("docker-ticker.service", "start") == "202"
         machine.wait_until_succeeds("systemctl is-active docker-ticker.service", timeout=90)
+        wait_running("ticker")
         pid = machine.succeed("systemctl show -P MainPID docker-ticker.service")
         assert act("docker-ticker.service", "restart") == "202"
         machine.wait_until_succeeds(
@@ -142,6 +152,7 @@ in
 
     with subtest("polkit allows the app nothing more"):
         as_app = "systemd-run --wait --pipe -p DynamicUser=yes -p User=sysdeck systemctl --no-ask-password"
+        wait_running("ticker")
         machine.succeed(f"{as_app} restart docker-ticker.service")
         machine.fail(f"{as_app} stop sample.service")
         machine.fail(f"{as_app} kill docker-ticker.service")
@@ -159,6 +170,8 @@ in
     # Stopped, a container is gone, and its image used by none: a declared one's stays all the same.
     with subtest("prunes only the images no container needs"):
         machine.succeed("docker load -i ${spare}")
+        wait_running("ticker")
+        wait_running("idle")
         machine.succeed("systemctl stop docker-ticker.service docker-idle.service")
         machine.wait_until_succeeds('test -z "$(docker ps -aq)"', timeout=90)
         prunable = json.loads(machine.succeed("curl -sf -b /tmp/jar http://127.0.0.1:9898/api/images/prunable"))
