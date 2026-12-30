@@ -125,6 +125,18 @@ deps-hash host=env("SYSDECK_TEST_VM_HOST", ""):
         echo "${dep#*:} = $hash"
     done
 
+# Write OPTIONS.md from the NixOS module's options (after one changes), with Nix: here, or on an SSH host
+# (argument or SYSDECK_TEST_VM_HOST)
+options host=env("SYSDECK_TEST_VM_HOST", ""):
+    #!/usr/bin/env bash
+    set -euo pipefail
+    host='{{host}}'
+    if [ -z "$host" ] && ! command -v nix >/dev/null; then
+        echo "The options need Nix: run 'just options <ssh host>' or set SYSDECK_TEST_VM_HOST in .env"; exit 1
+    fi
+    out=$(nix/on-host.sh "$host" "nix eval --raw --file nix/options.nix")
+    printf '%s\n' "$out" > OPTIONS.md
+
 # Format, vet, lint and type checks, Go and front end
 check:
     @out="$(gofmt -l cmd internal)"; if [ -n "$out" ]; then echo "Not formatted (just fmt):"; echo "$out"; exit 1; fi

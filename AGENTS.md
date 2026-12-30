@@ -17,6 +17,7 @@ Operating manual for Sysdeck, a web app to see and run the containers NixOS decl
 | Install the browsers the browser tests drive (once per Playwright upgrade) | `cd web && pnpm exec playwright install chromium webkit` |
 | NixOS VM tests, on Linux with Nix (here, or on an SSH host: argument or `SYSDECK_TEST_VM_HOST` in `.env`; `SYSDECK_TEST_VM_JOBS` at once, 2 by default, compiling on `SYSDECK_TEST_VM_CORES` cores, as Nix is set by default) | `just test-vm [host]` |
 | After `go.mod` or `web/pnpm-lock.yaml` changes: write the Go modules' and the front end's packages' hashes (`vendorHash`, `hash`) in `nix/package.nix`, as Nix finds them (same host as the VM tests) | `just deps-hash [host]` |
+| After an option of the NixOS module changes: write `OPTIONS.md` from the module (with Nix, here or on the VM tests' host; the CI refuses an old one). The README's examples are by hand: keep them right too | `just options [host]` |
 | Format, vet, lint, type checks | `just check` |
 | Write the licenses of all the app ships, which the About page opens (after a dependency changes; `just check` says when) | `just licenses` |
 | Format everything | `just fmt` |

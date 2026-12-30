@@ -32,10 +32,11 @@ Add a test for what you change: [AGENTS.md](AGENTS.md) says which kind goes wher
 | Anything | `just check` and `just test` |
 | The interface | `just test-e2e` |
 | The NixOS module, or how the app talks to the system | `just test-vm` |
+| An option of the NixOS module | `just options` |
 | A dependency | `just licenses` and `just deps-hash` |
 
 - `just test-e2e` needs its browsers: `cd web && pnpm exec playwright install chromium webkit`.
-- `just test-vm` and `just deps-hash` need Linux with Nix. From another system, add an SSH host: `just test-vm <host>`.
+- `just test-vm` and `just deps-hash` need Linux with Nix, `just options` only Nix. From another system, add an SSH host: `just test-vm <host>`.
 
 ## Open a pull request
 
