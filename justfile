@@ -130,7 +130,11 @@ check:
     @out="$(gofmt -l cmd internal)"; if [ -n "$out" ]; then echo "Not formatted (just fmt):"; echo "$out"; exit 1; fi
     go vet {{go}}
     golangci-lint run {{go}}
-    cd web && pnpm check && pnpm lint && pnpm format:check
+    cd web && pnpm check && pnpm lint && pnpm format:check && node licenses.ts --check
+
+# Write the licenses of all the app ships, which the About page opens (after a dependency changes)
+licenses:
+    cd web && node licenses.ts
 
 # Format everything
 fmt:

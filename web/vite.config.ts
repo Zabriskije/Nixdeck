@@ -10,9 +10,13 @@ const api = 'http://127.0.0.1:9898';
 // With SYSDECK_DEV_PASSWORD=proxy (.env), Vite stands in for a proxy that signs in in front.
 const proxyUser = process.env.SYSDECK_DEV_PASSWORD === 'proxy' ? 'dev' : undefined;
 
-// The app's name is written once, in Go (internal/meta); the front end reads it from there.
-const name = /const Name = "([^"]+)"/.exec(readFileSync('../internal/meta/meta.go', 'utf8'))?.[1];
-if (!name) throw new Error('internal/meta/meta.go: no Name constant');
+// The app's name and version are written once, in Go (internal/meta); the front end reads them from there.
+const facts = readFileSync('../internal/meta/meta.go', 'utf8');
+function fact(constant: string) {
+	const value = new RegExp(`const ${constant} = "([^"]+)"`).exec(facts)?.[1];
+	if (!value) throw new Error(`internal/meta/meta.go: no ${constant} constant`);
+	return value;
+}
 
 // The first browsers with all the app draws with: anchor positioning (tooltips, selects, menus),
 // the newest. They also keep light-dark() native: an older target rewrites it into variables that
@@ -45,7 +49,10 @@ export default defineConfig({
 		// defaultClass stamps every generated <svg>, so one app.css rule sizes them all.
 		Icons({ compiler: 'svelte', defaultClass: 'icon' })
 	],
-	define: { __APP_NAME__: JSON.stringify(name) },
+	define: {
+		__APP_NAME__: JSON.stringify(fact('Name')),
+		__APP_VERSION__: JSON.stringify(fact('Version'))
+	},
 	build: { cssTarget: browsers },
 	// Lightning CSS in development too, so the dev server adds the same prefixes as the build.
 	css: { transformer: 'lightningcss', lightningcss: { targets } },

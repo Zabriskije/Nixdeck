@@ -152,6 +152,16 @@ test('the settings', async ({ page }) => {
 	await expect(page.getByText('This browser')).toBeVisible();
 });
 
+test('the version, the source and the licenses', async ({ page }) => {
+	await page.goto('/settings/about');
+	await expect(page.getByText(/^Version \d+\.\d+\.\d+/)).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Source code' })).toBeVisible();
+	const href = await page.getByRole('link', { name: 'Open source licenses' }).getAttribute('href');
+	const licenses = await page.request.get(href!);
+	expect(licenses.headers()['content-type']).toContain('text/plain');
+	expect(await licenses.text()).toMatch(/^svelte \d/m);
+});
+
 test('a container’s alerts go off and on, and a group’s with its containers', async ({
 	open
 }, info) => {

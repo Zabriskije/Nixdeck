@@ -13,7 +13,8 @@ const pages: [string, (page: Page) => Locator][] = [
 	['/settings/account', (page) => page.getByText('This browser')],
 	['/settings/images', (page) => page.getByRole('switch', { name: 'Update containers' })],
 	['/settings/alerts', (page) => page.getByRole('switch', { name: 'Container failed' })],
-	['/settings/links', (page) => page.getByRole('switch', { name: 'Show ports' })]
+	['/settings/links', (page) => page.getByRole('switch', { name: 'Show ports' })],
+	['/settings/about', (page) => page.getByRole('link', { name: 'Open source licenses' })]
 ];
 
 for (const [path, loaded] of pages) {

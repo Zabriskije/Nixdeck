@@ -9,7 +9,10 @@
 }:
 
 let
-  version = "0.0.0";
+  # Written once, in Go.
+  version = lib.head (
+    builtins.match ".*const Version = \"([^\"]+)\".*" (builtins.readFile ../internal/meta/meta.go)
+  );
 
   # The front end, built on its own: a change to Go alone does not build it again.
   web = stdenvNoCC.mkDerivation (finalAttrs: {
@@ -25,7 +28,7 @@ let
         ../web/vite.config.ts
         ../web/tsconfig.json
         ../web/src
-        # The app's name, which vite.config.ts reads.
+        # The app's name and version, which vite.config.ts reads.
         ../internal/meta/meta.go
       ];
     };
@@ -90,5 +93,10 @@ buildGoModule {
 
   passthru = { inherit web; };
 
-  meta.mainProgram = "sysdeck";
+  meta = {
+    description = "Web app to see and run the containers NixOS declares";
+    homepage = "https://github.com/zabriskije/sysdeck";
+    license = lib.licenses.agpl3Only;
+    mainProgram = "sysdeck";
+  };
 }

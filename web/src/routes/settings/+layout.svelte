@@ -5,6 +5,7 @@
 	import CardHead from '#lib/components/CardHead.svelte';
 	import SideNav from '#lib/components/SideNav.svelte';
 	import {
+		AboutIcon,
 		AccountIcon,
 		ImagesIcon,
 		LinkIcon,
@@ -54,6 +55,11 @@
 			icon: LinkIcon,
 			problems: ['settings'],
 			file: true
+		},
+		{
+			href: '/settings/about',
+			title: 'About',
+			icon: AboutIcon
 		}
 	];
 	const current = $derived(sections.find((s) => s.href === page.url.pathname));

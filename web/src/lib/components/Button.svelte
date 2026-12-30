@@ -17,6 +17,8 @@
 		size?: 'default' | 'small' | 'square' | 'small-square';
 		/** Makes it a link to there, drawn the same. */
 		href?: string;
+		/** With href, opens it in a new tab. */
+		newTab?: boolean;
 		/** Raised with a shadow, for a button over what scrolls. */
 		floating?: boolean;
 		/** Its last action failed: drawn in the color of failure, its tooltip saying why. */
@@ -32,6 +34,7 @@
 		type = 'button',
 		class: className = '',
 		href,
+		newTab = false,
 		floating = false,
 		failed = false,
 		warned = false,
@@ -42,6 +45,8 @@
 {#if href}
 	<a
 		{href}
+		target={newTab ? '_blank' : undefined}
+		rel={newTab ? 'noreferrer' : undefined}
 		class={['button', variant, size, className, { floating, failed, warned }]}
 		aria-label={rest['aria-label']}
 	>

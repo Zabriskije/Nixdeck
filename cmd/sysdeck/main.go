@@ -43,7 +43,8 @@ Commands:
   sysdeck -demo            Try the app with sample data
 
 Options:
-  -listen    Address and port (default ` + defaultListen + `)
+  -listen     Address and port (default ` + defaultListen + `)
+  -version    Show the version
 `
 
 func main() {
@@ -64,6 +65,7 @@ func main() {
 		return
 	}
 
+	version := flag.Bool("version", false, "show the version")
 	listen := flag.String("listen", defaultListen, "address and port")
 	demo := flag.Bool("demo", false, "try the app with sample data")
 	demoEngine := flag.String("demo-engine", "", "with -demo, simulate a Docker failure: stopped, denied or failed")
@@ -91,6 +93,11 @@ func main() {
 	pciIDs := flag.String("pci-ids", "", "file used to find the GPU name")
 	flag.Usage = func() { _, _ = fmt.Fprint(flag.CommandLine.Output(), help) }
 	flag.Parse()
+
+	if *version {
+		fmt.Println(meta.Name, meta.Version)
+		return
+	}
 
 	proxies, err := server.ParseProxies(*trusted)
 	if err != nil {
