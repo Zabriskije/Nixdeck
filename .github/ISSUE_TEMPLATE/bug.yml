@@ -1,0 +1,43 @@
+name: Bug
+description: Something does not work as it should
+labels: [bug]
+body:
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened?
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How can we reproduce it?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Sysdeck version
+      description: In Settings, About
+    validations:
+      required: true
+  - type: dropdown
+    id: engine
+    attributes:
+      label: Container engine
+      options:
+        - Docker
+        - Podman
+        - Rootless Podman
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: From `journalctl -u sysdeck`. Remove anything private.
+      render: text

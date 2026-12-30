@@ -1,16 +1,14 @@
 # Contributing
 
-Thank you for helping. For anything larger than a small fix, please open an issue first, so we can agree on it before you spend time on the code.
+Thank you for wanting to help out.
+
+If you have a small fix, it can go straight to a pull request. For anything larger, please open an issue first so we can agree on it before you spend time on the code.
+
+New features always start with [an issue](https://github.com/zabriskije/sysdeck/issues/new?template=proposal.yml), even small ones, and each feature gets its own. Wait for the `accepted` label before you write the code.
 
 ## Report a bug
 
-Open an issue with:
-
-- what you did, what you expected and what happened
-- the version, from Settings, About
-- the log, from `journalctl -u sysdeck`, with anything private removed
-
-For a vulnerability, follow [SECURITY.md](SECURITY.md) instead.
+Open an issue with the [Bug form](https://github.com/zabriskije/sysdeck/issues/new?template=bug.yml). For a vulnerability, follow [SECURITY.md](SECURITY.md) instead.
 
 ## Set up
 
@@ -25,14 +23,24 @@ Open <http://localhost:5173>. Away from Linux the app shows sample data. To chan
 
 `just` lists every other command. How the code is laid out, and the rules it follows, are in [AGENTS.md](AGENTS.md).
 
+## Test your change
+
+Add a test for what you change: [AGENTS.md](AGENTS.md) says which kind goes where. Then run what your change needs:
+
+| If you changed | Run |
+|---|---|
+| Anything | `just check` and `just test` |
+| The interface | `just test-e2e` |
+| The NixOS module, or how the app talks to the system | `just test-vm` |
+| A dependency | `just licenses` and `just deps-hash` |
+
+- `just test-e2e` needs its browsers: `cd web && pnpm exec playwright install chromium webkit`.
+- `just test-vm` and `just deps-hash` need Linux with Nix. From another system, add an SSH host: `just test-vm <host>`.
+
 ## Open a pull request
 
 1. Work on a branch, and open the pull request to `main`.
-2. Add a test for what you change. AGENTS.md says which kind goes where.
-3. Before each commit, run `just check` and `just test`.
-4. If you changed a dependency, run `just licenses`. If `go.mod` or `web/pnpm-lock.yaml` changed, also run `just deps-hash`, which needs Linux with Nix.
-5. Write commit messages as [Conventional Commits](https://www.conventionalcommits.org), such as `fix: keep the log open after a restart`.
-
-The browser and NixOS tests take longer, so you can leave them to the pull request, where everything runs.
+2. Keep each pull request to one fix or one feature.
+3. Write commit messages as [Conventional Commits](https://www.conventionalcommits.org).
 
 By contributing, you agree that your work is released under the project's license, [AGPL-3.0](LICENSE.md).
