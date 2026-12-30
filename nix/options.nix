@@ -11,7 +11,7 @@ let
   sorted = lib.partition (o: lib.last o.loc == "enable") all;
 
   oneLine = text: lib.concatStringsSep " " (lib.filter (s: s != "") (map lib.trim (lib.splitString "\n" text)));
-  field = name: value: "**${name}:** ${value}";
+  field = name: value: "- **${name}:** ${value}";
   code = text: "`${oneLine text}`";
   # A longer example has a block of its own.
   isLong = text: lib.stringLength (oneLine text) > 70;
@@ -27,19 +27,18 @@ let
 
       ${lib.trim o.description}
 
-      ${lib.concatStringsSep "<br>\n" (
+      ${lib.concatStringsSep "\n" (
         [ (field "Type" o.type) ]
         ++ lib.optional (o ? default) (field "Default" (code o.default.text))
         ++ lib.optional (example != null && !isLong example) (field "Example" (code example))
       )}
     ''
     + lib.optionalString (example != null && isLong example) ''
+      - **Example:**
 
-      **Example:**
-
-      ```nix
-      ${lib.trim example}
-      ```
+        ```nix
+        ${lib.replaceStrings [ "\n" ] [ "\n  " ] (lib.trim example)}
+        ```
     '';
 in
 ''
