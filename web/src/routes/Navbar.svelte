@@ -1,10 +1,10 @@
 <script lang="ts">
 	import Button from '#lib/components/Button.svelte';
+	import Logo from '#lib/components/Logo.svelte';
 	import ThemeButton from '#lib/components/ThemeButton.svelte';
 	import Tooltip from '#lib/components/Tooltip.svelte';
 	import { files } from '#lib/files.svelte.ts';
 	import { HomeIcon, SettingsIcon, StackEditorIcon } from '#lib/icons.ts';
-	import { meta } from '#lib/meta.ts';
 	import { ms } from '#lib/motion.ts';
 	import { fly } from 'svelte/transition';
 
@@ -24,21 +24,16 @@
 		return () => seen.disconnect();
 	});
 
-	let logo = $state<HTMLElement>();
+	let end = $state<HTMLElement>();
 
-	/** As the bar narrows, its name stays whole as long as it can: the theme goes first, then the
-	 * stacks, and only then the name ends in an ellipsis. Settings stays. */
+	/** As the bar narrows, the theme goes first, then the stacks. The logo and the settings stay. */
 	function fit() {
-		if (!bar || !logo) return;
-		// Measured in fractions of a pixel: the ellipsis shows before the rounded widths differ.
-		const text = document.createRange();
-		text.selectNodeContents(logo);
+		if (!bar || !end) return;
 		for (const hide of ['0', '1', '2']) {
 			bar.dataset.hide = hide;
-			const s = getComputedStyle(logo);
-			const room =
-				logo.getBoundingClientRect().width - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
-			if (text.getBoundingClientRect().width <= room) return;
+			const edge =
+				bar.getBoundingClientRect().right - parseFloat(getComputedStyle(bar).paddingRight);
+			if (end.getBoundingClientRect().right <= edge) return;
 		}
 	}
 
@@ -48,7 +43,6 @@
 		fit();
 		const resized = new ResizeObserver(fit);
 		resized.observe(bar);
-		document.fonts.ready.then(fit);
 		return () => resized.disconnect();
 	});
 
@@ -82,10 +76,8 @@
 {/snippet}
 
 <header class="navbar" bind:this={bar}>
-	<Tooltip whole={meta.name}>
-		<a href="/" class="logo wordmark ellipsis" aria-label="Home" bind:this={logo}>{meta.name}</a>
-	</Tooltip>
-	<div class="end">{@render actions()}</div>
+	<a href="/" class="logo" aria-label="Home"><Logo /></a>
+	<div class="end" bind:this={end}>{@render actions()}</div>
 </header>
 
 <!-- Back in reach once the bar is gone, as soon as the page scrolls up. -->
@@ -117,14 +109,13 @@
 	}
 
 	.logo {
+		flex-shrink: 0;
 		color: var(--color-text);
-		font-size: var(--text-xl);
-		line-height: var(--leading-xl);
-		text-decoration: none;
 	}
 
 	.end {
 		display: flex;
+		flex-shrink: 0;
 		align-items: center;
 		gap: var(--space-2);
 		margin-inline-start: auto;

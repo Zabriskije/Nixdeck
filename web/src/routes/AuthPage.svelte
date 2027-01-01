@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import Logo from '#lib/components/Logo.svelte';
 	import ThemeButton from '#lib/components/ThemeButton.svelte';
 	import { meta } from '#lib/meta.ts';
 
@@ -22,7 +23,7 @@
 <main>
 	<div class="box stack form-column">
 		<header>
-			<h1 class="wordmark">{meta.name}</h1>
+			<h1 aria-label={meta.name}><Logo /></h1>
 			{#if lead}<p class="description">{lead}</p>{/if}
 		</header>
 		<!-- The fields say what is wrong themselves, not the browser. -->
@@ -47,7 +48,7 @@
 	}
 
 	.box {
-		gap: var(--space-5);
+		gap: var(--space-8);
 		width: 100%;
 		margin: 0 auto;
 		padding: 0 var(--space-4);
@@ -60,7 +61,7 @@
 	}
 
 	h1 {
-		font-size: var(--text-2xl);
-		line-height: var(--leading-2xl);
+		--logo-height: var(--space-6);
+		justify-self: center;
 	}
 </style>
