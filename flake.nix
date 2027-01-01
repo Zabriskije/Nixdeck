@@ -21,12 +21,18 @@
         pkgs:
         let
           # Only in a copy made by `just deploy`, never in the repository.
-          binary = ./. + "/prebuilt/${pkgs.stdenv.hostPlatform.system}/nixdeck";
+          binary = ./. + "/prebuilt/${system}/nixdeck";
+          # Only in a release (`stable`, the versions' tags), never on main: where its binaries are.
+          release = ./nix/release.json;
+          released = if builtins.pathExists release then nixpkgs.lib.importJSON release else { };
+          inherit (pkgs.stdenv.hostPlatform) system;
         in
         {
           default =
             if builtins.pathExists binary then
               pkgs.callPackage ./nix/prebuilt.nix { inherit binary; }
+            else if released ? ${system} then
+              pkgs.callPackage ./nix/prebuilt.nix { binary = pkgs.fetchurl released.${system}; }
             else
               pkgs.callPackage ./nix/package.nix { };
         }

@@ -1,0 +1,75 @@
+name: Release
+
+# By hand, on main, once `meta.Version` is raised.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+
+jobs:
+  version:
+    name: Version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.read.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: read
+        run: |
+          [ "$GITHUB_REF" = refs/heads/main ] || { echo "Releases are made from main"; exit 1; }
+          version=$(sed -n 's/.*const Version = "\([^"]*\)".*/\1/p' internal/meta/meta.go)
+          [ -n "$version" ] || { echo "No version in internal/meta/meta.go"; exit 1; }
+          if [ -n "$(git ls-remote --tags origin "refs/tags/v$version")" ]; then
+            echo "v$version is already released: raise Version in internal/meta/meta.go"
+            exit 1
+          fi
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+
+  ci:
+    name: CI
+    needs: version
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    name: Publish
+    needs: [version, ci]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.version.outputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+      - run: just build-web
+      - name: Build the binaries and write their hashes
+        run: nix/release.sh "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG" "$RUNNER_TEMP/release"
+      - name: Check that the package takes them
+        run: |
+          git add nix/release.json
+          # In Nix's store already, as they are not yet where it would download them.
+          for binary in "$RUNNER_TEMP"/release/*; do nix-store --add-fixed sha256 "$binary"; done
+          nix build --no-link --print-out-paths .#packages.x86_64-linux.default
+          nix eval .#packages.aarch64-linux.default.drvPath
+      # stable: main as it is released, with the binaries' hashes. Moved last, once they are there
+      # to download.
+      - name: Publish
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          parents=(-p HEAD)
+          if git rev-parse -q --verify origin/stable >/dev/null; then parents=(-p origin/stable "${parents[@]}"); fi
+          commit=$(git commit-tree "$(git write-tree)" "${parents[@]}" -m "release: $TAG")
+          git push origin "$commit:refs/tags/$TAG"
+          gh release create "$TAG" --verify-tag --title "$TAG" --generate-notes "$RUNNER_TEMP"/release/*
+          git push origin "$commit:refs/heads/stable"

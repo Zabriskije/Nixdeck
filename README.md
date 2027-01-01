@@ -47,7 +47,7 @@ Nixdeck works with `virtualisation.oci-containers`, on Docker or Podman. Your Ni
 To look around with sample data:
 
 ```sh
-nix run github:zabriskije/nixdeck -- -demo
+nix run github:zabriskije/nixdeck/stable -- -demo
 ```
 
 Then open <http://127.0.0.1:9898>. The code to choose a password is in the terminal.
@@ -64,8 +64,8 @@ You need NixOS with flakes. To add Nixdeck to your flake:
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
     nixdeck = {
-      url = "github:zabriskije/nixdeck";
-      inputs.nixpkgs.follows = "nixpkgs"; # remove this if Nixdeck does not build with your nixpkgs version
+      url = "github:zabriskije/nixdeck/stable";
+      inputs.nixpkgs.follows = "nixpkgs";
     };
   };
 

@@ -8,18 +8,13 @@ host=$1
 dir=$2
 
 machine=$(ssh "$host" uname -m)
-case "$machine" in
-	x86_64) arch=amd64 ;;
-	aarch64) arch=arm64 ;;
-	*) echo "Nixdeck is not built for $machine, which $host is."; exit 1 ;;
-esac
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/nix" "$tmp/prebuilt/$machine-linux"
 cp flake.nix flake.lock "$tmp"
 cp nix/*.nix "$tmp/nix"
-CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath -ldflags "-s -w" -o "$tmp/prebuilt/$machine-linux/nixdeck" ./cmd/nixdeck
+nix/binary.sh "$machine" "$tmp/prebuilt/$machine-linux/nixdeck"
 
 # Only over an earlier deploy or into an empty folder: another flake there would be overwritten.
 into=$(printf '%q' "$dir")

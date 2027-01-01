@@ -4,6 +4,8 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+  # A release runs it first.
+  workflow_call:
 
 permissions:
   contents: read
