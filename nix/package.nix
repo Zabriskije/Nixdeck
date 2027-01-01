@@ -28,6 +28,7 @@ let
         ../web/vite.config.ts
         ../web/tsconfig.json
         ../web/src
+        ../web/static
         # The app's name and version, which vite.config.ts reads.
         ../internal/meta/meta.go
       ];

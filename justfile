@@ -148,6 +148,10 @@ check:
 licenses:
     cd web && node scripts/licenses.ts
 
+# Write the browser's and the apps' icons in web/static/ (after web/src/lib/assets/brand/nixdeck-favicon.svg changes)
+favicon:
+    cd web && node scripts/favicon.ts
+
 # Format everything
 fmt:
     gofmt -w cmd internal

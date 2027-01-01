@@ -20,6 +20,7 @@ Operating manual for Nixdeck, a web app to see and run the containers NixOS decl
 | After an option of the NixOS module changes: write `OPTIONS.md` from the module (with Nix, here or on the VM tests' host; the CI refuses an old one). The README's examples are by hand: keep them right too | `just options [host]` |
 | Format, vet, lint, type checks | `just check` |
 | Write the licenses of all the app ships, which the About page opens (after a dependency changes; `just check` says when) | `just licenses` |
+| Write the icons in `web/static/` (after `nixdeck-favicon.svg` in `web/src/lib/assets/brand/` changes; never by hand) | `just favicon` |
 | Format everything | `just fmt` |
 
 Go (version in `go.mod`), Node 24+, pnpm, `just`, `golangci-lint`. Run `just check` and `just test` before every commit, and `just deps-hash` when `go.mod` or `web/pnpm-lock.yaml` changed: without it the package does not build. Oxlint and Oxfmt are pinned exact while pre-1.0: upgrade deliberately and review the reformat diff. Playwright is pinned exact too, as its browsers go with its version: upgrade it deliberately, then install them.

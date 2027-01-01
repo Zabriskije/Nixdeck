@@ -10,6 +10,20 @@ test('home', async ({ page }) => {
 	await expect(page.locator('svg path.line').first()).toBeVisible();
 });
 
+test('the icons and the manifest are files of the app', async ({ page, request }) => {
+	await page.goto('/');
+	const links = await page
+		.locator('link[rel="icon"], link[rel="apple-touch-icon"]')
+		.evaluateAll((all) => all.map((l) => l.getAttribute('href')!));
+	const manifest = await (await request.get('/manifest.json')).json();
+	const icons = [...links, ...manifest.icons.map((i: { src: string }) => i.src)];
+	expect(icons).toHaveLength(6);
+	// A file that is not there answers the page instead.
+	for (const icon of icons) {
+		expect((await request.get(icon)).headers()['content-type'], icon).toMatch(/^image\//);
+	}
+});
+
 test('a container', async ({ page }) => {
 	await page.goto('/containers/caddy');
 	await expect(page.getByRole('heading', { name: 'caddy' })).toBeVisible();
