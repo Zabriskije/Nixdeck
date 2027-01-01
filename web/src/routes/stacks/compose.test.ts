@@ -13,7 +13,7 @@ describe('convertible', () => {
 	});
 
 	it('leaves Nix and nested keys alone', () => {
-		expect(convertible('{ ... }:\n{\n  services.sysdeck.enable = true;\n}\n')).toBe(false);
+		expect(convertible('{ ... }:\n{\n  services.nixdeck.enable = true;\n}\n')).toBe(false);
 		expect(convertible('x:\n  services:\n')).toBe(false);
 		expect(convertible('# see docker run docs\n{ }')).toBe(false);
 		expect(convertible('docker runner')).toBe(false);

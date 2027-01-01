@@ -11,7 +11,7 @@ import (
 
 	"golang.org/x/term"
 
-	"github.com/zabriskije/sysdeck/internal/auth"
+	"github.com/zabriskije/nixdeck/internal/auth"
 )
 
 // hashPassword asks for a password twice and prints its hash. Without a terminal it reads one
@@ -73,7 +73,7 @@ func loadGate(mode, file, stateDir string) (*auth.Gate, error) {
 	}
 	p, err := auth.ParsePassword(string(b))
 	if err != nil {
-		return nil, fmt.Errorf("%s: %w (make one with `sysdeck hash-password`)", file, err)
+		return nil, fmt.Errorf("%s: %w (make one with `nixdeck hash-password`)", file, err)
 	}
 	if stateDir != "" {
 		chosen := filepath.Join(stateDir, auth.PasswordFile)

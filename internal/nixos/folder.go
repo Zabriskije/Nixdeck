@@ -13,7 +13,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/zabriskije/sysdeck/internal/atomicfile"
+	"github.com/zabriskije/nixdeck/internal/atomicfile"
 )
 
 // State says whether a file's containers start at boot (Autostart), only by hand (Manual), or
@@ -26,12 +26,12 @@ const (
 	Disabled  State = "disabled"
 )
 
-// File is a file of the folder, as the last rebuild found it, in the state sysdeck.json gives it.
+// File is a file of the folder, as the last rebuild found it, in the state nixdeck.json gives it.
 type File struct {
 	// Name is the file's name in the folder, and Path where it is on disk.
 	Name string `json:"name"`
 	Path string `json:"path"`
-	// State is the one sysdeck.json gives, which the next rebuild applies.
+	// State is the one nixdeck.json gives, which the next rebuild applies.
 	State State `json:"state"`
 	// Built: the last rebuild imported the file, so what follows is known. Not for a file
 	// Disabled, or new since.
@@ -100,7 +100,7 @@ type Folder interface {
 	// Read gives a file of the folder.
 	Read(name string) (string, error)
 	// Apply checks every change, then writes them all: the files' texts, the files deleted, and
-	// the states in sysdeck.json, for the next rebuild, with the folder's files known to git.
+	// the states in nixdeck.json, for the next rebuild, with the folder's files known to git.
 	Apply(ctx context.Context, c Changes) error
 }
 
@@ -174,9 +174,9 @@ func (e *DependentsError) Error() string {
 }
 
 // StatesFile is the name of the states' file in the folder, which the NixOS module reads.
-const StatesFile = "sysdeck.json"
+const StatesFile = "nixdeck.json"
 
-// states is sysdeck.json: files of the folder, each in one list at most, one in none
+// states is nixdeck.json: files of the folder, each in one list at most, one in none
 // Autostart. The NixOS module reads the containers of the Manual ones from the files themselves,
 // so a file edited keeps its state.
 type states struct {
@@ -209,7 +209,7 @@ func (s states) of(name string) State {
 	return Autostart
 }
 
-// isFile says whether a name is one of the files `sysdeck.lib.stacks` imports: every .nix but the
+// isFile says whether a name is one of the files `nixdeck.lib.stacks` imports: every .nix but the
 // hidden ones, which are not the user's (macOS's ._name.nix, an editor's).
 func isFile(name string) bool {
 	return strings.HasSuffix(name, ".nix") && !strings.HasPrefix(name, ".")

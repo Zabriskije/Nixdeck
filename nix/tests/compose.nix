@@ -7,7 +7,7 @@ let
   image = import ./image.nix pkgs;
 in
 {
-  name = "sysdeck-compose";
+  name = "nixdeck-compose";
 
   nodes.machine = {
     imports = [ ../../internal/compose/testdata/stack.nix ];

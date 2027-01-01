@@ -1,4 +1,4 @@
-# What the module and `sysdeck.lib.stacks` both read in the folder's files.
+# What the module and `nixdeck.lib.stacks` both read in the folder's files.
 { lib }:
 rec {
   # Made by mkIf, mkMerge and the like: what it declares is known only once evaluated.

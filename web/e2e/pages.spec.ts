@@ -10,6 +10,20 @@ test('home', async ({ page }) => {
 	await expect(page.locator('svg path.line').first()).toBeVisible();
 });
 
+test('the icons and the manifest are files of the app', async ({ page, request }) => {
+	await page.goto('/');
+	const links = await page
+		.locator('link[rel="icon"], link[rel="apple-touch-icon"]')
+		.evaluateAll((all) => all.map((l) => l.getAttribute('href')!));
+	const manifest = await (await request.get('/manifest.json')).json();
+	const icons = [...links, ...manifest.icons.map((i: { src: string }) => i.src)];
+	expect(icons).toHaveLength(6);
+	// A file that is not there answers the page instead.
+	for (const icon of icons) {
+		expect((await request.get(icon)).headers()['content-type'], icon).toMatch(/^image\//);
+	}
+});
+
 test('a container', async ({ page }) => {
 	await page.goto('/containers/caddy');
 	await expect(page.getByRole('heading', { name: 'caddy' })).toBeVisible();
@@ -152,6 +166,16 @@ test('the settings', async ({ page }) => {
 	await expect(page.getByText('This browser')).toBeVisible();
 });
 
+test('the version, the source and the licenses', async ({ page }) => {
+	await page.goto('/settings/about');
+	await expect(page.getByText(/^Version \d+\.\d+\.\d+/)).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Source code' })).toBeVisible();
+	const href = await page.getByRole('link', { name: 'Open source licenses' }).getAttribute('href');
+	const licenses = await page.request.get(href!);
+	expect(licenses.headers()['content-type']).toContain('text/plain');
+	expect(await licenses.text()).toMatch(/^svelte \d/m);
+});
+
 test('a container’s alerts go off and on, and a group’s with its containers', async ({
 	open
 }, info) => {
@@ -254,11 +278,11 @@ test('an alerts channel is added, kept, changed and deleted, and the events chos
 	await dialog.getByLabel('Topic').fill('not a topic');
 	await dialog.getByRole('button', { name: 'Add' }).click();
 	await expect(dialog.getByText('Use up to 64 letters')).toBeVisible();
-	await dialog.getByLabel('Topic').fill('sysdeck-e2e');
+	await dialog.getByLabel('Topic').fill('nixdeck-e2e');
 	await dialog.getByLabel('Access token').fill('tk_secret');
 	await dialog.getByRole('button', { name: 'Add' }).click();
 	await expect(dialog).toBeHidden();
-	const channel = own.getByRole('row', { name: /ntfy\.sh\/sysdeck-e2e/ });
+	const channel = own.getByRole('row', { name: /ntfy\.sh\/nixdeck-e2e/ });
 	await expect(channel).toBeVisible();
 
 	await own.reload();

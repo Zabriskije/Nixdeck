@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/zabriskije/sysdeck/internal/watch"
+	"github.com/zabriskije/nixdeck/internal/watch"
 )
 
 // Reading is a Sample and when it was taken.

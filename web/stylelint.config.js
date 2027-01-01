@@ -14,10 +14,10 @@ export default {
 	plugins: [fitInComponents, marginFromParent, pageComposes, textWithLeading],
 	overrides: [{ files: ['**/*.svelte'], customSyntax: 'postcss-html' }],
 	rules: {
-		'sysdeck/fit-in-components': true,
-		'sysdeck/margin-from-parent': true,
-		'sysdeck/page-composes': true,
-		'sysdeck/text-with-leading': true,
+		'nixdeck/fit-in-components': true,
+		'nixdeck/margin-from-parent': true,
+		'nixdeck/page-composes': true,
+		'nixdeck/text-with-leading': true,
 		'declaration-property-unit-disallowed-list': {
 			'/^(padding|margin|gap|row-gap|column-gap|inset|top|right|bottom|left)/': tokenOnly,
 			'/^(font-size|line-height)$/': tokenOnly,

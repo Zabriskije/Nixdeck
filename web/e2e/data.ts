@@ -1,6 +1,6 @@
 // Made-up data in e2e/data/, for the browser tests and for trying a change in the app
 // (`just dev-test`, which serves it): the server's state folder and the hash of a known password. The containers,
-// their numbers, logs and files come from `sysdeck -demo`. Always made from nothing, never copied
+// their numbers, logs and files come from `nixdeck -demo`. Always made from nothing, never copied
 // from a real machine. With `--if-missing`, data already there is left as it is.
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -12,7 +12,7 @@ export const TEST_PASSWORD = 'icanhasvrystrongpawssword';
 /** The signed-in browser the tests start from, written by sign-in.setup.ts. */
 export const TEST_SESSION = path.join(TEST_DIR, 'session.json');
 /** The binary `just build` makes: the tests run the app as it ships. */
-export const BINARY = path.resolve(import.meta.dirname, '../../bin/sysdeck');
+export const BINARY = path.resolve(import.meta.dirname, '../../bin/nixdeck');
 
 /** The server's flags on the test data, signed in with TEST_PASSWORD. */
 export const serverArgs = (port = TEST_PORT) => [

@@ -33,7 +33,7 @@ type Change struct {
 	Reset bool
 }
 
-// Manager is what sysdeck needs from systemd.
+// Manager is what nixdeck needs from systemd.
 type Manager interface {
 	// Units lists the containers' services, sorted by name.
 	Units(ctx context.Context) ([]Unit, error)

@@ -5,7 +5,7 @@ import { enginesNotice, engineProblem, healthNotices, neededBy, unmanaged } from
 describe('unmanaged', () => {
 	it('names the function hiding the containers', () => {
 		expect(unmanaged({ reason: 'conditional', mk: 'mkMerge' })).toBe(
-			"Uses `mkMerge`, so Sysdeck can't tell which containers it declares. Declare them without it."
+			"Uses `mkMerge`, so Nixdeck can't tell which containers it declares. Declare them without it."
 		);
 	});
 
@@ -40,7 +40,7 @@ describe('engineProblem', () => {
 	it('says why an engine did not answer, and what to do', () => {
 		const p = { engine: 'docker', socket: '/run/docker.sock', units: [] as string[] } as const;
 		expect(engineProblem({ ...p, why: 'denied' })).toBe(
-			"`Docker` denied access to Sysdeck (`/run/docker.sock`): add Sysdeck's user to the `docker` group."
+			"`Docker` denied access to Nixdeck (`/run/docker.sock`): add Nixdeck's user to the `docker` group."
 		);
 		expect(engineProblem({ ...p, why: 'stopped' })).toBe(
 			"`Docker` is not running, so the containers' usage is missing."
@@ -54,14 +54,14 @@ describe('engineProblem', () => {
 		const p = {
 			engine: 'podman',
 			user: 'alice',
-			socket: '/run/sysdeck-podman/alice.sock',
+			socket: '/run/nixdeck-podman/alice.sock',
 			units: ['podman-app.service']
 		} as const;
 		expect(engineProblem({ ...p, units: [...p.units], why: 'stopped' })).toBe(
 			"`alice`'s `Podman` is not running, so the containers' usage is missing."
 		);
 		expect(engineProblem({ ...p, units: [...p.units], why: 'denied' })).toBe(
-			"`alice`'s `Podman` denied access to Sysdeck (`/run/sysdeck-podman/alice.sock`): run `systemctl restart sysdeck-podman-alice.socket`."
+			"`alice`'s `Podman` denied access to Nixdeck (`/run/nixdeck-podman/alice.sock`): run `systemctl restart nixdeck-podman-alice.socket`."
 		);
 	});
 

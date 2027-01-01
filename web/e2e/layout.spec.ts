@@ -13,7 +13,8 @@ const pages: [string, (page: Page) => Locator][] = [
 	['/settings/account', (page) => page.getByText('This browser')],
 	['/settings/images', (page) => page.getByRole('switch', { name: 'Update containers' })],
 	['/settings/alerts', (page) => page.getByRole('switch', { name: 'Container failed' })],
-	['/settings/links', (page) => page.getByRole('switch', { name: 'Show ports' })]
+	['/settings/links', (page) => page.getByRole('switch', { name: 'Show ports' })],
+	['/settings/about', (page) => page.getByRole('link', { name: 'Open source licenses' })]
 ];
 
 for (const [path, loaded] of pages) {
@@ -347,39 +348,40 @@ test('a tooltip beside a title card’s name keeps its distance from what it is 
 	expect(gap).toBeGreaterThan(4);
 });
 
-test('the bar drops the theme, then the stacks, before it cuts the name', async ({ page }) => {
+test('the bar drops the theme, then the stacks, and keeps the logo whole', async ({ page }) => {
 	await page.goto('/');
 	await expect(page.locator('.navbar').getByRole('link', { name: 'Stack editor' })).toBeVisible();
 	const first: Record<string, number> = {};
-	for (let width = 400; width >= 180; width -= 2) {
+	for (let width = 400; width >= 240; width -= 2) {
 		await page.setViewportSize({ width, height: 800 });
 		// The bar fits itself when it sees its new size.
 		await page.evaluate(
 			() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
 		);
 		const state = await page.locator('.navbar').evaluate((bar) => {
-			const logo = bar.querySelector('.logo')!;
-			const text = document.createRange();
-			text.selectNodeContents(logo);
-			const s = getComputedStyle(logo);
-			const room =
-				logo.getBoundingClientRect().width - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
+			const box = (el: Element) => el.getBoundingClientRect();
+			const logo = box(bar.querySelector('.logo svg')!);
+			const end = box(bar.querySelector('.end')!);
 			const shown = (label: string) =>
 				!!bar.querySelector(`[aria-label="${label}"]`)?.getClientRects().length;
 			return {
 				theme: !!bar.querySelector('.theme button')?.getClientRects().length,
 				stacks: shown('Stack editor'),
 				settings: shown('Settings'),
-				cut: text.getBoundingClientRect().width > room + 0.01
+				logo: logo.width,
+				fits:
+					logo.right <= end.left &&
+					end.right <= box(bar).right - parseFloat(getComputedStyle(bar).paddingRight) + 0.01
 			};
 		});
 		expect(state.settings, `at ${width}px`).toBe(true);
+		expect(state.fits, `at ${width}px`).toBe(true);
+		first.logo ??= state.logo;
+		expect(state.logo, `at ${width}px`).toBeCloseTo(first.logo, 1);
 		if (!state.theme) first.theme ??= width;
 		if (!state.stacks) first.stacks ??= width;
-		if (state.cut) first.cut ??= width;
 	}
 	expect(first.theme).toBeGreaterThan(first.stacks);
-	expect(first.stacks).toBeGreaterThan(first.cut);
 });
 
 test('a file’s controls go below its title only when it would be cut, the choice on top', async ({

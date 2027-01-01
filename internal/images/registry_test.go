@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/zabriskije/sysdeck/internal/containers"
+	"github.com/zabriskije/nixdeck/internal/containers"
 )
 
 func TestParseRef(t *testing.T) {

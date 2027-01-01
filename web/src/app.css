@@ -279,12 +279,6 @@ hr {
 	letter-spacing: var(--tracking-tight);
 }
 
-/* The app's name, as a title. */
-.wordmark {
-	font-weight: 700;
-	letter-spacing: -0.03em;
-}
-
 /* A small rounded label or bar floating over what scrolls. */
 .pill {
 	border: 1px solid var(--color-border);
@@ -516,7 +510,7 @@ code {
 .dropdown {
 	inset: auto;
 	top: anchor(bottom);
-	/* stylelint-disable-next-line sysdeck/margin-from-parent -- the gap to its anchor */
+	/* stylelint-disable-next-line nixdeck/margin-from-parent -- the gap to its anchor */
 	margin-top: var(--space-1);
 	/* As far from the window's edge as a tooltip. */
 	bottom: var(--space-2);
@@ -540,7 +534,7 @@ code {
 
 	hr {
 		/* Edge to edge, past the box's padding, with as much room on either side as the box. */
-		/* stylelint-disable-next-line sysdeck/margin-from-parent -- a separator's room */
+		/* stylelint-disable-next-line nixdeck/margin-from-parent -- a separator's room */
 		margin: var(--space-0-5) calc(-1 * var(--space-1));
 	}
 }
@@ -556,7 +550,7 @@ code {
 @position-try --dropdown-above {
 	top: var(--space-2);
 	bottom: anchor(top);
-	/* stylelint-disable-next-line sysdeck/margin-from-parent -- the gap to its anchor */
+	/* stylelint-disable-next-line nixdeck/margin-from-parent -- the gap to its anchor */
 	margin: 0 0 var(--space-1);
 	height: auto;
 	align-self: stretch;

@@ -8,7 +8,7 @@ import (
 
 	"go.yaml.in/yaml/v4"
 
-	"github.com/zabriskije/sysdeck/internal/meta"
+	"github.com/zabriskije/nixdeck/internal/meta"
 )
 
 // firstText is a new file's: every setting with its default, so what can change is there to see.

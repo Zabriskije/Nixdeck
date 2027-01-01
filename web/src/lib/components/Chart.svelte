@@ -389,7 +389,7 @@
 		width: max-content;
 		gap: var(--space-1-5);
 		min-width: var(--space-32);
-		/* stylelint-disable-next-line sysdeck/margin-from-parent -- the gap to its anchor, on whichever side it goes */
+		/* stylelint-disable-next-line nixdeck/margin-from-parent -- the gap to its anchor, on whichever side it goes */
 		margin: var(--space-2);
 		--inset: var(--space-2-5);
 

@@ -2,7 +2,7 @@
 // is the parent's, a size off the pair.
 import stylelint from 'stylelint';
 
-const name = 'sysdeck/text-with-leading';
+const name = 'nixdeck/text-with-leading';
 const messages = stylelint.utils.ruleMessages(name, {
 	missing: (size) =>
 		`font-size: var(--text-${size}) needs line-height: var(--leading-${size}) beside it (or 1, for a line trimmed to its letters)`,

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/zabriskije/sysdeck/internal/systemd"
+	"github.com/zabriskije/nixdeck/internal/systemd"
 )
 
 func TestContainersShown(t *testing.T) {

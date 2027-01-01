@@ -4,12 +4,12 @@ import (
 	"context"
 	"time"
 
-	"github.com/zabriskije/sysdeck/internal/journal"
-	"github.com/zabriskije/sysdeck/internal/systemd"
+	"github.com/zabriskije/nixdeck/internal/journal"
+	"github.com/zabriskije/nixdeck/internal/systemd"
 )
 
 // RebuildUnit is the service the NixOS module makes to rebuild the system.
-const RebuildUnit = "sysdeck-rebuild.service"
+const RebuildUnit = "nixdeck-rebuild.service"
 
 // Rebuild runs the module's rebuild service, and reads from the journal how it went and what it
 // wrote.

@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zabriskije/sysdeck/internal/containers"
-	"github.com/zabriskije/sysdeck/internal/systemd"
+	"github.com/zabriskije/nixdeck/internal/containers"
+	"github.com/zabriskije/nixdeck/internal/systemd"
 )
 
 // engine is a fake engine: its images by name, those in use, and what was done to it.
@@ -419,7 +419,7 @@ func TestNotRemovedSaysWhy(t *testing.T) {
 	a, b, none := Prunable{Name: "a:1"}, Prunable{Name: "b:1"}, Prunable{}
 	for want, e := range map[string]NotRemoved{
 		"Could not remove `a:1`, 1 untagged image: disk full":                                         {Failed: []Prunable{a, none}, Reasons: []string{"disk full"}},
-		"Could not remove `a:1`, `b:1`: disk full (the other reasons are in `journalctl -u sysdeck`)": {Failed: []Prunable{a, b}, Reasons: []string{"disk full", "denied"}},
+		"Could not remove `a:1`, `b:1`: disk full (the other reasons are in `journalctl -u nixdeck`)": {Failed: []Prunable{a, b}, Reasons: []string{"disk full", "denied"}},
 		"Could not remove `a:1`: disk full. `b:1` was not removed: it is still in use":                {Failed: []Prunable{a}, Reasons: []string{"disk full"}, InUse: []Prunable{b}},
 		"`a:1`, `b:1` were not removed: they are still in use":                                        {InUse: []Prunable{a, b}},
 	} {

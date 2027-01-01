@@ -1,5 +1,5 @@
 # Two containers without a target: not a shape the app changes the state of. Manual in
-# sysdeck.json all the same, as one written by hand.
+# nixdeck.json all the same, as one written by hand.
 { pkgs, ... }:
 {
   virtualisation.oci-containers.containers = {

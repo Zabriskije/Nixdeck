@@ -1,4 +1,4 @@
-module github.com/zabriskije/sysdeck
+module github.com/zabriskije/nixdeck
 
 go 1.27
 

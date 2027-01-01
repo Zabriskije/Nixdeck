@@ -1,4 +1,4 @@
-# Personal settings, such as SYSDECK_TEST_VM_HOST, live in .env (not tracked).
+# Personal settings, such as NIXDECK_TEST_VM_HOST, live in .env (not tracked).
 set dotenv-load
 set positional-arguments
 
@@ -27,31 +27,31 @@ dev *vite:
     while kill -0 $api 2>/dev/null && kill -0 $web 2>/dev/null; do sleep 1; done
 
 # Built then run, not `go run`: on Ctrl+C that exits 1 even when the server stops cleanly.
-# Go server only (with -demo away from Linux), signed in with SYSDECK_DEV_PASSWORD from .env
+# Go server only (with -demo away from Linux), signed in with NIXDECK_DEV_PASSWORD from .env
 dev-api:
     #!/usr/bin/env bash
     set -euo pipefail
-    go build -o bin/sysdeck ./cmd/sysdeck
+    go build -o bin/nixdeck ./cmd/nixdeck
     mkdir -p bin/dev
     args=({{demo}} -state-dir bin/dev)
-    if [ "${SYSDECK_DEV_PASSWORD:-}" = none ]; then
+    if [ "${NIXDECK_DEV_PASSWORD:-}" = none ]; then
         args+=(-auth none)
-    elif [ "${SYSDECK_DEV_PASSWORD:-}" = proxy ]; then
+    elif [ "${NIXDECK_DEV_PASSWORD:-}" = proxy ]; then
         # Vite sends the user, as a proxy in front would; its sign-out page is this one again.
         args+=(-auth proxy -proxy-logout /)
-    elif [ -n "${SYSDECK_DEV_PASSWORD:-}" ]; then
+    elif [ -n "${NIXDECK_DEV_PASSWORD:-}" ]; then
         # Hashed again only when it changes: a new hash would sign the browser out.
-        if [ "$(cat bin/dev/declared.txt 2>/dev/null)" != "$SYSDECK_DEV_PASSWORD" ]; then
-            printf '%s\n' "$SYSDECK_DEV_PASSWORD" | bin/sysdeck hash-password > bin/dev/declared.new
+        if [ "$(cat bin/dev/declared.txt 2>/dev/null)" != "$NIXDECK_DEV_PASSWORD" ]; then
+            printf '%s\n' "$NIXDECK_DEV_PASSWORD" | bin/nixdeck hash-password > bin/dev/declared.new
             mv bin/dev/declared.new bin/dev/declared
-            printf '%s' "$SYSDECK_DEV_PASSWORD" > bin/dev/declared.txt
+            printf '%s' "$NIXDECK_DEV_PASSWORD" > bin/dev/declared.txt
         fi
         args+=(-password-file bin/dev/declared)
     fi
-    if [ -n "${SYSDECK_DEV_SETTINGS:-}" ]; then
-        args+=(-settings "$SYSDECK_DEV_SETTINGS")
+    if [ -n "${NIXDECK_DEV_SETTINGS:-}" ]; then
+        args+=(-settings "$NIXDECK_DEV_SETTINGS")
     fi
-    exec bin/sysdeck "${args[@]}"
+    exec bin/nixdeck "${args[@]}"
 
 # As dev, with Vite open to the local network, to try it from a phone: open the Network address it prints
 dev-lan:
@@ -63,18 +63,18 @@ dev-web *vite:
 
 # Front end into internal/ui/dist, then one binary in bin/
 build: build-web
-    go build -o bin/sysdeck ./cmd/sysdeck
+    go build -o bin/nixdeck ./cmd/nixdeck
 
 # Front end into internal/ui/dist
 build-web:
     cd web && pnpm build
 
-# Build the app here and copy it, without the source, to SYSDECK_DEPLOY_DIR on the SSH host SYSDECK_DEPLOY_HOST (.env)
+# Build the app here and copy it, without the source, to NIXDECK_DEPLOY_DIR on the SSH host NIXDECK_DEPLOY_HOST (.env)
 deploy: _deploy-set build-web
-    nix/deploy.sh "$SYSDECK_DEPLOY_HOST" "$SYSDECK_DEPLOY_DIR"
+    nix/deploy.sh "$NIXDECK_DEPLOY_HOST" "$NIXDECK_DEPLOY_DIR"
 
 _deploy-set:
-    @[ -n "${SYSDECK_DEPLOY_HOST:-}" ] && [ -n "${SYSDECK_DEPLOY_DIR:-}" ] || { echo "Set SYSDECK_DEPLOY_HOST and SYSDECK_DEPLOY_DIR in .env (.env.example says how)"; exit 1; }
+    @[ -n "${NIXDECK_DEPLOY_HOST:-}" ] && [ -n "${NIXDECK_DEPLOY_DIR:-}" ] || { echo "Set NIXDECK_DEPLOY_HOST and NIXDECK_DEPLOY_DIR in .env (.env.example says how)"; exit 1; }
 
 # Tests, Go and front end
 test:
@@ -89,29 +89,29 @@ test-e2e *args: build
 dev-test: build
     cd web && node e2e/data.ts --if-missing --serve
 
-# NixOS VM tests, on Linux with Nix: here, or on an SSH host (argument or SYSDECK_TEST_VM_HOST),
-# SYSDECK_TEST_VM_JOBS tests at once (2 by default; each starts up to three VMs), compiling the app
-# on SYSDECK_TEST_VM_CORES cores (as Nix is set by default)
-test-vm host=env("SYSDECK_TEST_VM_HOST", ""):
+# NixOS VM tests, on Linux with Nix: here, or on an SSH host (argument or NIXDECK_TEST_VM_HOST),
+# NIXDECK_TEST_VM_JOBS tests at once (2 by default; each starts up to three VMs), compiling the app
+# on NIXDECK_TEST_VM_CORES cores (as Nix is set by default)
+test-vm host=env("NIXDECK_TEST_VM_HOST", ""):
     #!/usr/bin/env bash
     set -euo pipefail
     host='{{host}}'
-    limits="--max-jobs ${SYSDECK_TEST_VM_JOBS:-2}${SYSDECK_TEST_VM_CORES:+ --cores $SYSDECK_TEST_VM_CORES}"
+    limits="--max-jobs ${NIXDECK_TEST_VM_JOBS:-2}${NIXDECK_TEST_VM_CORES:+ --cores $NIXDECK_TEST_VM_CORES}"
     if [ -z "$host" ]; then
-        [ "$(uname -s)" = Linux ] && command -v nix >/dev/null || { echo "The VM tests need Linux with Nix: run 'just test-vm <ssh host>' or set SYSDECK_TEST_VM_HOST in .env"; exit 1; }
+        [ "$(uname -s)" = Linux ] && command -v nix >/dev/null || { echo "The VM tests need Linux with Nix: run 'just test-vm <ssh host>' or set NIXDECK_TEST_VM_HOST in .env"; exit 1; }
         exec nix flake check -L $limits
     fi
     nix/on-host.sh "$host" "nix flake check -L $limits path:."
 
 # Write in nix/package.nix the hashes of the Go modules and the front end's packages (after go.mod
 # or pnpm-lock.yaml changes), as Nix finds them: on Linux with Nix, here or on an SSH host
-# (argument or SYSDECK_TEST_VM_HOST)
-deps-hash host=env("SYSDECK_TEST_VM_HOST", ""):
+# (argument or NIXDECK_TEST_VM_HOST)
+deps-hash host=env("NIXDECK_TEST_VM_HOST", ""):
     #!/usr/bin/env bash
     set -euo pipefail
     host='{{host}}'
     if [ -z "$host" ] && ! { [ "$(uname -s)" = Linux ] && command -v nix >/dev/null; }; then
-        echo "The hashes need Linux with Nix: run 'just deps-hash <ssh host>' or set SYSDECK_TEST_VM_HOST in .env"; exit 1
+        echo "The hashes need Linux with Nix: run 'just deps-hash <ssh host>' or set NIXDECK_TEST_VM_HOST in .env"; exit 1
     fi
     # Without a hash, Nix fetches the dependencies and says theirs: each build's line, by its marker.
     out=$(nix/on-host.sh "$host" "perl -pi -e 's/(vendorHash|hash) = \".*\";/\$1 = \"\";/' nix/package.nix
@@ -125,12 +125,32 @@ deps-hash host=env("SYSDECK_TEST_VM_HOST", ""):
         echo "${dep#*:} = $hash"
     done
 
+# Write OPTIONS.md from the NixOS module's options (after one changes), with Nix: here, or on an SSH host
+# (argument or NIXDECK_TEST_VM_HOST)
+options host=env("NIXDECK_TEST_VM_HOST", ""):
+    #!/usr/bin/env bash
+    set -euo pipefail
+    host='{{host}}'
+    if [ -z "$host" ] && ! command -v nix >/dev/null; then
+        echo "The options need Nix: run 'just options <ssh host>' or set NIXDECK_TEST_VM_HOST in .env"; exit 1
+    fi
+    out=$(nix/on-host.sh "$host" "nix eval --raw --file nix/options.nix")
+    printf '%s\n' "$out" > OPTIONS.md
+
 # Format, vet, lint and type checks, Go and front end
 check:
     @out="$(gofmt -l cmd internal)"; if [ -n "$out" ]; then echo "Not formatted (just fmt):"; echo "$out"; exit 1; fi
     go vet {{go}}
     golangci-lint run {{go}}
-    cd web && pnpm check && pnpm lint && pnpm format:check
+    cd web && pnpm check && pnpm lint && pnpm format:check && node scripts/licenses.ts --check
+
+# Write the licenses of all the app ships, which the About page opens (after a dependency changes)
+licenses:
+    cd web && node scripts/licenses.ts
+
+# Write the browser's and the apps' icons in web/static/ (after web/src/lib/assets/brand/nixdeck-favicon.svg changes)
+favicon:
+    cd web && node scripts/favicon.ts
 
 # Format everything
 fmt:

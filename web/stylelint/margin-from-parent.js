@@ -2,7 +2,7 @@
 // their own: a margin is 0, auto, or negative (pulled past a padding).
 import stylelint from 'stylelint';
 
-const name = 'sysdeck/margin-from-parent';
+const name = 'nixdeck/margin-from-parent';
 const messages = stylelint.utils.ruleMessages(name, {
 	rejected: (prop, part) =>
 		`${prop}: ${part} spaces a block from outside it: put a gap or a padding on what holds it`

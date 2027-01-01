@@ -12,13 +12,13 @@ import (
 	"path"
 	"strings"
 
-	"github.com/zabriskije/sysdeck/internal/auth"
-	"github.com/zabriskije/sysdeck/internal/images"
-	"github.com/zabriskije/sysdeck/internal/journal"
-	"github.com/zabriskije/sysdeck/internal/meta"
-	"github.com/zabriskije/sysdeck/internal/metrics"
-	"github.com/zabriskije/sysdeck/internal/settings"
-	"github.com/zabriskije/sysdeck/internal/systemd"
+	"github.com/zabriskije/nixdeck/internal/auth"
+	"github.com/zabriskije/nixdeck/internal/images"
+	"github.com/zabriskije/nixdeck/internal/journal"
+	"github.com/zabriskije/nixdeck/internal/meta"
+	"github.com/zabriskije/nixdeck/internal/metrics"
+	"github.com/zabriskije/nixdeck/internal/settings"
+	"github.com/zabriskije/nixdeck/internal/systemd"
 )
 
 // New returns the handler for the whole app: the services from units, their numbers from stats

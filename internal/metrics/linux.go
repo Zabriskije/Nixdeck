@@ -7,8 +7,8 @@ import (
 	"path"
 	"time"
 
-	"github.com/zabriskije/sysdeck/internal/containers"
-	"github.com/zabriskije/sysdeck/internal/systemd"
+	"github.com/zabriskije/nixdeck/internal/containers"
+	"github.com/zabriskije/nixdeck/internal/systemd"
 )
 
 // unitLister is the part of systemd.Manager that measuring needs.

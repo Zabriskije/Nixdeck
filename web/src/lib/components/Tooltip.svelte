@@ -152,7 +152,7 @@
 			bottom span-right;
 		width: max-content;
 		max-width: var(--width-xs);
-		/* stylelint-disable-next-line sysdeck/margin-from-parent -- the gap to its anchor, on whichever side it goes */
+		/* stylelint-disable-next-line nixdeck/margin-from-parent -- the gap to its anchor, on whichever side it goes */
 		margin: var(--space-2);
 		padding: var(--space-1-5) var(--space-3);
 		font-size: var(--text-sm);

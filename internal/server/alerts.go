@@ -8,8 +8,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/zabriskije/sysdeck/internal/alerts"
-	"github.com/zabriskije/sysdeck/internal/systemd"
+	"github.com/zabriskije/nixdeck/internal/alerts"
+	"github.com/zabriskije/nixdeck/internal/systemd"
 )
 
 // Alerts keeps the channels alerts go to and what alerts: alerts.Alerts.

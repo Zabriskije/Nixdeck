@@ -13,13 +13,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/zabriskije/sysdeck/internal/alerts"
-	"github.com/zabriskije/sysdeck/internal/auth"
-	"github.com/zabriskije/sysdeck/internal/images"
-	"github.com/zabriskije/sysdeck/internal/meta"
-	"github.com/zabriskije/sysdeck/internal/metrics"
-	"github.com/zabriskije/sysdeck/internal/settings"
-	"github.com/zabriskije/sysdeck/internal/systemd"
+	"github.com/zabriskije/nixdeck/internal/alerts"
+	"github.com/zabriskije/nixdeck/internal/auth"
+	"github.com/zabriskije/nixdeck/internal/images"
+	"github.com/zabriskije/nixdeck/internal/meta"
+	"github.com/zabriskije/nixdeck/internal/metrics"
+	"github.com/zabriskije/nixdeck/internal/settings"
+	"github.com/zabriskije/nixdeck/internal/systemd"
 )
 
 // Stats is where the numbers come from: metrics.Recorder.

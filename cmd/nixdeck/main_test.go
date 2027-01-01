@@ -7,7 +7,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/zabriskije/sysdeck/internal/containers"
+	"github.com/zabriskije/nixdeck/internal/containers"
 )
 
 func TestParseNeeds(t *testing.T) {

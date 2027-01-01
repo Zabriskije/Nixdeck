@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/zabriskije/sysdeck/internal/systemd"
+	"github.com/zabriskije/nixdeck/internal/systemd"
 )
 
 // Demo makes up logs for the demo's services: a line every 20 seconds or so over the past, the

@@ -1,0 +1,26 @@
+name: Proposal
+description: A feature or a change to discuss first
+labels: [proposal]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does it solve?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: What should Nixdeck do?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What else did you consider?
+  - type: checkboxes
+    id: work
+    attributes:
+      label: Contribution
+      options:
+        - label: I would like to work on this

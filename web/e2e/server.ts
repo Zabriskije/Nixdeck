@@ -19,7 +19,7 @@ export type Server = {
 
 /** Starts the demo with args on a port of the worker's, and resolves once it answers. */
 export async function startServer(worker: number, args: string[] = []): Promise<Server> {
-	const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sysdeck-e2e-'));
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nixdeck-e2e-'));
 	const port = TEST_PORT - 20 + worker;
 	const origin = `http://127.0.0.1:${port}`;
 	const server = spawn(BINARY, [

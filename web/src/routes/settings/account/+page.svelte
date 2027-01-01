@@ -167,9 +167,9 @@
 	<Section title="Password">
 		{#snippet description()}
 			{#if session.auth === 'declared'}
-				<Locked text={'The password is set in `services.sysdeck.' + session.option + '`.'} />
+				<Locked text={'The password is set in `services.nixdeck.' + session.option + '`.'} />
 				<p>
-					To change it, run <code>sysdeck hash-password</code> and update
+					To change it, run <code>nixdeck hash-password</code> and update
 					{session.option === 'passwordHashFile' ? 'that file' : 'the configuration'}.
 				</p>
 			{:else}

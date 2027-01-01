@@ -14,14 +14,14 @@ let
   password = import ./password.nix;
 in
 {
-  name = "sysdeck-bus";
+  name = "nixdeck-bus";
 
   nodes.machine =
     { pkgs, ... }:
     {
       imports = [ self.nixosModules.default ];
-      services.sysdeck.enable = true;
-      services.sysdeck.passwordHash = password.hash;
+      services.nixdeck.enable = true;
+      services.nixdeck.passwordHash = password.hash;
       environment.systemPackages = [ pkgs.curl ];
       virtualisation.memorySize = 1536;
 
@@ -52,7 +52,7 @@ in
 
     machine.wait_for_unit("docker-ticker.service")
     machine.wait_for_unit("sample.service")
-    machine.wait_for_unit("sysdeck.service")
+    machine.wait_for_unit("nixdeck.service")
     machine.wait_for_open_port(9898)
 
     def code(args):
@@ -65,10 +65,10 @@ in
         assert code("http://127.0.0.1:9898/api/units") == "200"
 
     with subtest("keeps the sign-in through a restart"):
-        machine.succeed("systemctl restart sysdeck.service")
+        machine.succeed("systemctl restart nixdeck.service")
         machine.wait_for_open_port(9898)
         assert code("http://127.0.0.1:9898/api/units") == "200"
-        mode = machine.succeed("stat -c '%a' /var/lib/private/sysdeck/sessions.json").strip()
+        mode = machine.succeed("stat -c '%a' /var/lib/private/nixdeck/sessions.json").strip()
         assert mode == "600", mode
 
     def wait_event(event, name, active=None):
@@ -151,7 +151,7 @@ in
         machine.succeed("systemctl is-active sample.service")
 
     with subtest("polkit allows the app nothing more"):
-        as_app = "systemd-run --wait --pipe -p DynamicUser=yes -p User=sysdeck systemctl --no-ask-password"
+        as_app = "systemd-run --wait --pipe -p DynamicUser=yes -p User=nixdeck systemctl --no-ask-password"
         wait_running("ticker")
         machine.succeed(f"{as_app} restart docker-ticker.service")
         machine.fail(f"{as_app} stop sample.service")

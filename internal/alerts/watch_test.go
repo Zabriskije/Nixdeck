@@ -5,10 +5,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zabriskije/sysdeck/internal/auth"
-	"github.com/zabriskije/sysdeck/internal/containers"
-	"github.com/zabriskije/sysdeck/internal/images"
-	"github.com/zabriskije/sysdeck/internal/metrics"
+	"github.com/zabriskije/nixdeck/internal/auth"
+	"github.com/zabriskije/nixdeck/internal/containers"
+	"github.com/zabriskije/nixdeck/internal/images"
+	"github.com/zabriskije/nixdeck/internal/metrics"
 )
 
 // testWatcher watches with the events given, on a clock the test moves.

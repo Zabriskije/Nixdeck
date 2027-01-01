@@ -6,8 +6,8 @@ import (
 	"log/slog"
 	"net/http"
 
-	"github.com/zabriskije/sysdeck/internal/containers"
-	"github.com/zabriskije/sysdeck/internal/images"
+	"github.com/zabriskije/nixdeck/internal/containers"
+	"github.com/zabriskije/nixdeck/internal/images"
 )
 
 // Images keeps the containers' images current and the engines clean: images.Manager, or
@@ -56,7 +56,7 @@ func updateImage(imgs Images) http.HandlerFunc {
 			writeJSON(w, http.StatusConflict, map[string]string{"error": "it is already up to date"})
 		default:
 			slog.Error("update an image", "error", err)
-			writeJSON(w, http.StatusBadGateway, map[string]string{"error": "the update did not start. Check `journalctl -u sysdeck`"})
+			writeJSON(w, http.StatusBadGateway, map[string]string{"error": "the update did not start. Check `journalctl -u nixdeck`"})
 		}
 	}
 }

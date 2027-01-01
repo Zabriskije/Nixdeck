@@ -185,7 +185,7 @@ func TestProblemsSayWhyAnEngineDidNotAnswer(t *testing.T) {
 	}
 	l.(*net.UnixListener).SetUnlinkOnClose(false)
 	_ = l.Close()
-	// One Sysdeck may not open.
+	// One Nixdeck may not open.
 	denied := serve(t, map[string]string{"/containers/json": `[]`})
 	if err := os.Chmod(denied, 0); err != nil {
 		t.Fatal(err)

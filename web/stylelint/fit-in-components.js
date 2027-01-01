@@ -2,7 +2,7 @@
 // lives in a shared component or in src/app.css, never at a call site, so nobody has to remember it.
 import stylelint from 'stylelint';
 
-const name = 'sysdeck/fit-in-components';
+const name = 'nixdeck/fit-in-components';
 const messages = stylelint.utils.ruleMessages(name, {
 	rejected: (prop) =>
 		`${prop} fits a box to what it shows: do it inside a shared component (src/lib/components)`

@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zabriskije/sysdeck/internal/auth"
-	"github.com/zabriskije/sysdeck/internal/systemd"
+	"github.com/zabriskije/nixdeck/internal/auth"
+	"github.com/zabriskije/nixdeck/internal/systemd"
 )
 
 // newGate asks for the password hunter22.
@@ -77,7 +77,7 @@ func TestSignInOpensTheAPI(t *testing.T) {
 		t.Fatalf("right password: %d %v", rec.Code, cookies)
 	}
 	c := cookies[0]
-	if c.Name != "sysdeck_session" || !c.HttpOnly || c.SameSite != http.SameSiteLaxMode || c.Secure {
+	if c.Name != "nixdeck_session" || !c.HttpOnly || c.SameSite != http.SameSiteLaxMode || c.Secure {
 		t.Fatalf("cookie %+v", c)
 	}
 

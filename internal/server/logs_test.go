@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zabriskije/sysdeck/internal/journal"
-	"github.com/zabriskije/sysdeck/internal/nixos"
-	"github.com/zabriskije/sysdeck/internal/systemd"
+	"github.com/zabriskije/nixdeck/internal/journal"
+	"github.com/zabriskije/nixdeck/internal/nixos"
+	"github.com/zabriskije/nixdeck/internal/systemd"
 )
 
 type fakeLogs struct {

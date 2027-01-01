@@ -6,8 +6,8 @@ import (
 	"log/slog"
 	"net/http"
 
-	"github.com/zabriskije/sysdeck/internal/settings"
-	"github.com/zabriskije/sysdeck/internal/systemd"
+	"github.com/zabriskije/nixdeck/internal/settings"
+	"github.com/zabriskije/nixdeck/internal/systemd"
 )
 
 // Settings says how the settings' file is: settings.Store.
@@ -94,5 +94,5 @@ func notKept(w http.ResponseWriter, what string, err error) {
 		return
 	}
 	slog.Error("keep "+what, "error", err)
-	writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Check `journalctl -u sysdeck`"})
+	writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Check `journalctl -u nixdeck`"})
 }

@@ -1,5 +1,5 @@
 {
-  description = "Sysdeck: see and run systemd services on NixOS";
+  description = "Nixdeck: see and run systemd services on NixOS";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
@@ -21,7 +21,7 @@
         pkgs:
         let
           # Only in a copy made by `just deploy`, never in the repository.
-          binary = ./. + "/prebuilt/${pkgs.stdenv.hostPlatform.system}/sysdeck";
+          binary = ./. + "/prebuilt/${pkgs.stdenv.hostPlatform.system}/nixdeck";
         in
         {
           default =
@@ -34,7 +34,7 @@
 
       nixosModules.default = import ./nix/module.nix self;
 
-      # `imports = [ (sysdeck.lib.stacks ./folder) ];`: the containers the app may edit.
+      # `imports = [ (nixdeck.lib.stacks ./folder) ];`: the containers the app may edit.
       lib.stacks = import ./nix/stacks.nix;
 
       # NixOS VM tests: `just test-vm`.

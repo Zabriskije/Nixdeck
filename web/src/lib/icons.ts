@@ -5,6 +5,7 @@ import type { Component } from 'svelte';
 import type { SvelteHTMLElements } from 'svelte/elements';
 export type IconComponent = Component<SvelteHTMLElements['svg']>;
 
+export { default as AboutIcon } from '~icons/lucide/info';
 export { default as AccountIcon } from '~icons/lucide/user-round';
 export { default as AddIcon } from '~icons/lucide/plus';
 export { default as AlertsIcons } from '~icons/lucide/bell-dot';

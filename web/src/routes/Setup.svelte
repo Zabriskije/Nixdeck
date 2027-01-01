@@ -40,7 +40,7 @@
 		{#if error}
 			<p class="field-error"><CodeText text={error} /></p>
 		{:else}
-			<p class="field-hint">Find it with <code>journalctl -u sysdeck</code></p>
+			<p class="field-hint">Find it with <code>journalctl -u nixdeck</code></p>
 		{/if}
 	</div>
 	<NewPassword bind:value={password} bind:again />

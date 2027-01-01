@@ -21,11 +21,11 @@ import (
 
 	"go.yaml.in/yaml/v4"
 
-	"github.com/zabriskije/sysdeck/internal/alerts"
-	"github.com/zabriskije/sysdeck/internal/atomicfile"
-	"github.com/zabriskije/sysdeck/internal/auth"
-	"github.com/zabriskije/sysdeck/internal/images"
-	"github.com/zabriskije/sysdeck/internal/watch"
+	"github.com/zabriskije/nixdeck/internal/alerts"
+	"github.com/zabriskije/nixdeck/internal/atomicfile"
+	"github.com/zabriskije/nixdeck/internal/auth"
+	"github.com/zabriskije/nixdeck/internal/images"
+	"github.com/zabriskije/nixdeck/internal/watch"
 )
 
 // FileName is the settings' file, in the containers' folder or, without one, in the state folder.
@@ -70,7 +70,7 @@ type State struct {
 }
 
 // ErrManaged refuses a change to settings the NixOS configuration sets.
-var ErrManaged = errors.New("the settings are managed in `services.sysdeck.settings`")
+var ErrManaged = errors.New("the settings are managed in `services.nixdeck.settings`")
 
 // InvalidError refuses a change while the file is not valid.
 type InvalidError struct{ Problem Problem }
