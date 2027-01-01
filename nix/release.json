@@ -1,0 +1,4 @@
+{
+  "x86_64-linux": { "url": "https://github.com/Zabriskije/Nixdeck/releases/download/v0.1.0/nixdeck-x86_64-linux", "hash": "sha256-rt4O2smL1ODlXEbe5OoovXXieHXw9RRiQbra5Uo+xYg=" },
+  "aarch64-linux": { "url": "https://github.com/Zabriskije/Nixdeck/releases/download/v0.1.0/nixdeck-aarch64-linux", "hash": "sha256-JgsmPFZCo9jS7TrlhDzZTWPjygK0R8pd62FEBk63+ik=" }
+}
