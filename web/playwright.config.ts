@@ -10,7 +10,7 @@ export default defineConfig({
 	// NIXDECK_TEST_E2E_WORKERS in .env caps the tests at once; unset, Playwright's own choice.
 	workers: Number(process.env.NIXDECK_TEST_E2E_WORKERS) || undefined,
 	// The CI's machines draw without a graphics card: a test that resizes the window many times is slow.
-	timeout: process.env.CI ? 120_000 : 30_000,
+	timeout: process.env.CI ? 300_000 : 30_000,
 	forbidOnly: true,
 	reporter: 'list',
 	use: { baseURL: `http://127.0.0.1:${TEST_PORT}` },
@@ -29,7 +29,8 @@ export default defineConfig({
 		// A phone, for what only touch and a narrow window show.
 		{
 			name: 'phone',
-			use: { ...devices['iPhone 15'], ...signedIn },
+			// At one pixel a point: at a phone's three, drawing without a graphics card takes minutes.
+			use: { ...devices['iPhone 15'], deviceScaleFactor: 1, ...signedIn },
 			dependencies: ['sign-in'],
 			testMatch: /(layout|touch)\.spec\.ts/
 		}
