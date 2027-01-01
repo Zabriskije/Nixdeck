@@ -6,8 +6,8 @@ import path from 'node:path';
 
 type Shipped = { name: string; text: string };
 
-const HERE = import.meta.dirname;
-const OUT = path.join(HERE, 'src/routes/settings/about/licenses.txt');
+const WEB = path.dirname(import.meta.dirname);
+const OUT = path.join(WEB, 'src/routes/settings/about/licenses.txt');
 
 /** Development packages whose code the build brings into the page. */
 const BUILT_IN = ['@sveltejs/kit', 'devalue', 'svelte'];
@@ -46,7 +46,7 @@ function texts(name: string, dir: string) {
 function goModules(): Shipped[] {
 	const format = '{{with .Module}}{{if not .Main}}{{.Path}}\t{{.Version}}\t{{.Dir}}{{end}}{{end}}';
 	const out = run('go', ['list', '-deps', '-f', format, './cmd/nixdeck'], {
-		cwd: path.dirname(HERE),
+		cwd: path.dirname(WEB),
 		env: { ...process.env, GOOS: 'linux', GOARCH: 'amd64', CGO_ENABLED: '0' }
 	});
 	return [...new Set(out.split('\n').filter(Boolean))].map((line) => {
@@ -58,7 +58,7 @@ function goModules(): Shipped[] {
 function packages(): Shipped[] {
 	const list = (group: string) =>
 		Object.values(
-			JSON.parse(run('pnpm', ['licenses', 'list', '--json', group], { cwd: HERE })) as Record<
+			JSON.parse(run('pnpm', ['licenses', 'list', '--json', group], { cwd: WEB })) as Record<
 				string,
 				{ name: string; versions: string[]; paths: string[] }[]
 			>
@@ -76,7 +76,7 @@ function packages(): Shipped[] {
 
 const kept = Object.entries(KEPT).map(([name, file]) => ({
 	name,
-	text: read(HERE, 'licenses', file)
+	text: read(WEB, 'licenses', file)
 }));
 
 // Those with the same text, word for word, share it.
