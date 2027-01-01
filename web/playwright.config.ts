@@ -9,6 +9,8 @@ export default defineConfig({
 	fullyParallel: true,
 	// NIXDECK_TEST_E2E_WORKERS in .env caps the tests at once; unset, Playwright's own choice.
 	workers: Number(process.env.NIXDECK_TEST_E2E_WORKERS) || undefined,
+	// The CI's machines draw without a graphics card: a test that resizes the window many times is slow.
+	timeout: process.env.CI ? 120_000 : 30_000,
 	forbidOnly: true,
 	reporter: 'list',
 	use: { baseURL: `http://127.0.0.1:${TEST_PORT}` },

@@ -2,7 +2,7 @@
 import type { Locator, Page } from '@playwright/test';
 import path from 'node:path';
 import { TEST_DIR, TEST_PASSWORD } from './data.ts';
-import { expect, holdBack, owned, row, test } from './fixtures.ts';
+import { expect, holdBack, owned, retype, row, test } from './fixtures.ts';
 import { startServer } from './server.ts';
 
 const pages: [string, (page: Page) => Locator][] = [
@@ -10,7 +10,15 @@ const pages: [string, (page: Page) => Locator][] = [
 	['/containers/caddy', (page) => page.locator('.log-view .line').first()],
 	['/containers/paperless', (page) => page.locator('.log-view .line').first()],
 	['/stacks', (page) => page.locator('.cm-content')],
-	['/settings/account', (page) => page.getByText('This browser')],
+	[
+		'/settings/account',
+		// The sessions and the password's setting, each from an answer of its own.
+		(page) =>
+			page
+				.locator('.card')
+				.filter({ hasText: 'This browser' })
+				.filter({ hasText: 'Require password' })
+	],
 	['/settings/images', (page) => page.getByRole('switch', { name: 'Update containers' })],
 	['/settings/alerts', (page) => page.getByRole('switch', { name: 'Container failed' })],
 	['/settings/links', (page) => page.getByRole('switch', { name: 'Show ports' })],
@@ -24,7 +32,8 @@ for (const [path, loaded] of pages) {
 			await page.goto(path);
 			await expect(loaded(page)).toBeVisible();
 			const spill = await page.evaluate(() => {
-				const width = document.documentElement.clientWidth;
+				// Without the scrollbar's room, which clientWidth counts when nothing scrolls.
+				const width = document.documentElement.getBoundingClientRect().width;
 				const out = [...document.querySelectorAll('.card, header, main')].filter(
 					(e) => e.getBoundingClientRect().right > width + 0.5
 				);
@@ -352,8 +361,12 @@ test('the bar drops the theme, then the stacks, and keeps the logo whole', async
 	await page.goto('/');
 	await expect(page.locator('.navbar').getByRole('link', { name: 'Stack editor' })).toBeVisible();
 	const first: Record<string, number> = {};
+	// The page's width, without the scrollbar's room: none on a Mac, some on Linux.
+	const scrollbar = await page.evaluate(
+		() => innerWidth - document.documentElement.getBoundingClientRect().width
+	);
 	for (let width = 400; width >= 240; width -= 2) {
-		await page.setViewportSize({ width, height: 800 });
+		await page.setViewportSize({ width: width + scrollbar, height: 800 });
 		// The bar fits itself when it sees its new size.
 		await page.evaluate(
 			() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
@@ -574,9 +587,7 @@ test('Convert to Nix sits in the editor card’s top end corner', async ({ page 
 	await page.goto(`/stacks?file=${owned().edited}.nix`);
 	const editor = page.locator('.cm-content');
 	await expect(editor).toContainText('virtualisation.oci-containers');
-	await editor.click();
-	await page.keyboard.press('ControlOrMeta+A');
-	await page.keyboard.insertText('services:\n  web:\n    image: nginx\n');
+	await retype(page, editor, 'services:\n  web:\n    image: nginx\n');
 	const button = (await page.getByRole('button', { name: 'Convert to Nix' }).boundingBox())!;
 	const card = (await page.locator('.card.none').boundingBox())!;
 	const end = card.x + card.width - (button.x + button.width);

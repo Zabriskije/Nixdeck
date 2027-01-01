@@ -69,6 +69,18 @@ export const row = (page: Page, name: string) =>
 export const button = (scope: Locator, name: string) =>
 	scope.getByRole('button', { name, exact: true }).filter({ visible: true });
 
+/** Writes text in the editor in place of all it holds: again when a slow browser settles the click's
+ *  selection only after all was selected, and the text goes beside the old one. */
+export async function retype(page: Page, editor: Locator, text: string) {
+	const bare = (s: string) => s.replace(/\s/g, '');
+	await expect(async () => {
+		await editor.click();
+		await page.keyboard.press('ControlOrMeta+A');
+		await page.keyboard.insertText(text);
+		expect(bare(await editor.innerText())).toBe(bare(text));
+	}).toPass();
+}
+
 /** Holds back the answers of requests matching url until let go, to see the page wait for them. */
 export async function holdBack(page: Page, url: string | RegExp) {
 	let release!: () => void;

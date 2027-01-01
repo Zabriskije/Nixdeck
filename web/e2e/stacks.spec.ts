@@ -1,6 +1,6 @@
 // The stack editor: drafts of texts and states, discarding them, checking and rebuilding.
 import type { Page } from '@playwright/test';
-import { expect, owned, row, test } from './fixtures.ts';
+import { expect, owned, retype, row, test } from './fixtures.ts';
 import { startServer } from './server.ts';
 
 test.describe.configure({ mode: 'serial' });
@@ -70,9 +70,9 @@ test('a Compose file or a docker run becomes Nix, one step to undo, or says why 
 	const convert = page.getByRole('button', { name: 'Convert to Nix' });
 	await expect(convert).toHaveCount(0);
 
-	await editor(page).click();
-	await page.keyboard.press('ControlOrMeta+A');
-	await page.keyboard.insertText(
+	await retype(
+		page,
+		editor(page),
 		'services:\n  web:\n    image: nginx\n    volumes: [./html:/usr/share/nginx/html]\n'
 	);
 	await convert.click();
@@ -83,15 +83,12 @@ test('a Compose file or a docker run becomes Nix, one step to undo, or says why 
 	await page.keyboard.press('ControlOrMeta+Z');
 	await expect(editor(page)).toContainText('image: nginx');
 
-	await page.keyboard.press('ControlOrMeta+A');
-	await page.keyboard.insertText('services:\n  web:\n    build: .\n');
+	await retype(page, editor(page), 'services:\n  web:\n    build: .\n');
 	await convert.click();
 	await expect(page.getByText('Could not convert: build in web is not supported')).toBeVisible();
 	await expect(editor(page)).toContainText('build: .');
 
-	await editor(page).click();
-	await page.keyboard.press('ControlOrMeta+A');
-	await page.keyboard.insertText('docker run -d -v ./html:/html nginx');
+	await retype(page, editor(page), 'docker run -d -v ./html:/html nginx');
 	await convert.click();
 	await expect(editor(page)).toContainText(`/srv/${name}/html:/html`);
 });
