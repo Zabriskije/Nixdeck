@@ -29,15 +29,19 @@ jobs:
       - run: just test
 
   e2e:
-    name: Browser tests
+    name: Browser tests (${{ matrix.part }} of ${{ strategy.job-total }})
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
       - run: pnpm exec playwright install --with-deps chromium webkit
         working-directory: web
-      - run: just test-e2e
+      - run: just test-e2e --shard=${{ matrix.part }}/${{ strategy.job-total }}
 
   options:
     name: Options page
