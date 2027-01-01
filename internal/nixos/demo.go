@@ -9,12 +9,12 @@ import (
 	"sync"
 	"time"
 
-	"github.com/zabriskije/sysdeck/internal/journal"
-	"github.com/zabriskije/sysdeck/internal/systemd"
+	"github.com/zabriskije/nixdeck/internal/journal"
+	"github.com/zabriskije/nixdeck/internal/systemd"
 )
 
 // Demo is a made-up folder of containers' files and a rebuild that takes a few seconds, for
-// working without NixOS: `sysdeck -demo`. Its check finds brackets without their pair, and the
+// working without NixOS: `nixdeck -demo`. Its check finds brackets without their pair, and the
 // rebuild fails on such a file, as a Nix syntax error would.
 type Demo struct {
 	mu     sync.Mutex
@@ -281,15 +281,15 @@ func (d *Demo) Check(_ context.Context, content string) (*Problem, error) {
 // play writes the rebuild's lines one after the other, then ends it.
 func (d *Demo) play(ctx context.Context, broken string, problem *Problem) {
 	script := []string{
-		"Starting Rebuild the system for Sysdeck...",
+		"Starting Rebuild the system for Nixdeck...",
 		"building the system configuration...",
 	}
 	if broken != "" {
 		script = append(script,
 			"error: "+problem.Message,
 			fmt.Sprintf("       at %s:%d:%d:", broken, problem.Line, problem.Column),
-			"sysdeck-rebuild.service: Main process exited, code=exited, status=1/FAILURE",
-			"sysdeck-rebuild.service: Failed with result 'exit-code'.",
+			"nixdeck-rebuild.service: Main process exited, code=exited, status=1/FAILURE",
+			"nixdeck-rebuild.service: Failed with result 'exit-code'.",
 		)
 	} else {
 		script = append(script,
@@ -301,7 +301,7 @@ func (d *Demo) play(ctx context.Context, broken string, problem *Problem) {
 			"activating the configuration...",
 			"setting up /etc...",
 			"restarting the following units: docker-caddy.service",
-			"Finished Rebuild the system for Sysdeck.",
+			"Finished Rebuild the system for Nixdeck.",
 		)
 	}
 	for i, text := range script {

@@ -20,7 +20,7 @@ if [ -z "$host" ]; then
 fi
 
 # One SSH connection for the whole run: a password is asked once.
-sock=$(mktemp -d /tmp/sysdeck-ssh.XXXXXX)
+sock=$(mktemp -d /tmp/nixdeck-ssh.XXXXXX)
 remote() { ssh -o ControlMaster=auto -o ControlPath="$sock/c" -o ControlPersist=yes "$host" "$@"; }
 cleanup() {
 	[ -n "${dir:-}" ] && remote rm -rf "$dir"

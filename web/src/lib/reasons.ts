@@ -9,13 +9,13 @@ export type CardNotice = { text: string; tone: 'warn' | 'file' | 'info' };
 
 const code = (name: string) => `\`${name}\``;
 
-export const outside = 'Not managed by Sysdeck: declared outside the stacks folder.';
+export const outside = 'Not managed by Nixdeck: declared outside the stacks folder.';
 
 export function unmanaged(u: Unmanaged): string {
 	const container = code(u.container ?? '');
 	switch (u.reason) {
 		case 'conditional':
-			return `Uses ${code(u.mk ?? 'mkIf')}, so Sysdeck can't tell which containers it declares. Declare them without it.`;
+			return `Uses ${code(u.mk ?? 'mkIf')}, so Nixdeck can't tell which containers it declares. Declare them without it.`;
 		case 'shared':
 			return `${container} is also declared ${u.file ? `in ${code(u.file)}` : 'outside the stacks folder'}: rename one, or remove it from a file.`;
 		case 'dependsOutside': {
@@ -52,8 +52,8 @@ export function engineProblem(p: EngineProblem): string {
 	switch (p.why) {
 		case 'denied':
 			if (p.user)
-				return `${name} denied access to Sysdeck (${code(p.socket)}): run ${code(`systemctl restart sysdeck-podman-${p.user}.socket`)}.`;
-			return `${name} denied access to Sysdeck (${code(p.socket)}): add Sysdeck's user to the ${code(p.engine)} group.`;
+				return `${name} denied access to Nixdeck (${code(p.socket)}): run ${code(`systemctl restart nixdeck-podman-${p.user}.socket`)}.`;
+			return `${name} denied access to Nixdeck (${code(p.socket)}): add Nixdeck's user to the ${code(p.engine)} group.`;
 		case 'stopped':
 			return `${name} is not running, so the containers' usage is missing.`;
 		case 'failed':

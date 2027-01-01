@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/zabriskije/sysdeck/internal/compose"
-	"github.com/zabriskije/sysdeck/internal/nixos"
-	"github.com/zabriskije/sysdeck/internal/systemd"
+	"github.com/zabriskije/nixdeck/internal/compose"
+	"github.com/zabriskije/nixdeck/internal/nixos"
+	"github.com/zabriskije/nixdeck/internal/systemd"
 )
 
 func send(t *testing.T, h http.Handler, method, target, body string) *httptest.ResponseRecorder {

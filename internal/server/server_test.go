@@ -10,8 +10,8 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"github.com/zabriskije/sysdeck/internal/metrics"
-	"github.com/zabriskije/sysdeck/internal/systemd"
+	"github.com/zabriskije/nixdeck/internal/metrics"
+	"github.com/zabriskije/nixdeck/internal/systemd"
 )
 
 var builtUI = fstest.MapFS{

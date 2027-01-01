@@ -84,7 +84,7 @@ func TestFolderStates(t *testing.T) {
 	for _, f := range files {
 		names = append(names, f.Name)
 		if f.State != Autostart {
-			t.Errorf("%s without sysdeck.json: %s, want autostart", f.Name, f.State)
+			t.Errorf("%s without nixdeck.json: %s, want autostart", f.Name, f.State)
 		}
 		if f.Built != (f.Name != "new.nix") {
 			t.Errorf("%s: built = %v", f.Name, f.Built)
@@ -123,10 +123,10 @@ func TestFolderStates(t *testing.T) {
 }
 `
 	if got := statesJSON(t, dir); got != want {
-		t.Errorf("sysdeck.json =\n%s\nwant\n%s", got, want)
+		t.Errorf("nixdeck.json =\n%s\nwant\n%s", got, want)
 	}
 	if len(git.tracked) == 0 || git.tracked[0] != filepath.Join(dir, StatesFile) {
-		t.Errorf("git tracked %v, want sysdeck.json", git.tracked)
+		t.Errorf("git tracked %v, want nixdeck.json", git.tracked)
 	}
 
 	files, _ = d.List()
@@ -151,7 +151,7 @@ func TestFolderStates(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got, want := statesJSON(t, dir), "{\n  \"disabled\": [\n    \"homepage.nix\"\n  ]\n}\n"; got != want {
-		t.Errorf("sysdeck.json =\n%s\nwant\n%s", got, want)
+		t.Errorf("nixdeck.json =\n%s\nwant\n%s", got, want)
 	}
 }
 
@@ -172,7 +172,7 @@ func TestFolderRefuses(t *testing.T) {
 	if err := set(t, d, "new.nix", Manual); err != nil {
 		t.Errorf("Manual on a file not built yet: %v, want nil (the module reads its containers)", err)
 	}
-	for _, name := range []string{"gone.nix", "../stack/glance.nix", "sysdeck.json"} {
+	for _, name := range []string{"gone.nix", "../stack/glance.nix", "nixdeck.json"} {
 		if err := set(t, d, name, Manual); !errors.Is(err, ErrNotManaged) {
 			t.Errorf("set(%s) = %v, want ErrNotManaged", name, err)
 		}
@@ -181,7 +181,7 @@ func TestFolderRefuses(t *testing.T) {
 		t.Errorf("an unknown state: %v", err)
 	}
 	if got := statesJSON(t, dir); got != "{\n  \"manual\": [\n    \"new.nix\",\n    \"redis.nix\"\n  ]\n}\n" {
-		t.Errorf("sysdeck.json after the refusals = %s, want only new.nix and redis.nix Manual", got)
+		t.Errorf("nixdeck.json after the refusals = %s, want only new.nix and redis.nix Manual", got)
 	}
 }
 
@@ -212,7 +212,7 @@ func TestGitTrack(t *testing.T) {
 		}
 	}
 	if out, err := exec.Command("git", "-C", repo, "ls-files", "--error-unmatch", StatesFile).CombinedOutput(); err != nil {
-		t.Errorf("sysdeck.json not tracked after Track: %s", out)
+		t.Errorf("nixdeck.json not tracked after Track: %s", out)
 	}
 
 	ignored := filepath.Join(repo, "ignored.nix")
@@ -240,7 +240,7 @@ func TestFolderDropsGoneFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got, want := statesJSON(t, dir), "{\n  \"manual\": [\n    \"glance.nix\",\n    \"redis.nix\"\n  ]\n}\n"; got != want {
-		t.Errorf("sysdeck.json = %s, want %s: files no longer in the folder dropped", got, want)
+		t.Errorf("nixdeck.json = %s, want %s: files no longer in the folder dropped", got, want)
 	}
 }
 
@@ -265,7 +265,7 @@ func TestFolderApply(t *testing.T) {
 		t.Errorf("glance.nix after a refusal = %q, want it as it was", got)
 	}
 	if _, err := os.Stat(filepath.Join(dir, StatesFile)); !errors.Is(err, os.ErrNotExist) {
-		t.Errorf("sysdeck.json after a refusal: %v, want none", err)
+		t.Errorf("nixdeck.json after a refusal: %v, want none", err)
 	}
 	if err := d.Apply(ctx, Changes{Files: map[string]string{"gone.nix": "{ }"}}); !errors.Is(err, ErrNotManaged) {
 		t.Errorf("Apply to a file not in the folder = %v, want ErrNotManaged", err)
@@ -287,7 +287,7 @@ func TestFolderApply(t *testing.T) {
 		t.Errorf("the folder holds %d files, want 4: no temporary left", len(entries))
 	}
 	if got := statesJSON(t, dir); got != "{\n  \"manual\": [\n    \"glance.nix\"\n  ]\n}\n" {
-		t.Errorf("sysdeck.json = %s", got)
+		t.Errorf("nixdeck.json = %s", got)
 	}
 }
 
@@ -319,7 +319,7 @@ func TestFolderDelete(t *testing.T) {
 		}
 	}
 	if got := statesJSON(t, dir); got != "{}\n" {
-		t.Errorf("sysdeck.json = %s, want glance.nix gone from it", got)
+		t.Errorf("nixdeck.json = %s, want glance.nix gone from it", got)
 	}
 }
 
@@ -400,7 +400,7 @@ func TestFolderOwnStart(t *testing.T) {
 		t.Fatalf("Disabled = %v", err)
 	}
 	if got := statesJSON(t, dir); got != "{\n  \"disabled\": [\n    \"own.nix\"\n  ]\n}\n" {
-		t.Errorf("sysdeck.json = %s, want own.nix Disabled only", got)
+		t.Errorf("nixdeck.json = %s, want own.nix Disabled only", got)
 	}
 	if files, _ := d.List(); files[0].State != Disabled {
 		t.Errorf("state = %s, want Disabled over the file's own", files[0].State)
@@ -426,7 +426,7 @@ func TestFolderLeavesHiddenFilesAlone(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got := statesJSON(t, dir); strings.Contains(got, ".old.nix") {
-		t.Errorf("sysdeck.json = %s, want no .old.nix", got)
+		t.Errorf("nixdeck.json = %s, want no .old.nix", got)
 	}
 	// Of those git does not know, only the folder's.
 	if want := []string{filepath.Join(dir, "glance.nix"), filepath.Join(dir, StatesFile)}; !slices.Equal(git.tracked, want) {

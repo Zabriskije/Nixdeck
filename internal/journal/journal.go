@@ -33,7 +33,7 @@ type Page struct {
 	More  bool    `json:"more"`
 }
 
-// Reader is what sysdeck needs from the journal. With more than one unit, their entries come
+// Reader is what nixdeck needs from the journal. With more than one unit, their entries come
 // together in time order, each with its Unit.
 type Reader interface {
 	// Follow gives units' entries since a time (zero: any), at most the last of them, then sends the new

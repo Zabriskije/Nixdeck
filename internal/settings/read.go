@@ -18,9 +18,9 @@ import (
 
 	"go.yaml.in/yaml/v4"
 
-	"github.com/zabriskije/sysdeck/internal/alerts"
-	"github.com/zabriskije/sysdeck/internal/auth"
-	"github.com/zabriskije/sysdeck/internal/images"
+	"github.com/zabriskije/nixdeck/internal/alerts"
+	"github.com/zabriskije/nixdeck/internal/auth"
+	"github.com/zabriskije/nixdeck/internal/images"
 )
 
 // Settings are what the file says, with the defaults for what it does not.

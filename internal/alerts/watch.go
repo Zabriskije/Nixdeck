@@ -10,10 +10,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/zabriskije/sysdeck/internal/auth"
-	"github.com/zabriskije/sysdeck/internal/images"
-	"github.com/zabriskije/sysdeck/internal/metrics"
-	"github.com/zabriskije/sysdeck/internal/systemd"
+	"github.com/zabriskije/nixdeck/internal/auth"
+	"github.com/zabriskije/nixdeck/internal/images"
+	"github.com/zabriskije/nixdeck/internal/metrics"
+	"github.com/zabriskije/nixdeck/internal/systemd"
 )
 
 // Sources are what the alerts watch; a nil one is not there.

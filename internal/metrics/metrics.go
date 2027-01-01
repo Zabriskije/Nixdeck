@@ -6,7 +6,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/zabriskije/sysdeck/internal/containers"
+	"github.com/zabriskije/nixdeck/internal/containers"
 )
 
 // Info is what the machine is. Empty fields are unknown.
@@ -140,7 +140,7 @@ func (s *Sample) describe(unit string, c containers.Container) {
 	}
 }
 
-// Source is what sysdeck needs to measure.
+// Source is what nixdeck needs to measure.
 type Source interface {
 	Info(ctx context.Context) (Info, error)
 	// Sample takes a reading, its rates counted from the one before: only the Recorder calls it, one

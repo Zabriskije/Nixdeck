@@ -5,7 +5,7 @@ import (
 	"errors"
 	"slices"
 
-	"github.com/zabriskije/sysdeck/internal/watch"
+	"github.com/zabriskije/nixdeck/internal/watch"
 )
 
 // memory is a store that keeps all it is given, each secret under its channel's and field's names.

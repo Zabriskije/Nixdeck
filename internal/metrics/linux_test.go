@@ -13,8 +13,8 @@ import (
 	"testing/fstest"
 	"time"
 
-	"github.com/zabriskije/sysdeck/internal/containers"
-	"github.com/zabriskije/sysdeck/internal/systemd"
+	"github.com/zabriskije/nixdeck/internal/containers"
+	"github.com/zabriskije/nixdeck/internal/systemd"
 )
 
 // units is a fixed list of services.

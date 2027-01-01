@@ -33,11 +33,11 @@ let
   '';
 in
 {
-  name = "sysdeck-rootless";
+  name = "nixdeck-rootless";
 
   nodes.machine = {
     imports = [ self.nixosModules.default ];
-    services.sysdeck = {
+    services.nixdeck = {
       enable = true;
       auth = "none";
     };
@@ -146,9 +146,9 @@ in
         assert s["units"]["podman-web.service"]["memory"] < 16 * 1000**2, s["units"]
 
     with subtest("only the app reaches a user's Podman"):
-        sock = "/run/sysdeck-podman/alice.sock"
+        sock = "/run/nixdeck-podman/alice.sock"
         probe = f"curl -sf --unix-socket {sock} http://d/_ping"
-        machine.succeed(f"systemd-run --wait --pipe -p DynamicUser=yes -p SupplementaryGroups=sysdeck-podman {probe}")
+        machine.succeed(f"systemd-run --wait --pipe -p DynamicUser=yes -p SupplementaryGroups=nixdeck-podman {probe}")
         machine.fail(f"systemd-run --wait --pipe -p DynamicUser=yes {probe}")
 
     with subtest("updates the image in the user's Podman"):
@@ -175,17 +175,17 @@ in
         machine.succeed("podman image exists spare:1")
 
     with subtest("says whose Podman does not answer, and keeps the others' numbers"):
-        machine.succeed("systemctl stop sysdeck-podman-alice.socket sysdeck-podman-alice.service")
+        machine.succeed("systemctl stop nixdeck-podman-alice.socket nixdeck-podman-alice.service")
         s = until("stats", lambda s: s.get("engines"), "no engine said")
         assert [(e["user"], e["why"], e["units"]) for e in s["engines"]] == [("alice", "stopped", ["podman-web.service"])], s["engines"]
         assert s["unmeasured"] == {"podman-web.service": "engine"}, s["unmeasured"]
-        machine.succeed("systemctl start sysdeck-podman-alice.socket")
+        machine.succeed("systemctl start nixdeck-podman-alice.socket")
         until("stats", lambda s: not s.get("engines"), "still not answering")
 
     with subtest("stops cleanly as the machine shuts down"):
         machine.shutdown()
         machine.start()
-        machine.wait_for_unit("sysdeck.service")
+        machine.wait_for_unit("nixdeck.service")
         journal = machine.succeed("journalctl -b -1 --no-pager -u podman-web.service")
         assert "Stopped" in journal and "Failed with result" not in journal, journal
         machine.wait_for_unit("podman-bot.service")

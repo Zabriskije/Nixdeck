@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zabriskije/sysdeck/internal/systemd"
-	"github.com/zabriskije/sysdeck/internal/watch"
+	"github.com/zabriskije/nixdeck/internal/systemd"
+	"github.com/zabriskije/nixdeck/internal/watch"
 )
 
 type noUnits struct{}

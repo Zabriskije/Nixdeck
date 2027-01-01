@@ -1,4 +1,4 @@
-# Disabled (sysdeck.json): not imported, so the container does not exist.
+# Disabled (nixdeck.json): not imported, so the container does not exist.
 { pkgs, ... }:
 {
   virtualisation.oci-containers.containers.off = {

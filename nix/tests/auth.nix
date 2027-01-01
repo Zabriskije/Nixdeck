@@ -5,18 +5,18 @@ self:
 let
   common = {
     imports = [ self.nixosModules.default ];
-    services.sysdeck.enable = true;
+    services.nixdeck.enable = true;
     environment.systemPackages = [ pkgs.curl ];
   };
 in
 {
-  name = "sysdeck-auth";
+  name = "nixdeck-auth";
 
   nodes.chosen = common;
   nodes.nologin = {
     imports = [ common ];
     # On every address, but its port not opened: not reached from the other machines.
-    services.sysdeck = {
+    services.nixdeck = {
       auth = "none";
       listen = "0.0.0.0:9898";
     };
@@ -24,7 +24,7 @@ in
   # Reached from another machine too, which is no proxy: the header is not believed from there.
   nodes.proxied = {
     imports = [ common ];
-    services.sysdeck = {
+    services.nixdeck = {
       auth = "proxy";
       listen = "0.0.0.0:9898";
       openFirewall = true;
@@ -39,7 +39,7 @@ in
 
     start_all()
     for m in (chosen, nologin, proxied):
-        m.wait_for_unit("sysdeck.service")
+        m.wait_for_unit("nixdeck.service")
         m.wait_for_open_port(9898)
 
     api = "http://127.0.0.1:9898/api"
@@ -52,7 +52,7 @@ in
 
     def setup_code():
         return chosen.succeed(
-            "journalctl -u sysdeck -o cat | grep -o 'enter code [A-Z0-9-]*' | tail -1 | cut -d' ' -f3"
+            "journalctl -u nixdeck -o cat | grep -o 'enter code [A-Z0-9-]*' | tail -1 | cut -d' ' -f3"
         ).strip()
 
     def session(m, jar="/tmp/jar"):
@@ -61,10 +61,10 @@ in
     with subtest("asks for none when told so"):
         assert code(nologin, f"{api}/units") == "200"
         assert session(nologin) == {"auth": "none", "setup": False, "signedIn": True}
-        nologin.succeed("journalctl -u sysdeck -o cat | grep 'authentication disabled' >/dev/null")
+        nologin.succeed("journalctl -u nixdeck -o cat | grep 'authentication disabled' >/dev/null")
 
     with subtest("has the command that hashes a password"):
-        out = nologin.succeed("echo testtest | sysdeck hash-password")
+        out = nologin.succeed("echo testtest | nixdeck hash-password")
         assert out.startswith("$argon2id$"), out
 
     with subtest("serves the front end the package built"):
@@ -98,11 +98,11 @@ in
         assert post(chosen, "setup", {"code": first, "password": "testtest"}) == "204"
         assert code(chosen, f"-b /tmp/jar {api}/units") == "200"
         assert post(chosen, "setup", {"code": first, "password": "other"}) == "409"
-        mode = chosen.succeed("stat -c '%a' /var/lib/private/sysdeck/password").strip()
+        mode = chosen.succeed("stat -c '%a' /var/lib/private/nixdeck/password").strip()
         assert mode == "600", mode
 
     with subtest("keeps it through a restart"):
-        chosen.succeed("systemctl restart sysdeck.service")
+        chosen.succeed("systemctl restart nixdeck.service")
         chosen.wait_for_open_port(9898)
         assert session(chosen) == {"auth": "browser", "setup": False, "signedIn": True}
         assert post(chosen, "login", {"password": "testtest"}, "/tmp/other") == "204"
@@ -121,7 +121,7 @@ in
         assert ips == {True: "127.0.0.1", False: "203.0.113.9"}, ips
 
     with subtest("asks again once its file is gone"):
-        chosen.succeed("rm /var/lib/private/sysdeck/password && systemctl restart sysdeck.service")
+        chosen.succeed("rm /var/lib/private/nixdeck/password && systemctl restart nixdeck.service")
         chosen.wait_for_open_port(9898)
         assert session(chosen)["setup"]
         assert setup_code() != first

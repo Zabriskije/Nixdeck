@@ -10,7 +10,7 @@ import (
 )
 
 // Demo is a made-up set of containers' services, for working where there is no systemd (a Mac):
-// `sysdeck -demo`. They change only when acted on, through the states systemd goes through.
+// `nixdeck -demo`. They change only when acted on, through the states systemd goes through.
 type Demo struct {
 	ctx      context.Context
 	settle   time.Duration

@@ -20,9 +20,9 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/zabriskije/sysdeck/internal/containers"
-	"github.com/zabriskije/sysdeck/internal/systemd"
-	"github.com/zabriskije/sysdeck/internal/watch"
+	"github.com/zabriskije/nixdeck/internal/containers"
+	"github.com/zabriskije/nixdeck/internal/systemd"
+	"github.com/zabriskije/nixdeck/internal/watch"
 )
 
 // ErrNoUpdate is a container with no update to take.
@@ -456,7 +456,7 @@ func (e *NotRemoved) Error() string {
 			text += ": " + strings.TrimSuffix(e.Reasons[0], ".")
 		}
 		if len(e.Reasons) > 1 {
-			text += " (the other reasons are in `journalctl -u sysdeck`)"
+			text += " (the other reasons are in `journalctl -u nixdeck`)"
 		}
 		parts = append(parts, text)
 	}

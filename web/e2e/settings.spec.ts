@@ -105,10 +105,10 @@ test('settings the configuration sets show locked, and say where they are set', 
 	await page.getByRole('button', { name: 'Sign in' }).click();
 	await expect(row(page, 'caddy').getByRole('button', { name: 'Turn off alerts' })).toBeDisabled();
 
-	const managed = page.getByText('Managed in services.sysdeck.settings', { exact: true });
+	const managed = page.getByText('Managed in services.nixdeck.settings', { exact: true });
 	await page.goto('/settings/account');
 	await expect(
-		page.getByText('The password is set in services.sysdeck.passwordHashFile.')
+		page.getByText('The password is set in services.nixdeck.passwordHashFile.')
 	).toBeVisible();
 	await expect(managed).toHaveCount(1);
 	const timeout = page.getByRole('button', { name: 'Require password' });

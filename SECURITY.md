@@ -10,9 +10,9 @@ Say which version you use (Settings, About), what an attacker could do, and how 
 
 Only the latest version gets security fixes. Until the first release, that is the `main` branch.
 
-## What Sysdeck can do on your machine
+## What Nixdeck can do on your machine
 
-Sysdeck does not run as root, but whoever signs in has a lot of power:
+Nixdeck does not run as root, but whoever signs in has a lot of power:
 
 - It uses the Docker or Podman socket, which is equivalent to root access.
 - With the stack editor on, it can rewrite the containers' Nix files and rebuild the system.

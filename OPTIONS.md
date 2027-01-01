@@ -1,10 +1,10 @@
 # Options
 
-Every option of `services.sysdeck`. Written by `just options` from [nix/module.nix](nix/module.nix): change them there.
+Every option of `services.nixdeck`. Written by `just options` from [nix/module.nix](nix/module.nix): change them there.
 
 ## `enable`
 
-Whether to enable Sysdeck, a web app to see and run the oci-containers containers.
+Whether to enable Nixdeck, a web app to see and run the oci-containers containers.
 
 - **Type:** boolean
 - **Default:** `false`
@@ -15,8 +15,8 @@ How to sign in.
 
 `password`: with the one `passwordHash` or `passwordHashFile` sets. With neither, it is
 chosen in the browser on the first visit, with a one-time code the app writes to its log
-(`journalctl -u sysdeck`), and changed later in Settings. To choose it again from the
-start, delete `/var/lib/private/sysdeck/password` (`/var/lib/sysdeck/password` when it
+(`journalctl -u nixdeck`), and changed later in Settings. To choose it again from the
+start, delete `/var/lib/private/nixdeck/password` (`/var/lib/nixdeck/password` when it
 edits the containers' files) and restart the service.
 
 `proxy`: the sign-in of the proxy in front (Authelia, Authentik, oauth2-proxy behind
@@ -32,7 +32,7 @@ Anyone who reaches the app has full control of the containers.
 
 ## `dataDir`
 
-With `sysdeck.lib.stacks`: where a Docker Compose file converted in the app puts its
+With `nixdeck.lib.stacks`: where a Docker Compose file converted in the app puts its
 containers' data. Its relative paths start from `<dataDir>/<project>`, the project being
 the file's `name`, or else the Nix file's.
 
@@ -42,7 +42,7 @@ the file's `name`, or else the Nix file's.
 
 ## `flake`
 
-With `sysdeck.lib.stacks`: the folder of the flake to rebuild the system from.
+With `nixdeck.lib.stacks`: the folder of the flake to rebuild the system from.
 
 - **Type:** null or string
 - **Default:** `null`
@@ -81,14 +81,14 @@ a proxy on this one. Needs `listen` on an address they reach, like `0.0.0.0:9898
 
 ## `package`
 
-The Sysdeck package to run.
+The Nixdeck package to run.
 
 - **Type:** package
-- **Default:** `sysdeck.packages.${system}.default`
+- **Default:** `nixdeck.packages.${system}.default`
 
 ## `passwordHash`
 
-The hash of the password to sign in with, as `sysdeck hash-password` prints it. It ends
+The hash of the password to sign in with, as `nixdeck hash-password` prints it. It ends
 up in the Nix store, which every user of the machine can read: to keep it out, use
 `passwordHashFile`. Unset, with `auth = "password"`, the password is chosen in the
 browser.
@@ -99,12 +99,12 @@ browser.
 
 ## `passwordHashFile`
 
-A file with the hash of the password to sign in with, as `sysdeck hash-password` prints
+A file with the hash of the password to sign in with, as `nixdeck hash-password` prints
 it. It can be readable by root only, for example a sops-nix or agenix secret.
 
 - **Type:** null or string
 - **Default:** `null`
-- **Example:** `"/run/secrets/sysdeck-password"`
+- **Example:** `"/run/secrets/nixdeck-password"`
 
 ## `proxyHeader`
 
@@ -173,7 +173,7 @@ believe the visitor's address they pass on (`X-Forwarded-For`) and, with
 
 ## `user`
 
-With `sysdeck.lib.stacks`: the user the app runs as, the folder's owner, so the files it writes
+With `nixdeck.lib.stacks`: the user the app runs as, the folder's owner, so the files it writes
 stay theirs. That user can then also start, stop and restart the containers and rebuild
 the system without a password, as the app can.
 

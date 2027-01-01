@@ -4,11 +4,11 @@ import Icons from 'unplugin-icons/vite';
 import { defineConfig } from 'vitest/config';
 import { readFileSync } from 'node:fs';
 
-// The Go server's address in development (cmd/sysdeck, `-listen`).
+// The Go server's address in development (cmd/nixdeck, `-listen`).
 const api = 'http://127.0.0.1:9898';
 
-// With SYSDECK_DEV_PASSWORD=proxy (.env), Vite stands in for a proxy that signs in in front.
-const proxyUser = process.env.SYSDECK_DEV_PASSWORD === 'proxy' ? 'dev' : undefined;
+// With NIXDECK_DEV_PASSWORD=proxy (.env), Vite stands in for a proxy that signs in in front.
+const proxyUser = process.env.NIXDECK_DEV_PASSWORD === 'proxy' ? 'dev' : undefined;
 
 // The app's name and version are written once, in Go (internal/meta); the front end reads them from there.
 const facts = readFileSync('../internal/meta/meta.go', 'utf8');

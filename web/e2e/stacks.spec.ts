@@ -166,7 +166,7 @@ test('a failed rebuild’s output is there again on opening, and from the title 
 test('a file whose state the app may not change says why', async ({ page }) => {
 	await page.goto('/stacks?file=ntfy.nix');
 	await expect(
-		page.getByRole('paragraph').getByText("Sysdeck can't tell which containers it declares")
+		page.getByRole('paragraph').getByText("Nixdeck can't tell which containers it declares")
 	).toBeVisible();
 	await expect(page.getByRole('button', { name: 'State' })).toBeDisabled();
 });

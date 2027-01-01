@@ -4,11 +4,11 @@ Thank you for wanting to help out.
 
 If you have a small fix, it can go straight to a pull request. For anything larger, please open an issue first so we can agree on it before you spend time on the code.
 
-New features always start with [an issue](https://github.com/zabriskije/sysdeck/issues/new?template=proposal.yml), even small ones, and each feature gets its own. Wait for the `accepted` label before you write the code.
+New features always start with [an issue](https://github.com/zabriskije/nixdeck/issues/new?template=proposal.yml), even small ones, and each feature gets its own. Wait for the `accepted` label before you write the code.
 
 ## Report a bug
 
-Open an issue with the [Bug form](https://github.com/zabriskije/sysdeck/issues/new?template=bug.yml). For a vulnerability, follow [SECURITY.md](SECURITY.md) instead.
+Open an issue with the [Bug form](https://github.com/zabriskije/nixdeck/issues/new?template=bug.yml). For a vulnerability, follow [SECURITY.md](SECURITY.md) instead.
 
 ## Set up
 

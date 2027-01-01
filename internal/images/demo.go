@@ -7,12 +7,12 @@ import (
 	"sync"
 	"time"
 
-	"github.com/zabriskije/sysdeck/internal/systemd"
-	"github.com/zabriskije/sysdeck/internal/watch"
+	"github.com/zabriskije/nixdeck/internal/systemd"
+	"github.com/zabriskije/nixdeck/internal/watch"
 )
 
 // Demo makes up the images: a few containers with an update, and a few images to prune, which
-// change only when acted on (`sysdeck -demo`).
+// change only when acted on (`nixdeck -demo`).
 type Demo struct {
 	ctx   context.Context
 	units Units

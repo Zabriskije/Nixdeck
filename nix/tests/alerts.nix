@@ -25,7 +25,7 @@ let
   '';
   common = {
     imports = [ self.nixosModules.default ];
-    services.sysdeck = {
+    services.nixdeck = {
       enable = true;
       auth = "none";
     };
@@ -44,12 +44,12 @@ let
   };
 in
 {
-  name = "sysdeck-alerts";
+  name = "nixdeck-alerts";
 
   nodes.byfile = common;
   nodes.machine = {
     imports = [ common ];
-    services.sysdeck.settings = {
+    services.nixdeck.settings = {
       images.update.on = true;
       alerts.channels.hook = {
         service = "generic";
@@ -79,7 +79,7 @@ in
 
     start_all()
     for m in (machine, byfile):
-        m.wait_for_unit("sysdeck.service")
+        m.wait_for_unit("nixdeck.service")
         m.wait_for_unit("hook.service")
         m.wait_for_open_port(9898)
         m.wait_for_open_port(8080)
@@ -107,8 +107,8 @@ in
         sends(machine)
 
     with subtest("takes the configuration's settings, not those of a settings.yaml, and keeps them"):
-        machine.succeed("test ! -e /var/lib/sysdeck/settings.yaml")
-        machine.succeed("echo nope > /var/lib/sysdeck/settings.yaml && systemctl restart sysdeck.service")
+        machine.succeed("test ! -e /var/lib/nixdeck/settings.yaml")
+        machine.succeed("echo nope > /var/lib/nixdeck/settings.yaml && systemctl restart nixdeck.service")
         machine.wait_for_open_port(9898)
         schedule = json.loads(machine.succeed(f"curl -sf {api}/updates/schedule"))
         assert schedule["update"] == {"on": True, "at": "05:00"}, schedule
@@ -116,10 +116,10 @@ in
         assert got == "409", got
         got = code(machine, f"-X DELETE {api}/alerts/channels/{channel(machine)}")
         assert got == "409", got
-        machine.succeed("test $(cat /var/lib/sysdeck/settings.yaml) = nope")
+        machine.succeed("test $(cat /var/lib/nixdeck/settings.yaml) = nope")
 
     with subtest("sends to a channel of settings.yaml, its secret read from its file"):
-        settings = "/var/lib/sysdeck/settings.yaml"
+        settings = "/var/lib/nixdeck/settings.yaml"
         byfile.succeed(f"test -f {settings}", "chmod 0644 /etc/hook-authorization")
         hook = {"service": "generic", "url": "http://127.0.0.1:8080/hook", "authorizationFile": "/etc/hook-authorization"}
         # JSON is YAML.

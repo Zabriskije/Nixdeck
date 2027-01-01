@@ -10,8 +10,8 @@ describe('because', () => {
 	});
 
 	it('leaves advice alone a sentence of its own', () => {
-		expect(because('Could not save it', 'Check `journalctl -u sysdeck`')).toBe(
-			'Could not save it. Check `journalctl -u sysdeck`.'
+		expect(because('Could not save it', 'Check `journalctl -u nixdeck`')).toBe(
+			'Could not save it. Check `journalctl -u nixdeck`.'
 		);
 	});
 });

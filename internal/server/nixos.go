@@ -9,11 +9,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/zabriskije/sysdeck/internal/compose"
-	"github.com/zabriskije/sysdeck/internal/journal"
-	"github.com/zabriskije/sysdeck/internal/meta"
-	"github.com/zabriskije/sysdeck/internal/nixos"
-	"github.com/zabriskije/sysdeck/internal/systemd"
+	"github.com/zabriskije/nixdeck/internal/compose"
+	"github.com/zabriskije/nixdeck/internal/journal"
+	"github.com/zabriskije/nixdeck/internal/meta"
+	"github.com/zabriskije/nixdeck/internal/nixos"
+	"github.com/zabriskije/nixdeck/internal/systemd"
 )
 
 // Nix is the editing of the containers' files, their check and the rebuild; zero when the app
@@ -165,7 +165,7 @@ func readFolderFile(n Nix) http.HandlerFunc {
 			writeJSON(w, http.StatusNotFound, map[string]string{"error": err.Error(), "file": name})
 		default:
 			slog.Error("read a file of the folder", "file", name, "error", err)
-			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Check `journalctl -u sysdeck`"})
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Check `journalctl -u nixdeck`"})
 		}
 	}
 }
@@ -205,7 +205,7 @@ func startRebuild(n Nix) http.HandlerFunc {
 			writeJSON(w, http.StatusForbidden, map[string]string{"error": meta.Name + " is not allowed to. Check the NixOS module's configuration"})
 		default:
 			slog.Error("start the rebuild", "error", err)
-			writeJSON(w, http.StatusBadGateway, map[string]string{"error": "systemd did not start it. Check `journalctl -u sysdeck-rebuild`"})
+			writeJSON(w, http.StatusBadGateway, map[string]string{"error": "systemd did not start it. Check `journalctl -u nixdeck-rebuild`"})
 		}
 	}
 }
@@ -237,7 +237,7 @@ func applied(w http.ResponseWriter, err error) bool {
 		writeJSON(w, http.StatusConflict, map[string]any{"error": err.Error(), "file": dependents.File, "dependents": dependents.Names})
 	default:
 		slog.Error("write the changes", "error", err)
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "could not save the changes, so the rebuild did not start. Check `journalctl -u sysdeck`"})
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "could not save the changes, so the rebuild did not start. Check `journalctl -u nixdeck`"})
 	}
 	return false
 }

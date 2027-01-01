@@ -1,4 +1,4 @@
-# The NixOS module: `services.sysdeck.enable = true;`.
+# The NixOS module: `services.nixdeck.enable = true;`.
 self:
 {
   config,
@@ -8,7 +8,7 @@ self:
   ...
 }@args:
 let
-  cfg = config.services.sysdeck;
+  cfg = config.services.nixdeck;
   oci = config.virtualisation.oci-containers;
   # The services oci-containers makes, one per container: the only ones the app shows and runs.
   units = map (name: "${oci.backend}-${name}.service") (lib.attrNames oci.containers);
@@ -30,8 +30,8 @@ let
   rootlessUsers = lib.unique (lib.attrValues rootless);
   # A socket of the system for each one's Podman: the user's own is in a folder only they may open, and
   # there only while their systemd runs.
-  podmanOf = user: "sysdeck-podman-${user}";
-  podmanSocket = user: "/run/sysdeck-podman/${user}.sock";
+  podmanOf = user: "nixdeck-podman-${user}";
+  podmanSocket = user: "/run/nixdeck-podman/${user}.sock";
   # The registries' logins the containers declare, one per registry, each password passed to the
   # app as a credential: registry=user=file.
   logins = lib.imap0 (i: l: l // { credential = "registry-${toString i}"; }) (
@@ -71,13 +71,13 @@ let
     lib.foldl' (
       all: s:
       lib.recursiveUpdate all {
-        alerts.channels.${s.channel}.${s.key} = "/run/credentials/sysdeck.service/${s.credential}";
+        alerts.channels.${s.channel}.${s.key} = "/run/credentials/nixdeck.service/${s.credential}";
       }
     ) cfg.settings secrets
   );
   # Checked by the app as the system builds, so what is wrong stops the rebuild. JSON is YAML.
   settingsFile =
-    pkgs.runCommand "sysdeck-settings.json"
+    pkgs.runCommand "nixdeck-settings.json"
       {
         text = settingsText;
         passAsFile = [ "text" ];
@@ -91,7 +91,7 @@ let
   declared = cfg.passwordHash != null || cfg.passwordHashFile != null;
   passwordFile =
     if cfg.passwordHash != null then
-      pkgs.writeText "sysdeck-password-hash" cfg.passwordHash
+      pkgs.writeText "nixdeck-password-hash" cfg.passwordHash
     else
       cfg.passwordHashFile;
 
@@ -100,15 +100,15 @@ let
 
   manages = cfg.stacksDir != null;
   # The user the app runs as: the folder's owner when it edits files there, else one of its own.
-  user = if manages then cfg.user else "sysdeck";
-  # The definitions in the configuration's files, but those of `sysdeck.lib.stacks` itself
+  user = if manages then cfg.user else "nixdeck";
+  # The definitions in the configuration's files, but those of `nixdeck.lib.stacks` itself
   # (Manual).
-  definitions = opt: lib.filter (d: d.file != "sysdeck containers") opt.definitionsWithLocations;
+  definitions = opt: lib.filter (d: d.file != "nixdeck containers") opt.definitionsWithLocations;
   ociDefs = definitions options.virtualisation.oci-containers.containers;
   targetDefs = definitions options.systemd.targets;
-  sysdeckLib = import ./lib.nix { inherit lib; };
+  nixdeckLib = import ./lib.nix { inherit lib; };
   # Where each container is declared.
-  defined = name: lib.unique (map (d: toString d.file) (lib.filter (d: lib.elem name (sysdeckLib.names d.value)) ociDefs));
+  defined = name: lib.unique (map (d: toString d.file) (lib.filter (d: lib.elem name (nixdeckLib.names d.value)) ociDefs));
   # A path in the flake's copy in the store, from where the copy starts: the app finds it on disk
   # from there (the top of the flake's git repository, or the flake).
   inSource =
@@ -145,8 +145,8 @@ let
     file:
     let
       here = lib.filter (d: toString d.file == file);
-      inFile = lib.unique (lib.concatMap (d: sysdeckLib.names d.value) (here ociDefs));
-      targets = lib.unique (lib.concatMap (d: sysdeckLib.names d.value) (here targetDefs));
+      inFile = lib.unique (lib.concatMap (d: nixdeckLib.names d.value) (here ociDefs));
+      targets = lib.unique (lib.concatMap (d: nixdeckLib.names d.value) (here targetDefs));
       group = lib.head targets;
       attached =
         name:
@@ -158,7 +158,7 @@ let
       dependsOutside = lib.unique (lib.concatMap outside inFile);
       first = lib.findFirst (_: true) null;
       # The configuration has them applied already: the file itself says.
-      declared = sysdeckLib.declares args file;
+      declared = nixdeckLib.declares args file;
       wrapped = declared.wrapper;
       shared = first (lib.filter (name: lib.length (defined name) > 1) inFile);
       needing = first (lib.filter (name: outside name != [ ]) inFile);
@@ -229,14 +229,14 @@ let
   );
 in
 {
-  options.services.sysdeck = {
-    enable = lib.mkEnableOption "Sysdeck, a web app to see and run the oci-containers containers";
+  options.services.nixdeck = {
+    enable = lib.mkEnableOption "Nixdeck, a web app to see and run the oci-containers containers";
 
     package = lib.mkOption {
       type = lib.types.package;
       default = self.packages.${pkgs.stdenv.hostPlatform.system}.default;
-      defaultText = lib.literalExpression "sysdeck.packages.\${system}.default";
-      description = "The Sysdeck package to run.";
+      defaultText = lib.literalExpression "nixdeck.packages.\${system}.default";
+      description = "The Nixdeck package to run.";
     };
 
     listen = lib.mkOption {
@@ -269,8 +269,8 @@ in
 
         `password`: with the one `passwordHash` or `passwordHashFile` sets. With neither, it is
         chosen in the browser on the first visit, with a one-time code the app writes to its log
-        (`journalctl -u sysdeck`), and changed later in Settings. To choose it again from the
-        start, delete `/var/lib/private/sysdeck/password` (`/var/lib/sysdeck/password` when it
+        (`journalctl -u nixdeck`), and changed later in Settings. To choose it again from the
+        start, delete `/var/lib/private/nixdeck/password` (`/var/lib/nixdeck/password` when it
         edits the containers' files) and restart the service.
 
         `proxy`: the sign-in of the proxy in front (Authelia, Authentik, oauth2-proxy behind
@@ -327,7 +327,7 @@ in
       default = null;
       example = "$argon2id$v=19$m=65536,t=3,p=4$...";
       description = ''
-        The hash of the password to sign in with, as `sysdeck hash-password` prints it. It ends
+        The hash of the password to sign in with, as `nixdeck hash-password` prints it. It ends
         up in the Nix store, which every user of the machine can read: to keep it out, use
         `passwordHashFile`. Unset, with `auth = "password"`, the password is chosen in the
         browser.
@@ -337,9 +337,9 @@ in
     passwordHashFile = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
       default = null;
-      example = "/run/secrets/sysdeck-password";
+      example = "/run/secrets/nixdeck-password";
       description = ''
-        A file with the hash of the password to sign in with, as `sysdeck hash-password` prints
+        A file with the hash of the password to sign in with, as `nixdeck hash-password` prints
         it. It can be readable by root only, for example a sops-nix or agenix secret.
       '';
     };
@@ -380,7 +380,7 @@ in
       internal = true;
       description = ''
         The folder whose containers the app may edit and apply, set by importing
-        `sysdeck.lib.stacks ./folder` (the folder inside the flake). It imports every `.nix`
+        `nixdeck.lib.stacks ./folder` (the folder inside the flake). It imports every `.nix`
         file there, and the app edits them, and the state of those it can read. Without
         it, the app only shows and runs the containers. Needs `user` and `flake`.
       '';
@@ -391,7 +391,7 @@ in
       default = null;
       example = "alice";
       description = ''
-        With `sysdeck.lib.stacks`: the user the app runs as, the folder's owner, so the files it writes
+        With `nixdeck.lib.stacks`: the user the app runs as, the folder's owner, so the files it writes
         stay theirs. That user can then also start, stop and restart the containers and rebuild
         the system without a password, as the app can.
       '';
@@ -401,7 +401,7 @@ in
       type = lib.types.nullOr lib.types.str;
       default = null;
       example = "/home/alice/nixos";
-      description = "With `sysdeck.lib.stacks`: the folder of the flake to rebuild the system from.";
+      description = "With `nixdeck.lib.stacks`: the folder of the flake to rebuild the system from.";
     };
 
     dataDir = lib.mkOption {
@@ -409,7 +409,7 @@ in
       default = "/srv";
       example = "/home/alice/containers";
       description = ''
-        With `sysdeck.lib.stacks`: where a Docker Compose file converted in the app puts its
+        With `nixdeck.lib.stacks`: where a Docker Compose file converted in the app puts its
         containers' data. Its relative paths start from `<dataDir>/<project>`, the project being
         the file's `name`, or else the Nix file's.
       '';
@@ -436,47 +436,47 @@ in
     assertions = [
       {
         assertion = cfg.passwordHash == null || cfg.passwordHashFile == null;
-        message = "services.sysdeck: set passwordHash or passwordHashFile, not both.";
+        message = "services.nixdeck: set passwordHash or passwordHashFile, not both.";
       }
       {
         assertion = !manages || (cfg.user != null && cfg.flake != null);
-        message = "services.sysdeck: sysdeck.lib.stacks needs services.sysdeck.user and services.sysdeck.flake: the user who owns the folder, and the flake's folder.";
+        message = "services.nixdeck: nixdeck.lib.stacks needs services.nixdeck.user and services.nixdeck.flake: the user who owns the folder, and the flake's folder.";
       }
       {
         assertion = lib.hasPrefix "/" cfg.dataDir;
-        message = ''services.sysdeck: dataDir is an absolute path, like "/srv".'';
+        message = ''services.nixdeck: dataDir is an absolute path, like "/srv".'';
       }
       {
         assertion = !manages || lib.hasPrefix "/" cfg.flake;
-        message = ''services.sysdeck: flake is the flake's folder as an absolute path, like "/home/alice/nixos".'';
+        message = ''services.nixdeck: flake is the flake's folder as an absolute path, like "/home/alice/nixos".'';
       }
       {
         assertion = !manages || dir != null;
-        message = "services.sysdeck: the folder given to sysdeck.lib.stacks is not inside the flake: pass it as a path from a file of the flake, like ./stacks.";
+        message = "services.nixdeck: the folder given to nixdeck.lib.stacks is not inside the flake: pass it as a path from a file of the flake, like ./stacks.";
       }
       {
         assertion = cfg.passwordHash == null || lib.hasPrefix "$argon2id$" cfg.passwordHash;
-        message = "services.sysdeck: passwordHash is the hash `sysdeck hash-password` prints, not the password.";
+        message = "services.nixdeck: passwordHash is the hash `nixdeck hash-password` prints, not the password.";
       }
       {
         assertion = cfg.auth == "password" || !declared;
-        message = "services.sysdeck: auth = \"${cfg.auth}\" takes no passwordHash or passwordHashFile.";
+        message = "services.nixdeck: auth = \"${cfg.auth}\" takes no passwordHash or passwordHashFile.";
       }
       {
         assertion = cfg.auth != "proxy" || cfg.trustedProxies != [ ];
-        message = ''services.sysdeck: auth = "proxy" needs trustedProxies, the proxies the header is believed from.'';
+        message = ''services.nixdeck: auth = "proxy" needs trustedProxies, the proxies the header is believed from.'';
       }
       {
         assertion = cfg.auth == "proxy" || (cfg.proxyUsers == [ ] && cfg.proxyLogoutUrl == null);
-        message = ''services.sysdeck: proxyUsers and proxyLogoutUrl go with auth = "proxy".'';
+        message = ''services.nixdeck: proxyUsers and proxyLogoutUrl go with auth = "proxy".'';
       }
       {
         assertion = port != null;
-        message = ''services.sysdeck: listen is an address and a port, like "127.0.0.1:9898".'';
+        message = ''services.nixdeck: listen is an address and a port, like "127.0.0.1:9898".'';
       }
     ];
 
-    # For `sysdeck hash-password`.
+    # For `nixdeck hash-password`.
     environment.systemPackages = [ cfg.package ];
 
     networking.firewall.allowedTCPPorts = lib.mkIf (cfg.openFirewall && port != null) [
@@ -484,19 +484,19 @@ in
     ];
 
     # Podman starts, as the user, when the app asks, and ends by itself when it no longer does.
-    users.groups = lib.mkIf (rootless != { }) { sysdeck-podman = { }; };
+    users.groups = lib.mkIf (rootless != { }) { nixdeck-podman = { }; };
     # Their systemd runs without a sign-in: only there does Podman count each container on its own.
     users.users = lib.genAttrs rootlessUsers (_: { linger = lib.mkDefault true; });
     systemd.sockets = lib.listToAttrs (
       map (
         user:
         lib.nameValuePair (podmanOf user) {
-          description = "Podman of ${user}, for Sysdeck";
+          description = "Podman of ${user}, for Nixdeck";
           wantedBy = [ "sockets.target" ];
           listenStreams = [ (podmanSocket user) ];
           socketConfig = {
             SocketMode = "0660";
-            SocketGroup = "sysdeck-podman";
+            SocketGroup = "nixdeck-podman";
           };
         }
       ) rootlessUsers
@@ -511,7 +511,7 @@ in
         }
         var unit = action.lookup("unit"), verb = action.lookup("verb");
         if ((${builtins.toJSON (units ++ groups)}.indexOf(unit) >= 0 && ["start", "stop", "restart"].indexOf(verb) >= 0) ||
-            (${builtins.toJSON manages} && unit == "sysdeck-rebuild.service" && verb == "start")) {
+            (${builtins.toJSON manages} && unit == "nixdeck-rebuild.service" && verb == "start")) {
           return polkit.Result.YES;
         }
       });
@@ -519,8 +519,8 @@ in
 
     systemd.services = lib.mkMerge [
       {
-        sysdeck = {
-          description = "Sysdeck";
+        nixdeck = {
+          description = "Nixdeck";
           wantedBy = [ "multi-user.target" ];
           after = [ "network.target" ];
           # Nix's parser, to check the files before a rebuild; git, to find the flake's repository.
@@ -555,7 +555,7 @@ in
                 "-backend"
                 oci.backend
                 "-state-dir"
-                "%S/sysdeck"
+                "%S/nixdeck"
                 "-pci-ids"
                 "${pkgs.hwdata}/share/hwdata/pci.ids"
               ]
@@ -587,7 +587,7 @@ in
                 "-stacks-dir"
                 dir
                 "-files"
-                (pkgs.writeText "sysdeck-files.json" (builtins.toJSON files))
+                (pkgs.writeText "nixdeck-files.json" (builtins.toJSON files))
                 "-groups"
                 (lib.concatStringsSep "," groups)
                 "-data-dir"
@@ -602,7 +602,7 @@ in
               lib.optional declared "password:${passwordFile}"
               ++ map (l: "${l.credential}:${l.passwordFile}") logins
               ++ lib.optionals managed (map (s: "${s.credential}:${toString s.file}") secrets);
-            StateDirectory = "sysdeck";
+            StateDirectory = "nixdeck";
             # The journal, for the containers' logs: the app asks only for those, but the group
             # reads the whole journal. The container engines' sockets, to tell which container is
             # whose: like Docker's and Podman's own groups, this gives a way to act as root.
@@ -611,7 +611,7 @@ in
             ]
             ++ lib.optional config.virtualisation.docker.enable "docker"
             ++ lib.optional config.virtualisation.podman.enable "podman"
-            ++ lib.optional (rootless != { }) "sysdeck-podman";
+            ++ lib.optional (rootless != { }) "nixdeck-podman";
             Restart = "on-failure";
           };
         };
@@ -621,7 +621,7 @@ in
         map (
           user:
           lib.nameValuePair (podmanOf user) {
-            description = "Podman of ${user}, for Sysdeck";
+            description = "Podman of ${user}, for Nixdeck";
             # newuidmap, which gives the containers their users.
             path = [ "/run/wrappers" ];
             # For the images it pulls.
@@ -656,8 +656,8 @@ in
 
       # The rebuild, which the app may start: what `nixos-rebuild switch` by hand does, as root.
       (lib.mkIf manages {
-        sysdeck-rebuild = {
-          description = "Rebuild the system for Sysdeck";
+        nixdeck-rebuild = {
+          description = "Rebuild the system for Nixdeck";
           restartIfChanged = false;
           unitConfig.X-StopOnRemoval = false;
           serviceConfig.Type = "oneshot";

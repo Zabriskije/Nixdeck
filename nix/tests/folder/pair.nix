@@ -1,4 +1,4 @@
-# A group: a target with its containers, in Manual (sysdeck.json). Also with a service for its
+# A group: a target with its containers, in Manual (nixdeck.json). Also with a service for its
 # network attached to the target, as compose2nix writes one: not a container.
 { pkgs, ... }:
 let

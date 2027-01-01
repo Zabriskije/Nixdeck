@@ -13,8 +13,8 @@ import (
 	"testing/fstest"
 	"time"
 
-	"github.com/zabriskije/sysdeck/internal/metrics"
-	"github.com/zabriskije/sysdeck/internal/systemd"
+	"github.com/zabriskije/nixdeck/internal/metrics"
+	"github.com/zabriskije/nixdeck/internal/systemd"
 )
 
 // fakeUnits answers with units, or with err when set; changes sent on watch reach the stream.

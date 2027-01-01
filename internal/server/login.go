@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/zabriskije/sysdeck/internal/auth"
-	"github.com/zabriskije/sysdeck/internal/meta"
+	"github.com/zabriskije/nixdeck/internal/auth"
+	"github.com/zabriskije/nixdeck/internal/meta"
 )
 
 // Cookies are shared by every port of a host: the name keeps ours apart from other apps' there.
@@ -156,7 +156,7 @@ func writeAuthError(w http.ResponseWriter, err error, what string) {
 		}
 	}
 	slog.Error(what+" not saved", "error", err)
-	writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Check `journalctl -u sysdeck`"})
+	writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Check `journalctl -u nixdeck`"})
 }
 
 // readJSON decodes a small JSON body into v, answering 400 when it cannot.
@@ -331,7 +331,7 @@ func endSession(gate *auth.Gate) http.HandlerFunc {
 		switch {
 		case err != nil:
 			slog.Error("sign-out not saved", "error", err)
-			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Check `journalctl -u sysdeck`"})
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Check `journalctl -u nixdeck`"})
 		case !found:
 			writeJSON(w, http.StatusNotFound, map[string]string{"error": "it is already signed out"})
 		default:

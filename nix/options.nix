@@ -6,7 +6,7 @@ let
     system = "x86_64-linux";
     modules = [ flake.nixosModules.default ];
   };
-  all = lib.filter (o: o.visible && !o.internal) (lib.optionAttrSetToDocList system.options.services.sysdeck);
+  all = lib.filter (o: o.visible && !o.internal) (lib.optionAttrSetToDocList system.options.services.nixdeck);
   # What turns the app on comes first, the others by name.
   sorted = lib.partition (o: lib.last o.loc == "enable") all;
 
@@ -44,7 +44,7 @@ in
 ''
   # Options
 
-  Every option of `services.sysdeck`. Written by `just options` from [nix/module.nix](nix/module.nix): change them there.
+  Every option of `services.nixdeck`. Written by `just options` from [nix/module.nix](nix/module.nix): change them there.
 
 ''
 + lib.concatMapStringsSep "\n" section (sorted.right ++ sorted.wrong)

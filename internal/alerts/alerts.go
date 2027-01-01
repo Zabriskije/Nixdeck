@@ -18,7 +18,7 @@ import (
 	"github.com/nicholas-fedor/shoutrrr"
 	"github.com/nicholas-fedor/shoutrrr/pkg/types"
 
-	"github.com/zabriskije/sysdeck/internal/watch"
+	"github.com/zabriskije/nixdeck/internal/watch"
 )
 
 // Channel is where alerts go, as the user wrote it, in the app or in the settings' file.

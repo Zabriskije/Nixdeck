@@ -10,9 +10,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/zabriskije/sysdeck/internal/alerts"
-	"github.com/zabriskije/sysdeck/internal/auth"
-	"github.com/zabriskije/sysdeck/internal/images"
+	"github.com/zabriskije/nixdeck/internal/alerts"
+	"github.com/zabriskije/nixdeck/internal/auth"
+	"github.com/zabriskije/nixdeck/internal/images"
 )
 
 var units = []string{"docker-caddy.service", "docker-jellyfin.service", "docker-twin.service", "podman-twin.service"}

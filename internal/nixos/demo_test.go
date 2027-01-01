@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zabriskije/sysdeck/internal/systemd"
+	"github.com/zabriskije/nixdeck/internal/systemd"
 )
 
 func TestDemoRebuild(t *testing.T) {

@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zabriskije/sysdeck/internal/systemd"
+	"github.com/zabriskije/nixdeck/internal/systemd"
 )
 
 func TestDemoAddsUpTheServices(t *testing.T) {

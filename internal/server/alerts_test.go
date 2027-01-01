@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zabriskije/sysdeck/internal/alerts"
-	"github.com/zabriskije/sysdeck/internal/settings"
-	"github.com/zabriskije/sysdeck/internal/systemd"
+	"github.com/zabriskije/nixdeck/internal/alerts"
+	"github.com/zabriskije/nixdeck/internal/settings"
+	"github.com/zabriskije/nixdeck/internal/systemd"
 )
 
 type failingSender struct{ err error }
@@ -181,7 +181,7 @@ func TestManagedSettingsAreRefused(t *testing.T) {
 		{http.MethodDelete, "/api/alerts/channels/app:Phone", ""},
 	} {
 		rec := request(h, r[0], r[1], r[2], c)
-		if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "services.sysdeck.settings") {
+		if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "services.nixdeck.settings") {
 			t.Errorf("%s %s: %d %s", r[0], r[1], rec.Code, rec.Body.String())
 		}
 	}

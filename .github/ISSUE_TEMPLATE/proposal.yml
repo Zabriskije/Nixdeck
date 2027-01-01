@@ -11,7 +11,7 @@ body:
   - type: textarea
     id: solution
     attributes:
-      label: What should Sysdeck do?
+      label: What should Nixdeck do?
     validations:
       required: true
   - type: textarea

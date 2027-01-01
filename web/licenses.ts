@@ -45,7 +45,7 @@ function texts(name: string, dir: string) {
 
 function goModules(): Shipped[] {
 	const format = '{{with .Module}}{{if not .Main}}{{.Path}}\t{{.Version}}\t{{.Dir}}{{end}}{{end}}';
-	const out = run('go', ['list', '-deps', '-f', format, './cmd/sysdeck'], {
+	const out = run('go', ['list', '-deps', '-f', format, './cmd/nixdeck'], {
 		cwd: path.dirname(HERE),
 		env: { ...process.env, GOOS: 'linux', GOARCH: 'amd64', CGO_ENABLED: '0' }
 	});

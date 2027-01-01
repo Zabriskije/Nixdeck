@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/zabriskije/sysdeck/internal/atomicfile"
+	"github.com/zabriskije/nixdeck/internal/atomicfile"
 )
 
 // HistoryFile holds the history while the app is stopped, in its state folder.

@@ -14,8 +14,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/zabriskije/sysdeck/internal/containers"
-	"github.com/zabriskije/sysdeck/internal/meta"
+	"github.com/zabriskije/nixdeck/internal/containers"
+	"github.com/zabriskije/nixdeck/internal/meta"
 )
 
 // Registry says which image a tag names now, in the registry.

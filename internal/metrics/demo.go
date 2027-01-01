@@ -9,8 +9,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/zabriskije/sysdeck/internal/containers"
-	"github.com/zabriskije/sysdeck/internal/systemd"
+	"github.com/zabriskije/nixdeck/internal/containers"
+	"github.com/zabriskije/nixdeck/internal/systemd"
 )
 
 const (
@@ -19,7 +19,7 @@ const (
 )
 
 // Demo makes up readings for the services units lists, for working where there is nothing to
-// measure (a Mac): `sysdeck -demo`.
+// measure (a Mac): `nixdeck -demo`.
 type Demo struct {
 	units  systemd.Manager
 	booted time.Time

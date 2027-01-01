@@ -18,8 +18,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/zabriskije/sysdeck/internal/atomicfile"
-	"github.com/zabriskije/sysdeck/internal/watch"
+	"github.com/zabriskije/nixdeck/internal/atomicfile"
+	"github.com/zabriskije/nixdeck/internal/watch"
 )
 
 // PasswordFile is the file in the state folder that keeps the hash of a password chosen in the

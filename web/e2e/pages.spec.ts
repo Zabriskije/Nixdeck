@@ -264,11 +264,11 @@ test('an alerts channel is added, kept, changed and deleted, and the events chos
 	await dialog.getByLabel('Topic').fill('not a topic');
 	await dialog.getByRole('button', { name: 'Add' }).click();
 	await expect(dialog.getByText('Use up to 64 letters')).toBeVisible();
-	await dialog.getByLabel('Topic').fill('sysdeck-e2e');
+	await dialog.getByLabel('Topic').fill('nixdeck-e2e');
 	await dialog.getByLabel('Access token').fill('tk_secret');
 	await dialog.getByRole('button', { name: 'Add' }).click();
 	await expect(dialog).toBeHidden();
-	const channel = own.getByRole('row', { name: /ntfy\.sh\/sysdeck-e2e/ });
+	const channel = own.getByRole('row', { name: /ntfy\.sh\/nixdeck-e2e/ });
 	await expect(channel).toBeVisible();
 
 	await own.reload();

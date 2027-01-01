@@ -2,7 +2,7 @@
 // component (in the page's folder when only it uses one) or to a shared class in src/app.css.
 import stylelint from 'stylelint';
 
-const name = 'sysdeck/page-composes';
+const name = 'nixdeck/page-composes';
 const messages = stylelint.utils.ruleMessages(name, {
 	rejected: 'A page styles nothing: move this to a component, or to a shared class in app.css'
 });

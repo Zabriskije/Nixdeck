@@ -1,4 +1,4 @@
-// Command sysdeck runs the web app.
+// Command nixdeck runs the web app.
 package main
 
 import (
@@ -18,19 +18,19 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/zabriskije/sysdeck/internal/alerts"
-	"github.com/zabriskije/sysdeck/internal/auth"
-	"github.com/zabriskije/sysdeck/internal/compose"
-	"github.com/zabriskije/sysdeck/internal/containers"
-	"github.com/zabriskije/sysdeck/internal/images"
-	"github.com/zabriskije/sysdeck/internal/journal"
-	"github.com/zabriskije/sysdeck/internal/meta"
-	"github.com/zabriskije/sysdeck/internal/metrics"
-	"github.com/zabriskije/sysdeck/internal/nixos"
-	"github.com/zabriskije/sysdeck/internal/server"
-	"github.com/zabriskije/sysdeck/internal/settings"
-	"github.com/zabriskije/sysdeck/internal/systemd"
-	"github.com/zabriskije/sysdeck/internal/ui"
+	"github.com/zabriskije/nixdeck/internal/alerts"
+	"github.com/zabriskije/nixdeck/internal/auth"
+	"github.com/zabriskije/nixdeck/internal/compose"
+	"github.com/zabriskije/nixdeck/internal/containers"
+	"github.com/zabriskije/nixdeck/internal/images"
+	"github.com/zabriskije/nixdeck/internal/journal"
+	"github.com/zabriskije/nixdeck/internal/meta"
+	"github.com/zabriskije/nixdeck/internal/metrics"
+	"github.com/zabriskije/nixdeck/internal/nixos"
+	"github.com/zabriskije/nixdeck/internal/server"
+	"github.com/zabriskije/nixdeck/internal/settings"
+	"github.com/zabriskije/nixdeck/internal/systemd"
+	"github.com/zabriskije/nixdeck/internal/ui"
 )
 
 const defaultListen = "127.0.0.1:9898"
@@ -39,8 +39,8 @@ const defaultListen = "127.0.0.1:9898"
 const help = meta.Name + ` is configured in your NixOS flake.
 
 Commands:
-  sysdeck hash-password    Create a password hash for your flake
-  sysdeck -demo            Try the app with sample data
+  nixdeck hash-password    Create a password hash for your flake
+  nixdeck -demo            Try the app with sample data
 
 Options:
   -listen     Address and port (default ` + defaultListen + `)
@@ -59,7 +59,7 @@ func main() {
 	// For the module, as it builds: not in the help.
 	if len(os.Args) == 3 && os.Args[1] == "check-settings" {
 		if err := checkSettings(os.Args[2]); err != nil {
-			fmt.Fprintln(os.Stderr, "services.sysdeck.settings:", err)
+			fmt.Fprintln(os.Stderr, "services.nixdeck.settings:", err)
 			os.Exit(1)
 		}
 		return

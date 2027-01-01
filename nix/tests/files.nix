@@ -1,5 +1,5 @@
 # Editing the folder's files and states and rebuilding, as the module sets it up with
-# `sysdeck.lib.stacks`: the app runs as the folder's owner and starts the rebuild through
+# `nixdeck.lib.stacks`: the app runs as the folder's owner and starts the rebuild through
 # polkit. The rebuild here only writes a line, or
 # fails when asked to: a real one needs the flake on the machine.
 self:
@@ -8,7 +8,7 @@ let
   image = import ./image.nix pkgs;
 in
 {
-  name = "sysdeck-files";
+  name = "nixdeck-files";
 
   nodes.machine =
     { pkgs, ... }:
@@ -20,13 +20,13 @@ in
         (self.lib.stacks ./folder)
       ];
       users.users.alice.isNormalUser = true;
-      services.sysdeck = {
+      services.nixdeck = {
         enable = true;
         auth = "none";
         user = "alice";
         flake = "/srv/repo/nix";
       };
-      systemd.services.sysdeck-rebuild.script = lib.mkForce ''
+      systemd.services.nixdeck-rebuild.script = lib.mkForce ''
         echo rebuilding
         if [ -e /tmp/fail ]; then
           echo "error: it was asked to fail"
@@ -58,15 +58,15 @@ in
     machine.succeed("git init -q /srv/repo && chown -R alice /srv/repo && chmod -R u+w /srv/repo")
     machine.wait_for_unit("docker-edited.service")
     # The app finds the folder from the repository at start: it did not exist yet.
-    machine.succeed("systemctl restart sysdeck.service")
-    machine.wait_for_unit("sysdeck.service")
+    machine.succeed("systemctl restart nixdeck.service")
+    machine.wait_for_unit("nixdeck.service")
     machine.wait_for_open_port(9898)
 
     def api(args):
         return machine.succeed(f"curl -s -w '\\n%{{http_code}}' {args}").rsplit("\n", 1)
 
     with subtest("runs as the folder's owner"):
-        machine.succeed("ps -o user= -C sysdeck | grep -x alice")
+        machine.succeed("ps -o user= -C nixdeck | grep -x alice")
 
     folder = "/srv/repo/nix/tests/folder"
 
@@ -82,7 +82,7 @@ in
         text = machine.succeed(f"cat {folder}/settings.yaml")
         assert "# mine" in text and "03:15" in text and "muted: [other]" in text, text
 
-    with subtest("imports the folder as sysdeck.json says"):
+    with subtest("imports the folder as nixdeck.json says"):
         for unit in ["docker-idle", "docker-one", "docker-front", "docker-back", "docker-network-pair", "pair.target"]:
             machine.fail(f"systemctl is-active {unit}")
         machine.fail("systemctl cat docker-off.service")
@@ -146,12 +146,12 @@ in
         assert status == "200", body
         machine.succeed(f"grep -x '# edited' {folder}/edited.nix")
         machine.succeed(f"stat -c %U {folder}/edited.nix | grep -x alice")
-        written = json.loads(machine.succeed(f"cat {folder}/sysdeck.json"))
+        written = json.loads(machine.succeed(f"cat {folder}/nixdeck.json"))
         # own.nix sets autoStart itself: its Manual meant nothing, and goes.
         assert written == {"disabled": ["off.nix"], "manual": ["loose.nix", "pair.nix"]}, written
-        machine.succeed(f"stat -c %U {folder}/sysdeck.json | grep -x alice")
+        machine.succeed(f"stat -c %U {folder}/nixdeck.json | grep -x alice")
         # A flake sees only what git knows.
-        machine.succeed("runuser -u alice -- git -C /srv/repo ls-files --error-unmatch nix/tests/folder/sysdeck.json")
+        machine.succeed("runuser -u alice -- git -C /srv/repo ls-files --error-unmatch nix/tests/folder/nixdeck.json")
 
     with subtest("makes the folder's files known to git, but the hidden ones"):
         machine.succeed("runuser -u alice -- git -C /srv/repo ls-files --error-unmatch nix/tests/folder/cond.nix")

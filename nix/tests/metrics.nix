@@ -8,10 +8,10 @@ let
 
   node = backend: {
     imports = [ self.nixosModules.default ];
-    services.sysdeck.enable = true;
+    services.nixdeck.enable = true;
     # Readable by root only, as a secret would be.
-    services.sysdeck.passwordHashFile = "/etc/sysdeck-password";
-    environment.etc."sysdeck-password" = {
+    services.nixdeck.passwordHashFile = "/etc/nixdeck-password";
+    environment.etc."nixdeck-password" = {
       text = password.hash;
       mode = "0400";
     };
@@ -43,7 +43,7 @@ let
   };
 in
 {
-  name = "sysdeck-metrics";
+  name = "nixdeck-metrics";
 
   nodes.docker = node "docker";
   nodes.podman = node "podman";
@@ -75,7 +75,7 @@ in
     for machine, backend in [(docker, "docker"), (podman, "podman")]:
         unit = f"{backend}-ticker.service"
         machine.wait_for_unit(unit)
-        machine.wait_for_unit("sysdeck.service")
+        machine.wait_for_unit("nixdeck.service")
         machine.wait_for_open_port(9898)
         sign_in(machine)
 
@@ -106,10 +106,10 @@ in
                 return json.loads(lines[lines.index("event: history") + 1].removeprefix("data: "))[0]["t"]
 
             before = first()
-            machine.succeed("systemctl restart sysdeck.service")
+            machine.succeed("systemctl restart nixdeck.service")
             machine.wait_for_open_port(9898)
             assert first() == before, before
-            machine.fail("test -e /var/lib/sysdeck/history.json")
+            machine.fail("test -e /var/lib/nixdeck/history.json")
 
         stubborn = f"{backend}-stubborn.service"
         machine.wait_for_unit(stubborn)

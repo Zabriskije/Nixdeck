@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zabriskije/sysdeck/internal/images"
-	"github.com/zabriskije/sysdeck/internal/settings"
-	"github.com/zabriskije/sysdeck/internal/systemd"
+	"github.com/zabriskije/nixdeck/internal/images"
+	"github.com/zabriskije/nixdeck/internal/settings"
+	"github.com/zabriskije/nixdeck/internal/systemd"
 )
 
 func post(t *testing.T, h http.Handler, target, body string) *httptest.ResponseRecorder {

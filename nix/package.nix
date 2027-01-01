@@ -16,7 +16,7 @@ let
 
   # The front end, built on its own: a change to Go alone does not build it again.
   web = stdenvNoCC.mkDerivation (finalAttrs: {
-    pname = "sysdeck-web";
+    pname = "nixdeck-web";
     inherit version;
 
     src = lib.fileset.toSource {
@@ -65,7 +65,7 @@ let
   });
 in
 buildGoModule {
-  pname = "sysdeck";
+  pname = "nixdeck";
   inherit version;
 
   src = lib.fileset.toSource {
@@ -95,8 +95,8 @@ buildGoModule {
 
   meta = {
     description = "Web app to see and run the containers NixOS declares";
-    homepage = "https://github.com/zabriskije/sysdeck";
+    homepage = "https://github.com/zabriskije/nixdeck";
     license = lib.licenses.agpl3Only;
-    mainProgram = "sysdeck";
+    mainProgram = "nixdeck";
   };
 }
