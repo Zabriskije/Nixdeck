@@ -2,13 +2,13 @@
 
 ## Report a vulnerability
 
-Please do not open a public issue. Report it privately on GitHub: open the repository's **Security** tab and choose **Report a vulnerability**.
+Please do not open a public issue. [Report it privately on GitHub](https://github.com/zabriskije/nixdeck/security/advisories/new).
 
 Say which version you use (Settings, About), what an attacker could do, and how to reproduce it. We will answer there, and publish an advisory once a fix is out. You will be credited, unless you prefer not to be.
 
 ## Supported versions
 
-Only the latest version gets security fixes. Until the first release, that is the `main` branch.
+Security fixes only go into the latest release, so please update before reporting.
 
 ## What Nixdeck can do on your machine
 
